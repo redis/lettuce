@@ -47,6 +47,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Arrays;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrated;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrating;
 import java.util.Collections;
 import java.util.List;
 import java.util.Queue;
@@ -316,6 +318,59 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         // Then
         verify(component1).onMigrateStarted(eq("[\"1\",\"2\",\"3\"]"));
         verify(component2).onMigrateStarted(eq("[\"1\",\"2\",\"3\"]"));
+    }
+
+    @Test
+    void testOnPushMessageSlotsMigrating() {
+        // Given
+        when(pushMessage.getType()).thenReturn("SMIGRATING");
+        when(pushMessage.getContent()).thenReturn(Arrays.asList("SMIGRATING", 1L, StringCodec.UTF8.encodeKey("1,5-7")));
+
+        watchdog.setMaintenanceEventListener(component1);
+        watchdog.setMaintenanceEventListener(component2);
+
+        // When
+        watchdog.onPushMessage(pushMessage);
+
+        // Then
+        verify(component1).onSlotMigrateStarted(slotsMigrating("[1, 5-7]"));
+        verify(component2).onSlotMigrateStarted(slotsMigrating("[1, 5-7]"));
+        verify(component1, never()).onRebindStarted(any(), any());
+    }
+
+    @Test
+    void testOnPushMessageSlotsMigrated() {
+        // Given
+        List<Object> migration = Arrays.asList(StringCodec.UTF8.encodeKey("a:1"), StringCodec.UTF8.encodeKey("b:2"),
+                StringCodec.UTF8.encodeKey("1,5-7"));
+
+        when(pushMessage.getType()).thenReturn("SMIGRATED");
+        when(pushMessage.getContent()).thenReturn(Arrays.asList("SMIGRATED", 1L, Arrays.asList(migration)));
+
+        watchdog.setMaintenanceEventListener(component1);
+
+        // When
+        watchdog.onPushMessage(pushMessage);
+
+        // Then
+        verify(component1).onSlotMigrateCompleted(slotsMigrated("[a:1 -> b:2: [1, 5-7]]"));
+        verify(component1, never()).onRebindStarted(any(), any());
+        verify(rebindAttribute, never()).set(any());
+    }
+
+    @Test
+    void testOnPushMessageSlotsMigratedWithMalformedContent() {
+        // Given
+        when(pushMessage.getType()).thenReturn("SMIGRATED");
+        when(pushMessage.getContent()).thenReturn(Arrays.asList("SMIGRATED", 1L));
+
+        watchdog.setMaintenanceEventListener(component1);
+
+        // When
+        watchdog.onPushMessage(pushMessage);
+
+        // Then - relaxation still ends
+        verify(component1).onSlotMigrateCompleted(slotsMigrated("[]"));
     }
 
     @Test
@@ -708,6 +763,14 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
     private static List<Object> failedoverPushContent(long seqNumber, String shards) {
         ByteBuffer shardsBuffer = StringCodec.UTF8.encodeKey(shards);
         return Arrays.asList("FAILED_OVER", seqNumber, shardsBuffer);
+    }
+
+    private static SlotsMigrating slotsMigrating(String slots) {
+        return argThat(n -> n != null && n.getSlots().toString().equals(slots));
+    }
+
+    private static SlotsMigrated slotsMigrated(String migrations) {
+        return argThat(n -> n != null && n.getMigrations().toString().equals(migrations));
     }
 
 }

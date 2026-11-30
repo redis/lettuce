@@ -6,6 +6,8 @@
  */
 package io.lettuce.core.protocol;
 
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrated;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrating;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisChannelWriter;
 import io.lettuce.core.TimeoutOptions;
@@ -173,6 +175,16 @@ public class MaintenanceAwareExpiryWriter extends CommandExpiryWriter implements
     @Override
     public void onFailoverCompleted(String shards) {
         disableRelaxedTimeoutDelayed("Failover completed: " + shards, relaxedTimeout);
+    }
+
+    @Override
+    public void onSlotMigrateStarted(SlotsMigrating notification) {
+        enableRelaxedTimeout("Slot migration started for slots: " + notification.getSlots());
+    }
+
+    @Override
+    public void onSlotMigrateCompleted(SlotsMigrated notification) {
+        disableRelaxedTimeoutDelayed("Slot migration completed: " + notification.getMigrations(), relaxedTimeout);
     }
 
     private void enableRelaxedTimeout(String reason) {

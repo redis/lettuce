@@ -6,6 +6,7 @@
  */
 package io.lettuce.core.protocol;
 
+import static io.lettuce.test.ReflectionTestUtils.getField;
 import static io.lettuce.test.ReflectionTestUtils.setField;
 
 import static io.lettuce.TestTags.UNIT_TEST;
@@ -37,6 +38,11 @@ import org.mockito.quality.Strictness;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Collections;
+import java.nio.ByteBuffer;
+import io.lettuce.core.codec.StringCodec;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrated;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrating;
 import java.util.Collection;
 import java.util.concurrent.TimeUnit;
 
@@ -286,6 +292,42 @@ class MaintenanceAwareExpiryWriterUnitTests {
     }
 
     @Test
+    void testOnSlotMigrateStarted() {
+        // When
+        writer.onSlotMigrateStarted(slotsMigrating("1-2"));
+
+        // Then
+        assertThat((Boolean) getField(writer, "relaxTimeouts")).isTrue();
+    }
+
+    @Test
+    void testOnSlotMigrateCompleted() {
+        // Given
+        writer.onSlotMigrateStarted(slotsMigrating("1-2"));
+
+        // When
+        writer.onSlotMigrateCompleted(slotsMigrated("a:1", "b:2", "1-2"));
+
+        // Then - still relaxed until the delayed restore fires
+        assertThat((Boolean) getField(writer, "relaxTimeouts")).isTrue();
+        verify(timer).newTimeout(any(TimerTask.class), eq(500L), eq(TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void testOnSlotMigrateStartedCancelsPendingRestore() {
+        // Given
+        writer.onSlotMigrateStarted(slotsMigrating("1-2"));
+        writer.onSlotMigrateCompleted(slotsMigrated("a:1", "b:2", "1-2"));
+
+        // When
+        writer.onSlotMigrateStarted(slotsMigrating("3-4"));
+
+        // Then
+        verify(timeout).cancel();
+        assertThat((Boolean) getField(writer, "relaxTimeouts")).isTrue();
+    }
+
+    @Test
     void testOnFailoverStarted() {
         // Given
         String shards = "[\"1\",\"2\",\"3\"]";
@@ -423,6 +465,19 @@ class MaintenanceAwareExpiryWriterUnitTests {
 
         // Then - each completion should schedule timeout disable
         verify(timer, times(3)).newTimeout(any(TimerTask.class), eq(500L), eq(TimeUnit.MILLISECONDS));
+    }
+
+    private static SlotsMigrating slotsMigrating(String slots) {
+        return SlotsMigrating.from(Arrays.asList(bytes("SMIGRATING"), 1L, bytes(slots)));
+    }
+
+    private static SlotsMigrated slotsMigrated(String source, String destination, String slots) {
+        return SlotsMigrated.from(Arrays.asList(bytes("SMIGRATED"), 1L,
+                Collections.singletonList(Arrays.asList(bytes(source), bytes(destination), bytes(slots)))));
+    }
+
+    private static ByteBuffer bytes(String value) {
+        return StringCodec.UTF8.encodeKey(value);
     }
 
 }

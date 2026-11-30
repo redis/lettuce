@@ -7,6 +7,8 @@
 package io.lettuce.core.protocol;
 
 import io.lettuce.core.ClientOptions;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrated;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrating;
 
 import java.net.SocketAddress;
 import java.time.Duration;
@@ -39,6 +41,24 @@ public interface MaintenanceAwareComponent {
      * Called whenever a failover is completed
      */
     void onFailoverCompleted(String shards);
+
+    /**
+     * Called whenever a slot migration is initiated.
+     *
+     * @param notification the {@code SMIGRATING} notification
+     * @since 8.0
+     */
+    default void onSlotMigrateStarted(SlotsMigrating notification) {
+    }
+
+    /**
+     * Called whenever a slot migration is completed.
+     *
+     * @param notification the {@code SMIGRATED} notification
+     * @since 8.0
+     */
+    default void onSlotMigrateCompleted(SlotsMigrated notification) {
+    }
 
     /**
      * Called whenever a re-bind has been initiated by the remote server
