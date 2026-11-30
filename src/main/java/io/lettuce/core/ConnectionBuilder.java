@@ -76,6 +76,8 @@ public class ConnectionBuilder {
 
     private ChannelGroup channelGroup;
 
+    private MaintenanceAwareComponent maintenanceEventListener;
+
     private Bootstrap bootstrap;
 
     private ClientOptions clientOptions;
@@ -160,6 +162,9 @@ public class ConnectionBuilder {
             if (maintenanceAwareComponent != null) {
                 maintenanceAwareWatchdog.setMaintenanceEventListener(maintenanceAwareComponent);
             }
+            if (maintenanceEventListener != null) {
+                maintenanceAwareWatchdog.setMaintenanceEventListener(maintenanceEventListener);
+            }
             watchdog = maintenanceAwareWatchdog;
         } else {
             watchdog = new ConnectionWatchdog(clientResources.reconnectDelay(), clientOptions, bootstrap,
@@ -193,6 +198,18 @@ public class ConnectionBuilder {
         }
 
         return null;
+    }
+
+    /**
+     * Set a listener for the maintenance events of the connection, in addition to the connection's own writer.
+     *
+     * @param maintenanceEventListener the listener, may be {@code null}
+     * @return {@code this}
+     * @since 8.0
+     */
+    public ConnectionBuilder maintenanceEventListener(MaintenanceAwareComponent maintenanceEventListener) {
+        this.maintenanceEventListener = maintenanceEventListener;
+        return this;
     }
 
     public ChannelInitializer<Channel> build(SocketAddress socketAddress) {

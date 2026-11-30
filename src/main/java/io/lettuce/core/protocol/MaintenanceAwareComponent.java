@@ -25,22 +25,26 @@ public interface MaintenanceAwareComponent {
     /**
      * Called whenever a shard migration is initiated
      */
-    void onMigrateStarted(String shards);
+    default void onMigrateStarted(String shards) {
+    }
 
     /**
      * Called whenever a shard migration is completed
      */
-    void onMigrateCompleted(String shards);
+    default void onMigrateCompleted(String shards) {
+    }
 
     /**
      * Called whenever a failover is initiated
      */
-    void onFailoverStarted(String shards);
+    default void onFailoverStarted(String shards) {
+    }
 
     /**
      * Called whenever a failover is completed
      */
-    void onFailoverCompleted(String shards);
+    default void onFailoverCompleted(String shards) {
+    }
 
     /**
      * Called whenever a slot migration is initiated.
@@ -69,11 +73,13 @@ public interface MaintenanceAwareComponent {
      * @param endpoint address of the target endpoint
      * @param time estimated time for the re-bind to complete
      */
-    void onRebindStarted(Duration time, SocketAddress endpoint);
+    default void onRebindStarted(Duration time, SocketAddress endpoint) {
+    }
 
     /**
      * Called whenever the re-bind has been completed
      */
-    void onRebindCompleted();
+    default void onRebindCompleted() {
+    }
 
 }
