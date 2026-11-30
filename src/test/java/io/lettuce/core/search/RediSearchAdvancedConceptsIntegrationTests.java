@@ -546,25 +546,25 @@ public class RediSearchAdvancedConceptsIntegrationTests {
 
         // Test stemming: searching for "run" should find all variations
         // FIXME Seems like a bug in the server, "runner" needs to also be stemmed, but it is not
-        SearchReply<String> results = redis.ftSearch(STEMMING_INDEX, "run");
+        SearchReply<String> results = SearchTestSupport.searchUntilCount(redis, STEMMING_INDEX, "run", 3);
         assertThat(results.getCount()).isEqualTo(3); // All forms should be found due to stemming
 
         // Test stemming: searching for "running" should also find all variations
         // FIXME Seems like a bug in the server, "runner" needs to also be stemmed, but it is not
-        results = redis.ftSearch(STEMMING_INDEX, "running");
+        results = SearchTestSupport.searchUntilCount(redis, STEMMING_INDEX, "running", 3);
         assertThat(results.getCount()).isEqualTo(3);
 
         // Test VERBATIM search (disable stemming)
         SearchArgs<String> verbatimArgs = SearchArgs.<String> builder().verbatim().build();
-        results = redis.ftSearch(STEMMING_INDEX, "run", verbatimArgs);
+        results = SearchTestSupport.searchUntilCount(() -> redis.ftSearch(STEMMING_INDEX, "run", verbatimArgs), 1);
         assertThat(results.getCount()).isEqualTo(1); // Only exact match
 
-        results = redis.ftSearch(STEMMING_INDEX, "running", verbatimArgs);
+        results = SearchTestSupport.searchUntilCount(() -> redis.ftSearch(STEMMING_INDEX, "running", verbatimArgs), 1);
         assertThat(results.getCount()).isEqualTo(1); // Only exact match
 
         // Test with language parameter in search (should override index language)
         SearchArgs<String> languageArgs = SearchArgs.<String> builder().language(DocumentLanguage.GERMAN).build();
-        results = redis.ftSearch(STEMMING_INDEX, "run", languageArgs);
+        results = SearchTestSupport.searchUntilAtLeast(() -> redis.ftSearch(STEMMING_INDEX, "run", languageArgs), 1);
         // German stemming rules would be different, but for this test we just verify it works
         assertThat(results.getCount()).isGreaterThanOrEqualTo(1);
 
@@ -586,7 +586,7 @@ public class RediSearchAdvancedConceptsIntegrationTests {
         redis.hset("wort:4", "wort", "stucke");
 
         // Search for "stuck" should find all variations due to German stemming
-        results = redis.ftSearch("idx:german", "@wort:(stuck)");
+        results = SearchTestSupport.searchUntilCount(redis, "idx:german", "@wort:(stuck)", 4);
         assertThat(results.getCount()).isEqualTo(4);
 
         // Cleanup
@@ -619,7 +619,7 @@ public class RediSearchAdvancedConceptsIntegrationTests {
         // Searching the root should find at least the exact match; with Malay stemming enabled it additionally groups the
         // derived forms. We assert the lower bound to verify the language is accepted end-to-end without coupling to the
         // exact server-side stemmer data.
-        SearchReply<String> results = redis.ftSearch("idx:malay", "@perkataan:(masak)");
+        SearchReply<String> results = SearchTestSupport.searchUntilAtLeast(redis, "idx:malay", "@perkataan:(masak)", 1);
         assertThat(results.getCount()).isGreaterThanOrEqualTo(1);
 
         redis.ftDropindex("idx:malay");
@@ -640,7 +640,7 @@ public class RediSearchAdvancedConceptsIntegrationTests {
 
         // As with Malay, assert the lower bound to verify the language is accepted end-to-end without overfitting to the
         // exact stemmer output.
-        results = redis.ftSearch("idx:tagalog", "@salita:(luto)");
+        results = SearchTestSupport.searchUntilAtLeast(redis, "idx:tagalog", "@salita:(luto)", 1);
         assertThat(results.getCount()).isGreaterThanOrEqualTo(1);
 
         redis.ftDropindex("idx:tagalog");
@@ -779,16 +779,16 @@ public class RediSearchAdvancedConceptsIntegrationTests {
         redis.hset("nostem:3", "content_exact", "runner speed");
         redis.hset("nostem:4", "content_exact", "run now");
 
-        // Search for "run" should only find exact matches. Poll the first search against the
-        // freshly-populated index to absorb the indexing lag.
+        // Search for "run" should only find exact matches. Each document is written with its own HSET, so a satisfied
+        // search does not mean the other documents are indexed yet: poll every search to absorb the indexing lag.
         Wait.untilEquals(1L, () -> redis.ftSearch("nostemming-idx", "@content_exact:run").getCount()).waitOrTimeout();
 
         // Search for "running" should only find exact matches
-        SearchReply<String> results = redis.ftSearch("nostemming-idx", "@content_exact:running");
+        SearchReply<String> results = SearchTestSupport.searchUntilCount(redis, "nostemming-idx", "@content_exact:running", 1);
         assertThat(results.getCount()).isEqualTo(1); // Only "running quickly"
 
         // Search for "runs" should only find exact matches
-        results = redis.ftSearch("nostemming-idx", "@content_exact:runs");
+        results = SearchTestSupport.searchUntilCount(redis, "nostemming-idx", "@content_exact:runs", 1);
         assertThat(results.getCount()).isEqualTo(1); // Only "runs fast"
 
         redis.ftDropindex("nostemming-idx");
