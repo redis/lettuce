@@ -195,9 +195,10 @@ public class SlotMigrationManualRunner {
 
         RunOptions options = run.options;
         ObjectNode event = run.trace.event("run").put("startedAt", Instant.now().toString()).put("scenario", Trace.scenario())
-                .put("host", uri.getHost()).put("port", uri.getPort()).put("timeoutMs", options.timeout.toMillis())
-                .put("relaxedMs", options.relaxed.toMillis()).put("blockSeconds", options.blockSeconds)
-                .put("connections", options.connectionCount).put("rate", options.spreadWorkload ? 0 : options.ratePerShard)
+                .put("runId", run.trace.runId).put("host", uri.getHost()).put("port", uri.getPort())
+                .put("timeoutMs", options.timeout.toMillis()).put("relaxedMs", options.relaxed.toMillis())
+                .put("blockSeconds", options.blockSeconds).put("connections", options.connectionCount)
+                .put("rate", options.spreadWorkload ? 0 : options.ratePerShard)
                 .put("workload", options.spreadWorkload ? "spread" : "shard").put("bucketMs", SlotStats.BUCKET_MILLIS);
         ArrayNode list = event.putArray("clients");
         for (TestClient client : clients) {

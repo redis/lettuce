@@ -17,12 +17,13 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
  * Writes every observed event as one JSON object per line, for the timeline viewer. The file is {@code -Dtrace=<file>}, default
- * {@code target/sch-trace/<time>-<scenario>.jsonl}; {@code -Dtrace=none} disables it.
+ * {@code target/sch-trace/<time>-<scenario>-<run id>.jsonl}; {@code -Dtrace=none} disables it.
  */
 final class Trace {
 
@@ -31,6 +32,9 @@ final class Trace {
     private BufferedWriter writer;
 
     private Path file;
+
+    // tells the files of one run apart from those of other runs of the same scenario
+    final String runId = UUID.randomUUID().toString().substring(0, 6);
 
     Trace(Clock clock) {
         this.clock = clock;
@@ -56,7 +60,7 @@ final class Trace {
 
         file = target != null ? Paths.get(target)
                 : Paths.get("target", "sch-trace", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
-                        + "-" + scenario() + ".jsonl");
+                        + "-" + scenario() + "-" + runId + ".jsonl");
         if (file.getParent() != null) {
             Files.createDirectories(file.getParent());
         }
