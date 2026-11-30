@@ -15,6 +15,8 @@ import java.io.OutputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -47,6 +49,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
 import java.util.regex.Matcher;
@@ -87,7 +90,12 @@ import io.lettuce.core.event.Event;
 import io.lettuce.core.event.cluster.AdaptiveRefreshTriggeredEvent;
 import io.lettuce.core.event.connection.DisconnectedEvent;
 import io.lettuce.core.event.connection.ReconnectFailedEvent;
+import io.lettuce.core.metrics.CommandLatencyRecorder;
+import io.lettuce.core.protocol.CommandArgs;
+import io.lettuce.core.protocol.ProtocolKeyword;
 import io.lettuce.core.protocol.ProtocolVersion;
+import io.lettuce.core.protocol.RedisCommand;
+import io.lettuce.core.resource.ClientResources;
 import io.lettuce.test.env.Endpoints;
 import io.lettuce.test.env.Endpoints.Endpoint;
 
@@ -108,7 +116,9 @@ import io.lettuce.test.env.Endpoints.Endpoint;
  * <p>
  * Each client runs:
  * <ul>
- * <li>a keyed read/write workload on several cluster connections, so that every node has concurrent connections,</li>
+ * <li>a fixed-rate async workload on one cluster connection: {@code rate} {@code SET} commands per second to every shard, sent
+ * whether or not earlier commands were answered, on three fixed keys per shard (first, middle and last slot of the shard at
+ * start). The node that served each command is taken from a {@link CommandLatencyRecorder},</li>
  * <li>a blocking probe on a dedicated connection: one {@code BLPOP} per master that blocks longer than the command timeout. It
  * times out while timeouts are normal and completes while they are relaxed,</li>
  * <li>collectors for push notifications, redirections, topology changes and disconnects.</li>
@@ -136,8 +146,10 @@ import io.lettuce.test.env.Endpoints.Endpoint;
  * <p>
  * The exit code is 1 if a check failed. System properties: {@code endpoint} (re-single-shard-oss-cluster),
  * {@code warmupSeconds} (20), {@code settleSeconds} (40), {@code restore} (true), {@code connections} (4, per client),
- * {@code keys} (2000), {@code pauseMillis} (2), {@code timeoutMillis} (500), {@code relaxedMillis} (10000),
- * {@code blockSeconds} (2), {@code durationSeconds} (manual mode, 0 = until stopped).
+ * {@code rate} (50, commands per second and shard), {@code workload} (shard; {@code spread} runs the earlier closed-loop load
+ * over {@code keys} keys), {@code sync} (false; adds the synchronous workload on {@code connections} connections), {@code keys}
+ * (2000), {@code pauseMillis} (2), {@code timeoutMillis} (500), {@code relaxedMillis} (10000), {@code blockSeconds} (2),
+ * {@code durationSeconds} (manual mode, 0 = until stopped).
  */
 public class SlotMigrationManualRunner {
 
@@ -210,6 +222,21 @@ public class SlotMigrationManualRunner {
     private Duration relaxed;
 
     private long blockSeconds;
+
+    // commands per second sent to each shard by the fixed-rate workload
+    private int ratePerShard;
+
+    private boolean syncWorkload;
+
+    private boolean spreadWorkload;
+
+    // seconds since start when the load was stopped, or -1
+    private volatile double loadStoppedAt = -1;
+
+    // master shards at start, with the keys of the fixed-rate workload
+    private final List<Shard> shards = new CopyOnWriteArrayList<>();
+
+    private final Map<String, Shard> shardByKey = new ConcurrentHashMap<>();
 
     private int failedChecks;
 
@@ -310,6 +337,9 @@ public class SlotMigrationManualRunner {
         timeout = Duration.ofMillis(Long.getLong("timeoutMillis", 500));
         relaxed = Duration.ofMillis(Long.getLong("relaxedMillis", 10000));
         blockSeconds = Long.getLong("blockSeconds", 2);
+        ratePerShard = Integer.getInteger("rate", 50);
+        syncWorkload = Boolean.getBoolean("sync");
+        spreadWorkload = "spread".equals(System.getProperty("workload"));
 
         ClientRun on = new ClientRun("SCH-ON", true, false);
         ClientRun onAdaptive = new ClientRun("SCH-ON-ADAPT", true, true);
@@ -329,10 +359,11 @@ public class SlotMigrationManualRunner {
                 client.start(uri);
             }
 
-            out.printf(
-                    "Running against %s:%d: %d clients x %d workload connections, timeout %d ms, relaxed +%d ms, BLPOP %d s%n",
-                    uri.getHost(), uri.getPort(), clients.size(), connectionCount, timeout.toMillis(), relaxed.toMillis(),
-                    blockSeconds);
+            out.printf("Running against %s:%d: %d clients, %s, timeout %d ms, relaxed +%d ms, BLPOP %d s%n", uri.getHost(),
+                    uri.getPort(), clients.size(),
+                    spreadWorkload ? "closed-loop async load over " + keyCount + " keys"
+                            : "async load at " + ratePerShard + " SET/s per shard",
+                    timeout.toMillis(), relaxed.toMillis(), blockSeconds);
             out.println("Topology at start:");
             on.printTopology();
 
@@ -371,6 +402,7 @@ public class SlotMigrationManualRunner {
             }
         } finally {
             running.set(false);
+            loadStoppedAt = seconds();
             emit(traceEvent("control").put("name", "load-stopped"));
             for (ClientRun client : clients) {
                 client.join();
@@ -788,6 +820,238 @@ public class SlotMigrationManualRunner {
         return moved;
     }
 
+    // ---- shards and their load -------------------------------------------------------------------------------------
+
+    /**
+     * A master shard as it was at start, with the keys the fixed-rate workload sends to it.
+     */
+    private static class Shard {
+
+        final int index;
+
+        final String node;
+
+        final int firstSlot;
+
+        final int lastSlot;
+
+        final String[] keys;
+
+        Shard(int index, String node, int firstSlot, int lastSlot, String[] keys) {
+            this.index = index;
+            this.node = node;
+            this.firstSlot = firstSlot;
+            this.lastSlot = lastSlot;
+            this.keys = keys;
+        }
+
+        String slots() {
+            return firstSlot + "-" + lastSlot;
+        }
+
+        boolean moved(boolean[] movedSlots) {
+            return movedSlots != null && movedSlots[firstSlot];
+        }
+
+    }
+
+    /**
+     * Records the master shards of the topology once, with three keys each: in the first, a middle and the last slot.
+     */
+    private synchronized void initShards(Iterable<RedisClusterNode> topology) {
+
+        if (!shards.isEmpty()) {
+            return;
+        }
+
+        List<RedisClusterNode> masters = new ArrayList<>();
+        for (RedisClusterNode node : topology) {
+            if (node.is(RedisClusterNode.NodeFlag.UPSTREAM) && !node.getSlots().isEmpty()) {
+                masters.add(node);
+            }
+        }
+        masters.sort((a, b) -> Integer.compare(a.getSlots().get(0), b.getSlots().get(0)));
+
+        ArrayNode traced = JSON.createArrayNode();
+
+        for (RedisClusterNode node : masters) {
+
+            List<Integer> slots = node.getSlots();
+            int first = slots.get(0);
+            int last = slots.get(slots.size() - 1);
+            String[] keys = { loadKeyForSlot(first), loadKeyForSlot(slots.get(slots.size() / 2)), loadKeyForSlot(last) };
+            Shard shard = new Shard(shards.size(), describe(node), first, last, keys);
+
+            for (String key : keys) {
+                shardByKey.put(key, shard);
+            }
+            shards.add(shard);
+
+            ObjectNode entry = traced.addObject().put("shard", shard.index).put("node", shard.node).put("slots", shard.slots());
+            ArrayNode tracedKeys = entry.putArray("keys");
+            for (String key : keys) {
+                tracedKeys.add(key);
+            }
+        }
+
+        emit(traceEvent("shards").set("shards", traced));
+    }
+
+    private static String loadKeyForSlot(int slot) {
+
+        for (int i = 0;; i++) {
+            String key = "smig:load:" + i;
+            if (SlotHash.getSlot(key) == slot) {
+                return key;
+            }
+        }
+    }
+
+    /**
+     * What one node did for one shard, as seen by the latency recorder of one client.
+     */
+    private static class Served {
+
+        final LongAdder commands = new LongAdder();
+
+        final LongAdder afterSmigrated = new LongAdder();
+
+        // seconds since start when the first and the last command were sent
+        double firstSentAt = -1;
+
+        double lastSentAt = -1;
+
+        synchronized void sent(double at) {
+            if (firstSentAt < 0 || at < firstSentAt) {
+                firstSentAt = at;
+            }
+            if (at > lastSentAt) {
+                lastSentAt = at;
+            }
+        }
+
+        synchronized double firstSentAt() {
+            return firstSentAt;
+        }
+
+        synchronized double lastSentAt() {
+            return lastSentAt;
+        }
+
+    }
+
+    /**
+     * Outcome of the fixed-rate workload of one client on one shard.
+     */
+    private class ShardStats {
+
+        private final Map<Phase, Map<Outcome, LongAdder>> outcomes = counters(Outcome.class);
+
+        // completed, but slower than the command timeout
+        private final LongAdder[] slow = new LongAdder[Phase.values().length];
+
+        // latency of the commands that completed and were sent from SMIGRATING on
+        private final List<Long> latencyMillis = Collections.synchronizedList(new ArrayList<>());
+
+        // node -> what it served
+        private final Map<String, Served> servedBy = new ConcurrentHashMap<>();
+
+        private double lastOkAt = -1;
+
+        private double longestGap;
+
+        private double longestGapBefore;
+
+        ShardStats() {
+            for (int i = 0; i < slow.length; i++) {
+                slow[i] = new LongAdder();
+            }
+        }
+
+        synchronized void completed(Phase sentIn, Outcome outcome, long sentNanos) {
+
+            outcomes.get(sentIn).get(outcome).increment();
+
+            if (outcome != Outcome.OK) {
+                return;
+            }
+
+            long latency = System.nanoTime() - sentNanos;
+            if (latency > timeout.toNanos()) {
+                slow[sentIn.ordinal()].increment();
+            }
+            if (sentIn != Phase.BEFORE) {
+                latencyMillis.add(latency / 1_000_000);
+            }
+
+            double now = seconds();
+            if (lastOkAt >= 0) {
+                if (smigratingAt >= 0 && now >= smigratingAt) {
+                    longestGap = Math.max(longestGap, now - lastOkAt);
+                } else {
+                    longestGapBefore = Math.max(longestGapBefore, now - lastOkAt);
+                }
+            }
+            lastOkAt = now;
+        }
+
+        long count(Outcome outcome, Phase... phases) {
+            return sum(outcomes, outcome, phases);
+        }
+
+        long failed(Phase... phases) {
+
+            long total = 0;
+            for (Outcome outcome : Outcome.values()) {
+                if (outcome != Outcome.OK) {
+                    total += count(outcome, phases);
+                }
+            }
+            return total;
+        }
+
+        long slow(Phase... phases) {
+
+            long total = 0;
+            for (Phase phase : phases) {
+                total += slow[phase.ordinal()].sum();
+            }
+            return total;
+        }
+
+        /**
+         * @return longest time without a successful reply from SMIGRATING on, including the time since the last one
+         */
+        synchronized double longestGap() {
+
+            if (smigratingAt < 0 || lastOkAt < 0) {
+                return -1;
+            }
+            return loadStoppedAt < 0 ? longestGap : Math.max(longestGap, loadStoppedAt - lastOkAt);
+        }
+
+        synchronized double longestGapBefore() {
+            return longestGapBefore;
+        }
+
+        /**
+         * @return latency in milliseconds at the given percentile of the commands sent from SMIGRATING on, or -1
+         */
+        long latency(double percentile) {
+
+            Long[] sorted;
+            synchronized (latencyMillis) {
+                sorted = latencyMillis.toArray(new Long[0]);
+            }
+            if (sorted.length == 0) {
+                return -1;
+            }
+            Arrays.sort(sorted);
+            return sorted[(int) Math.min(sorted.length - 1, Math.round(percentile * (sorted.length - 1)))];
+        }
+
+    }
+
     // ---- one client and its load ----------------------------------------------------------------------------------
 
     private class ClientRun {
@@ -832,7 +1096,17 @@ public class SlotMigrationManualRunner {
 
         private RedisClusterClient client;
 
+        private ClientResources resources;
+
         private Subscription eventSubscription;
+
+        // per shard, in the order of the shards
+        private volatile ShardStats[] shardStats = new ShardStats[0];
+
+        // fixed-rate commands without a result yet
+        private final AtomicLong outstanding = new AtomicLong();
+
+        private volatile long unanswered;
 
         ClientRun(String name, boolean maintenance, boolean adaptive) {
             this.name = name;
@@ -859,20 +1133,32 @@ public class SlotMigrationManualRunner {
             builder.timeoutOptions(
                     TimeoutOptions.builder().fixedTimeout(timeout).relaxedTimeoutsDuringMaintenance(relaxed).build());
 
-            client = new TracedClusterClient(uri, name, refreshes::increment);
+            resources = ClientResources.builder().commandLatencyRecorder(new ServedByRecorder()).build();
+            client = new TracedClusterClient(resources, uri, name, refreshes::increment);
             client.setOptions(builder.build());
             eventSubscription = client.getResources().eventBus().subscribe(this::onEvent);
 
-            for (int i = 0; i < connectionCount; i++) {
-                StatefulRedisClusterConnection<String, String> connection = connect();
-                threads.add(startThread(name + "-workload-" + i, () -> workload(connection)));
+            StatefulRedisClusterConnection<String, String> probeConnection = connect();
+
+            initShards(client.getPartitions());
+            ShardStats[] stats = new ShardStats[shards.size()];
+            for (int i = 0; i < stats.length; i++) {
+                stats[i] = new ShardStats();
+            }
+            shardStats = stats;
+
+            if (syncWorkload) {
+                for (int i = 0; i < connectionCount; i++) {
+                    StatefulRedisClusterConnection<String, String> connection = connect();
+                    threads.add(startThread(name + "-workload-" + i, () -> workload(connection)));
+                }
             }
 
-            StatefulRedisClusterConnection<String, String> probeConnection = connect();
             threads.add(startThread(name + "-blocking-probe", () -> blockingProbe(probeConnection)));
 
             StatefulRedisClusterConnection<String, String> asyncConnection = connect();
-            threads.add(startThread(name + "-async-workload", () -> asyncWorkload(asyncConnection)));
+            threads.add(startThread(name + "-async-workload",
+                    spreadWorkload ? () -> asyncWorkload(asyncConnection) : () -> fixedRateWorkload(asyncConnection)));
             threads.add(startThread(name + "-routing-watch", this::watchRouting));
         }
 
@@ -904,9 +1190,139 @@ public class SlotMigrationManualRunner {
                 connection.closeAsync();
             }
             client.shutdownAsync(0, 2, TimeUnit.SECONDS).get(10, TimeUnit.SECONDS);
+            resources.shutdown(0, 2, TimeUnit.SECONDS).get(10, TimeUnit.SECONDS);
         }
 
         // ---- workload ---------------------------------------------------------------------------------------------
+
+        /**
+         * Sends {@code SET} commands at a fixed rate: every round one command to every shard, on the next of its keys. The next
+         * round does not wait for the replies, so a shard that does not answer accumulates failed commands in proportion to the
+         * time it is unavailable.
+         */
+        private void fixedRateWorkload(StatefulRedisClusterConnection<String, String> connection) {
+
+            RedisAdvancedClusterAsyncCommands<String, String> commands = connection.async();
+            ShardStats[] stats = shardStats;
+            long periodNanos = TimeUnit.SECONDS.toNanos(1) / Math.max(1, ratePerShard);
+            long next = System.nanoTime();
+            long round = 0;
+
+            while (running.get()) {
+
+                for (Shard shard : shards) {
+                    send(commands, shard, shard.keys[(int) (round % shard.keys.length)], stats[shard.index]);
+                }
+                round++;
+
+                next += periodNanos;
+                long wait = next - System.nanoTime();
+                if (wait > 0) {
+                    LockSupport.parkNanos(wait);
+                }
+            }
+
+            long deadline = System.nanoTime() + timeout.toNanos() + TimeUnit.SECONDS.toNanos(3);
+            while (outstanding.get() > 0 && System.nanoTime() < deadline) {
+                sleep(20);
+            }
+            unanswered = outstanding.get();
+        }
+
+        private void send(RedisAdvancedClusterAsyncCommands<String, String> commands, Shard shard, String key,
+                ShardStats stats) {
+
+            Phase sentIn = phase.get();
+            int slot = SlotHash.getSlot(key);
+            long sent = System.nanoTime();
+            outstanding.incrementAndGet();
+
+            try {
+                commands.set(key, "v").whenComplete((value, error) -> completed(shard, stats, sentIn, slot, sent, error));
+            } catch (RuntimeException e) {
+                completed(shard, stats, sentIn, slot, sent, e);
+            }
+        }
+
+        private void completed(Shard shard, ShardStats stats, Phase sentIn, int slot, long sent, Throwable error) {
+
+            outstanding.decrementAndGet();
+            Outcome outcome = error == null ? Outcome.OK : classify(error);
+            stats.completed(sentIn, outcome, sent);
+            async.record(sentIn, outcome, slot);
+
+            if (error == null) {
+                async.completed(sent);
+                return;
+            }
+
+            sample(sentIn, "async", error);
+            emit(traceEvent("error").put("client", name).put("api", "async").put("outcome", outcome.name()).put("slot", slot)
+                    .put("shard", shard.index).put("ms", (System.nanoTime() - sent) / 1_000_000)
+                    .put("message", abbreviate(error.getClass().getSimpleName() + ": " + error.getMessage(), 160)));
+        }
+
+        /**
+         * Notes for every completed command of the fixed-rate workload which node served it and when it was sent.
+         */
+        private class ServedByRecorder implements CommandLatencyRecorder {
+
+            @Override
+            public void recordCommandLatency(SocketAddress local, SocketAddress remote, RedisCommand<?, ?, ?> command,
+                    long firstResponseLatency, long completionLatency) {
+
+                CommandArgs<?, ?> args = command.getArgs();
+                ByteBuffer encodedKey = args != null ? args.getFirstEncodedKey() : null;
+
+                if (encodedKey == null) {
+                    return;
+                }
+
+                Shard shard = shardByKey.get(StringCodec.UTF8.decodeKey(encodedKey.duplicate()));
+                ShardStats[] stats = shardStats;
+
+                if (shard == null || shard.index >= stats.length) {
+                    return;
+                }
+
+                String node = address(remote);
+                double sentAt = seconds() - completionLatency / 1_000_000_000.0;
+                boolean[] first = new boolean[1];
+                Served served = stats[shard.index].servedBy.computeIfAbsent(node, n -> {
+                    first[0] = true;
+                    return new Served();
+                });
+
+                served.commands.increment();
+                served.sent(sentAt);
+                if (smigratedAt >= 0 && sentAt >= smigratedAt) {
+                    served.afterSmigrated.increment();
+                }
+
+                if (first[0]) {
+                    emit(traceEvent("client").put("client", name).put("name", "served-by").put("shard", shard.index)
+                            .put("node", node).put("sentAt", Math.round(sentAt * 1000) / 1000.0)
+                            .put("detail", "shard " + shard.index + " (" + shard.slots() + "): " + node));
+                }
+            }
+
+            @Override
+            public void recordCommandLatency(SocketAddress local, SocketAddress remote, ProtocolKeyword commandType,
+                    long firstResponseLatency, long completionLatency) {
+                // commands are reported through the overload that carries the command
+            }
+
+        }
+
+        /**
+         * @param node address as in the topology and in SMIGRATED
+         * @return what that node served for the shard, or {@code null}
+         */
+        Served served(Shard shard, String node) {
+
+            ShardStats[] stats = shardStats;
+            return node != null && shard.index < stats.length ? stats[shard.index].servedBy.get(node) : null;
+        }
 
         private void workload(StatefulRedisClusterConnection<String, String> connection) {
 
@@ -1179,7 +1595,7 @@ public class SlotMigrationManualRunner {
         }
 
         long errors(Phase... phases) {
-            return sync.errors(null, false, phases);
+            return sync.errors(null, false, phases) + async.errors(null, false, phases);
         }
 
         long pushCopies(String type) {
@@ -1217,16 +1633,24 @@ public class SlotMigrationManualRunner {
 
             boolean[] moved = movedSlots();
 
-            out.println("Sync workload, all slots (one SET + GET per iteration):");
-            printTable(Outcome.values(), sync.table(null, false));
+            if (syncWorkload) {
+                out.println("Sync workload, all slots (one SET + GET per iteration):");
+                printTable(Outcome.values(), sync.table(null, false));
+            }
             out.println("Async workload, all slots:");
             printTable(Outcome.values(), async.table(null, false));
 
             if (moved != null) {
-                out.println("Sync workload, moved slots only:");
-                printTable(Outcome.values(), sync.table(moved, true));
+                if (syncWorkload) {
+                    out.println("Sync workload, moved slots only:");
+                    printTable(Outcome.values(), sync.table(moved, true));
+                }
                 out.println("Async workload, moved slots only:");
                 printTable(Outcome.values(), async.table(moved, true));
+            }
+
+            if (!spreadWorkload) {
+                printShards(moved);
             }
 
             out.println("Cluster and connection events:");
@@ -1246,6 +1670,143 @@ public class SlotMigrationManualRunner {
 
             out.println("Topology now:");
             printTopology();
+        }
+
+        /**
+         * One line per shard: the fixed-rate workload from SMIGRATING on, and which nodes served it.
+         */
+        private void printShards(boolean[] moved) {
+
+            Phase[] migration = { Phase.MIGRATING, Phase.REFRESHING, Phase.AFTER };
+            ShardStats[] stats = shardStats;
+
+            out.println("Async workload per shard, " + ratePerShard + " SET/s each, from SMIGRATING on"
+                    + " (slow = completed after more than the timeout; gap = longest time without a successful reply):");
+            out.printf("  %-5s %-13s %-22s %8s %8s %8s %8s %8s %7s %11s  %s%n", "shard", "slots", "node at start", "OK",
+                    "timeout", "conn err", "other", "slow", "gap s", "gap before", "served by (commands)");
+
+            for (Shard shard : shards) {
+
+                if (shard.index >= stats.length) {
+                    continue;
+                }
+
+                ShardStats s = stats[shard.index];
+                StringBuilder served = new StringBuilder();
+                new TreeMap<>(s.servedBy).forEach((node, by) -> served.append(served.length() == 0 ? "" : ", ").append(node)
+                        .append(" (").append(by.commands.sum()).append(")"));
+
+                out.printf("  %-5s %-13s %-22s %8d %8d %8d %8d %8d %7s %11.3f  %s%n",
+                        shard.index + (shard.moved(moved) ? "*" : ""), shard.slots(), shard.node,
+                        s.count(Outcome.OK, migration), s.count(Outcome.TIMEOUT, migration),
+                        s.count(Outcome.CONNECTION_ERROR, migration),
+                        s.count(Outcome.REDIRECT_EXHAUSTED, migration) + s.count(Outcome.COMMAND_ERROR, migration),
+                        s.slow(migration), s.longestGap() < 0 ? "-" : String.format("%.3f", s.longestGap()),
+                        s.longestGapBefore(), served);
+            }
+
+            out.println("  * moved shard. Failed before SMIGRATING: " + failed(null, false, Phase.BEFORE)
+                    + (unanswered > 0 ? ". Commands without a result at the end: " + unanswered : ""));
+        }
+
+        /**
+         * Writes the figures of the per-shard table to the trace, one event per shard.
+         */
+        void traceShards(boolean[] moved) {
+
+            Phase[] migration = { Phase.MIGRATING, Phase.REFRESHING, Phase.AFTER };
+            ShardStats[] stats = shardStats;
+
+            for (Shard shard : shards) {
+
+                if (shard.index >= stats.length) {
+                    continue;
+                }
+
+                ShardStats s = stats[shard.index];
+                ObjectNode node = traceEvent("shard-stats").put("client", name).put("shard", shard.index)
+                        .put("moved", shard.moved(moved)).put("ok", s.count(Outcome.OK, migration))
+                        .put("timeouts", s.count(Outcome.TIMEOUT, migration))
+                        .put("connectionErrors", s.count(Outcome.CONNECTION_ERROR, migration))
+                        .put("otherErrors",
+                                s.count(Outcome.REDIRECT_EXHAUSTED, migration) + s.count(Outcome.COMMAND_ERROR, migration))
+                        .put("slow", s.slow(migration)).put("gap", millis(s.longestGap()))
+                        .put("gapBefore", millis(s.longestGapBefore())).put("failedBefore", s.failed(Phase.BEFORE))
+                        .put("p50", s.latency(0.5)).put("p99", s.latency(0.99)).put("max", s.latency(1));
+
+                ArrayNode served = node.putArray("servedBy");
+                new TreeMap<>(s.servedBy).forEach((address, by) -> served.addObject().put("node", address)
+                        .put("commands", by.commands.sum()).put("afterSmigrated", by.afterSmigrated.sum())
+                        .put("firstSentAt", millis(by.firstSentAt())).put("lastSentAt", millis(by.lastSentAt())));
+                emit(node);
+            }
+        }
+
+        /**
+         * @param moved the slots that moved, or {@code null} for all shards
+         * @param inMoved whether to count the moved shards or the others; ignored if {@code moved} is {@code null}
+         */
+        long failed(boolean[] moved, boolean inMoved, Phase... phases) {
+
+            long total = 0;
+            ShardStats[] stats = shardStats;
+            for (Shard shard : shards) {
+                if (shard.index < stats.length && (moved == null || shard.moved(moved) == inMoved)) {
+                    total += stats[shard.index].failed(phases);
+                }
+            }
+            return total;
+        }
+
+        long count(boolean[] moved, boolean inMoved, Outcome outcome, Phase... phases) {
+
+            long total = 0;
+            ShardStats[] stats = shardStats;
+            for (Shard shard : shards) {
+                if (shard.index < stats.length && shard.moved(moved) == inMoved) {
+                    total += stats[shard.index].count(outcome, phases);
+                }
+            }
+            return total;
+        }
+
+        long slow(boolean[] moved, boolean inMoved, Phase... phases) {
+
+            long total = 0;
+            ShardStats[] stats = shardStats;
+            for (Shard shard : shards) {
+                if (shard.index < stats.length && shard.moved(moved) == inMoved) {
+                    total += stats[shard.index].slow(phases);
+                }
+            }
+            return total;
+        }
+
+        /**
+         * @return longest time without a successful reply on any of the moved (or the other) shards, or -1
+         */
+        double longestGap(boolean[] moved, boolean inMoved) {
+
+            double longest = -1;
+            ShardStats[] stats = shardStats;
+            for (Shard shard : shards) {
+                if (shard.index < stats.length && shard.moved(moved) == inMoved) {
+                    longest = Math.max(longest, stats[shard.index].longestGap());
+                }
+            }
+            return longest;
+        }
+
+        long latency(boolean[] moved, double percentile) {
+
+            long worst = -1;
+            ShardStats[] stats = shardStats;
+            for (Shard shard : shards) {
+                if (shard.index < stats.length && shard.moved(moved)) {
+                    worst = Math.max(worst, stats[shard.index].latency(percentile));
+                }
+            }
+            return worst;
         }
 
         void printTopology() {
@@ -1650,8 +2211,8 @@ public class SlotMigrationManualRunner {
         /**
          * @param onRefresh called for every refresh started after {@code SMIGRATED}
          */
-        TracedClusterClient(RedisURI uri, String name, Runnable onRefresh) {
-            super(null, Collections.singleton(uri));
+        TracedClusterClient(ClientResources resources, RedisURI uri, String name, Runnable onRefresh) {
+            super(resources, Collections.singleton(uri));
             this.name = name;
             this.onRefresh = onRefresh;
         }
@@ -1722,6 +2283,7 @@ public class SlotMigrationManualRunner {
         ObjectNode run = traceEvent("run").put("startedAt", Instant.now().toString()).put("scenario", scenario)
                 .put("host", uri.getHost()).put("port", uri.getPort()).put("timeoutMs", timeout.toMillis())
                 .put("relaxedMs", relaxed.toMillis()).put("blockSeconds", blockSeconds).put("connections", connectionCount)
+                .put("rate", spreadWorkload ? 0 : ratePerShard).put("workload", spreadWorkload ? "spread" : "shard")
                 .put("bucketMs", BUCKET_MILLIS);
         ArrayNode list = run.putArray("clients");
         for (ClientRun client : clients) {
@@ -1773,8 +2335,17 @@ public class SlotMigrationManualRunner {
         int buckets = (int) Math.min(BUCKETS, (long) (seconds() * 1000) / BUCKET_MILLIS + 1);
 
         for (ClientRun client : clients) {
-            emit(okBuckets(client.name, "sync", client.sync, buckets));
+            if (syncWorkload) {
+                emit(okBuckets(client.name, "sync", client.sync, buckets));
+            }
             emit(okBuckets(client.name, "async", client.async, buckets));
+        }
+
+        if (!spreadWorkload) {
+            boolean[] moved = movedSlots();
+            for (ClientRun client : clients) {
+                client.traceShards(moved);
+            }
         }
 
         synchronized (this) {
@@ -1886,24 +2457,111 @@ public class SlotMigrationManualRunner {
         }
         out.println(refresh);
 
-        compare("Sync errors, all slots (from SMIGRATING)", clients, c -> c.sync.errors(null, false, migration));
-        compareRate("Sync error rate, all slots", clients, c -> c.sync.errorRate(null, false, migration));
+        if (syncWorkload) {
+            compare("Sync errors, all slots (from SMIGRATING)", clients, c -> c.sync.errors(null, false, migration));
+            compareRate("Sync error rate, all slots", clients, c -> c.sync.errorRate(null, false, migration));
+        }
         compare("Async errors, all slots (from SMIGRATING)", clients, c -> c.async.errors(null, false, migration));
         compareRate("Async error rate, all slots", clients, c -> c.async.errorRate(null, false, migration));
 
         if (moved != null) {
-            compare("Sync errors, moved slots", clients, c -> c.sync.errors(moved, true, migration));
-            compareRate("Sync error rate, moved slots", clients, c -> c.sync.errorRate(moved, true, migration));
-            compare("Sync connection errors, moved slots", clients,
-                    c -> c.sync.count(Outcome.CONNECTION_ERROR, moved, true, migration));
+            if (syncWorkload) {
+                compare("Sync errors, moved slots", clients, c -> c.sync.errors(moved, true, migration));
+                compareRate("Sync error rate, moved slots", clients, c -> c.sync.errorRate(moved, true, migration));
+                compare("Sync connection errors, moved slots", clients,
+                        c -> c.sync.count(Outcome.CONNECTION_ERROR, moved, true, migration));
+            }
             compare("Async errors, moved slots", clients, c -> c.async.errors(moved, true, migration));
             compareRate("Async error rate, moved slots", clients, c -> c.async.errorRate(moved, true, migration));
             compare("Async timeouts, moved slots", clients, c -> c.async.count(Outcome.TIMEOUT, moved, true, migration));
             compare("Async connection errors, moved slots", clients,
                     c -> c.async.count(Outcome.CONNECTION_ERROR, moved, true, migration));
-            compare("Sync errors, other slots", clients, c -> c.sync.errors(moved, false, migration));
+            if (syncWorkload) {
+                compare("Sync errors, other slots", clients, c -> c.sync.errors(moved, false, migration));
+            }
             compare("Async errors, other slots", clients, c -> c.async.errors(moved, false, migration));
         }
+
+        if (moved != null && !spreadWorkload) {
+            printBenefit(clients, moved, migration);
+        }
+    }
+
+    /**
+     * The moved shard under the fixed-rate workload, from SMIGRATING on: what the application sees with and without maintenance
+     * notifications.
+     */
+    private void printBenefit(List<ClientRun> clients, boolean[] moved, Phase[] migration) {
+
+        String source = migrations.isEmpty() ? null : migrations.get(0)[0];
+        String destination = migrations.isEmpty() ? null : migrations.get(0)[1];
+        Shard movedShard = null;
+        for (Shard shard : shards) {
+            if (shard.moved(moved)) {
+                movedShard = shard;
+                break;
+            }
+        }
+        Shard shard = movedShard;
+
+        out.println();
+        out.println("######## Moved shard, async at " + ratePerShard + " SET/s, from SMIGRATING on ########");
+        StringBuilder header = new StringBuilder(String.format("  %-52s", ""));
+        for (ClientRun client : clients) {
+            header.append(String.format(" %14s", client.name));
+        }
+        out.println(header);
+
+        compareWide("Failed commands", clients, c -> c.failed(moved, true, migration));
+        compareWide("  timeouts", clients, c -> c.count(moved, true, Outcome.TIMEOUT, migration));
+        compareWide("  connection errors", clients, c -> c.count(moved, true, Outcome.CONNECTION_ERROR, migration));
+        compareWide("  other errors", clients, c -> c.count(moved, true, Outcome.REDIRECT_EXHAUSTED, migration)
+                + c.count(moved, true, Outcome.COMMAND_ERROR, migration));
+        compareWide("Completed, but slower than the timeout", clients, c -> c.slow(moved, true, migration));
+        compareSeconds("Longest time without a successful reply (s)", clients, c -> c.longestGap(moved, true));
+        compareWide("Latency, median (ms)", clients, c -> c.latency(moved, 0.5));
+        compareWide("Latency, 99th percentile (ms)", clients, c -> c.latency(moved, 0.99));
+        compareWide("Latency, maximum (ms)", clients, c -> c.latency(moved, 1));
+
+        if (shard != null && smigratedAt >= 0) {
+            compareSeconds("Seconds from SMIGRATED to first command on destination", clients, c -> {
+                Served served = c.served(shard, destination);
+                return served == null ? -1 : served.firstSentAt() - smigratedAt;
+            });
+            compareSeconds("Last command served by the source (s after SMIGRATED)", clients, c -> {
+                Served served = c.served(shard, source);
+                return served == null ? -1 : served.lastSentAt() - smigratedAt;
+            });
+            compareWide("Commands served by the source after SMIGRATED", clients, c -> {
+                Served served = c.served(shard, source);
+                return served == null ? 0 : served.afterSmigrated.sum();
+            });
+        }
+
+        compareWide("Other shards: failed commands", clients, c -> c.failed(moved, false, migration));
+        compareWide("  timeouts", clients, c -> c.count(moved, false, Outcome.TIMEOUT, migration));
+        compareWide("  connection errors", clients, c -> c.count(moved, false, Outcome.CONNECTION_ERROR, migration));
+        compareSeconds("Other shards: longest time without a reply (s)", clients, c -> c.longestGap(moved, false));
+    }
+
+    private static void compareWide(String label, List<ClientRun> clients, ToLongFunction<ClientRun> value) {
+
+        StringBuilder line = new StringBuilder(String.format("  %-52s", label));
+        for (ClientRun client : clients) {
+            long result = value.applyAsLong(client);
+            line.append(result < 0 ? String.format(" %14s", "-") : String.format(" %14d", result));
+        }
+        out.println(line);
+    }
+
+    private static void compareSeconds(String label, List<ClientRun> clients, ToDoubleFunction<ClientRun> value) {
+
+        StringBuilder line = new StringBuilder(String.format("  %-52s", label));
+        for (ClientRun client : clients) {
+            double result = value.applyAsDouble(client);
+            line.append(Double.isNaN(result) || result == -1 ? String.format(" %14s", "-") : String.format(" %14.3f", result));
+        }
+        out.println(line);
     }
 
     private static void compareRate(String label, List<ClientRun> clients, ToDoubleFunction<ClientRun> value) {
@@ -2008,7 +2666,9 @@ public class SlotMigrationManualRunner {
                     on.name + "=" + onMoved + ", " + control.name + "=" + moved);
 
             boolean[] movedSlots = movedSlots();
-            checkErrorRate("sync", on, on.sync, control, control.sync, migrated, movedSlots, migration);
+            if (syncWorkload) {
+                checkErrorRate("sync", on, on.sync, control, control.sync, migrated, movedSlots, migration);
+            }
             checkErrorRate("async", on, on.async, control, control.async, migrated, movedSlots, migration);
         }
 
@@ -2107,6 +2767,23 @@ public class SlotMigrationManualRunner {
 
     private static String describe(RedisClusterNode node) {
         return node.getUri().getHost() + ":" + node.getUri().getPort();
+    }
+
+    /**
+     * @return the seconds rounded to milliseconds, for the trace
+     */
+    private static double millis(double seconds) {
+        return Math.round(seconds * 1000) / 1000.0;
+    }
+
+    private static String address(SocketAddress address) {
+
+        if (address instanceof InetSocketAddress) {
+            InetSocketAddress inet = (InetSocketAddress) address;
+            return (inet.getAddress() != null ? inet.getAddress().getHostAddress() : inet.getHostString()) + ":"
+                    + inet.getPort();
+        }
+        return String.valueOf(address);
     }
 
     private double seconds() {
