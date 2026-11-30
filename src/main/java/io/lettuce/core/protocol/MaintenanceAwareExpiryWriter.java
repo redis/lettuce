@@ -35,6 +35,8 @@ import static io.lettuce.core.TimeoutOptions.TimeoutSource;
  * via {@link TimeoutOptions#getRelaxedTimeout()}.
  * <p/>
  * The logic is only applied when the {@link ClientOptions#getMaintNotificationsConfig()} is enabled.
+ * <p>
+ * This class is part of the internal API and may change without further notice.
  *
  * @author Tihomir Mateev
  * @since 7.0

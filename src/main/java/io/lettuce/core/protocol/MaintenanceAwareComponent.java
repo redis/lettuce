@@ -15,6 +15,8 @@ import java.time.Duration;
 
 /**
  * Interface for components that are aware of maintenance events.
+ * <p>
+ * This interface is part of the internal API and may change without further notice.
  *
  * @author Tihomir Mateev
  * @since 7.0

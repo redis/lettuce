@@ -41,6 +41,8 @@ import java.util.function.Supplier;
 
 /**
  * An extension to {@link ConnectionWatchdog} that intercepts maintenance events.
+ * <p>
+ * This class is part of the internal API and may change without further notice.
  *
  * @author Tihomir Mateev
  * @since 7.0
