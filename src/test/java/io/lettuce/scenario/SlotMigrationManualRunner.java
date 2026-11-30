@@ -1138,7 +1138,7 @@ public class SlotMigrationManualRunner {
             client.setOptions(builder.build());
             eventSubscription = client.getResources().eventBus().subscribe(this::onEvent);
 
-            StatefulRedisClusterConnection<String, String> probeConnection = connect();
+            StatefulRedisClusterConnection<String, String> probeConnection = connect("blocking-probe");
 
             initShards(client.getPartitions());
             ShardStats[] stats = new ShardStats[shards.size()];
@@ -1149,23 +1149,26 @@ public class SlotMigrationManualRunner {
 
             if (syncWorkload) {
                 for (int i = 0; i < connectionCount; i++) {
-                    StatefulRedisClusterConnection<String, String> connection = connect();
+                    StatefulRedisClusterConnection<String, String> connection = connect("sync-" + i);
                     threads.add(startThread(name + "-workload-" + i, () -> workload(connection)));
                 }
             }
 
             threads.add(startThread(name + "-blocking-probe", () -> blockingProbe(probeConnection)));
 
-            StatefulRedisClusterConnection<String, String> asyncConnection = connect();
+            StatefulRedisClusterConnection<String, String> asyncConnection = connect("async");
             threads.add(startThread(name + "-async-workload",
                     spreadWorkload ? () -> asyncWorkload(asyncConnection) : () -> fixedRateWorkload(asyncConnection)));
             threads.add(startThread(name + "-routing-watch", this::watchRouting));
         }
 
-        private StatefulRedisClusterConnection<String, String> connect() {
+        /**
+         * @param label names the cluster connection in the trace
+         */
+        private StatefulRedisClusterConnection<String, String> connect(String label) {
 
             StatefulRedisClusterConnection<String, String> connection = client.connect();
-            connection.addListener(this::onPush);
+            connection.addListener((node, message) -> onPush(label, node, message));
             connections.add(connection);
             return connection;
         }
@@ -1490,7 +1493,7 @@ public class SlotMigrationManualRunner {
 
         // ---- collectors -------------------------------------------------------------------------------------------
 
-        private void onPush(RedisClusterNode node, PushMessage message) {
+        private void onPush(String connection, RedisClusterNode node, PushMessage message) {
 
             String type = message.getType();
 
@@ -1502,8 +1505,9 @@ public class SlotMigrationManualRunner {
             Object seqId = content.size() > 1 ? content.get(1) : null;
             String id = type + " seq=" + seqId;
             pushes.computeIfAbsent(id, k -> new LongAdder()).increment();
-            emit(traceEvent("push").put("client", name).put("node", describe(node)).put("name", type).put("seq",
-                    String.valueOf(seqId)));
+            emit(traceEvent("push").put("client", name).put("connection", connection).put("node", describe(node))
+                    .put("name", type).put("seq", String.valueOf(seqId)).put("us", (System.nanoTime() - startedAt) / 1000)
+                    .put("message", render(content)));
 
             // copies of a notification arrive on every connection; only the first one of a sequence id moves the phase
             if (!phaseDriver || !(seqId instanceof Long)
@@ -2774,6 +2778,26 @@ public class SlotMigrationManualRunner {
      */
     private static double millis(double seconds) {
         return Math.round(seconds * 1000) / 1000.0;
+    }
+
+    /**
+     * @return a push message as text, with its bulk strings decoded
+     */
+    private static String render(Object value) {
+
+        if (value instanceof ByteBuffer) {
+            return StringCodec.UTF8.decodeKey(((ByteBuffer) value).duplicate());
+        }
+
+        if (value instanceof List) {
+            StringBuilder text = new StringBuilder("[");
+            for (Object element : (List<?>) value) {
+                text.append(text.length() == 1 ? "" : ", ").append(render(element));
+            }
+            return text.append("]").toString();
+        }
+
+        return String.valueOf(value);
     }
 
     private static String address(SocketAddress address) {
