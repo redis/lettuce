@@ -898,9 +898,8 @@ public class RedisClusterClient extends AbstractRedisClient {
         ClientOptions clientOptions = endpoint.getClientOptions();
 
         state.apply(connectionSettings);
-        state.setClientOptions(clientOptions);
 
-        connectionBuilder.connectionInitializer(createHandshake(state));
+        connectionBuilder.connectionInitializer(createHandshake(state, clientOptions));
 
         connectionBuilder.reconnectionListener(new ReconnectEventListener(topologyRefreshScheduler));
         connectionBuilder.clientOptions(clientOptions);

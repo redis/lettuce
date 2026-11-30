@@ -209,15 +209,33 @@ class RedisClientUnitTests {
     }
 
     @Test
-    void createHandshakeShouldUseStateOptions() {
+    void newConnectionShouldUseGivenJsonParser() {
 
-        ConnectionState state = new ConnectionState();
-        state.setClientOptions(ClientOptions.builder().protocolVersion(ProtocolVersion.RESP2).build());
+        Supplier<JsonParser> clientParser = () -> null;
+        Supplier<JsonParser> parser = () -> null;
+        RedisClient redisClient = RedisClient.create(TestClientResources.get());
+        redisClient.setOptions(ClientOptions.builder().jsonParser(clientParser).build());
+        DefaultEndpoint writer = new DefaultEndpoint(ClientOptions.create(), TestClientResources.get());
+
+        try {
+            StatefulRedisConnectionImpl<String, String> connection = redisClient.newStatefulRedisConnection(writer,
+                    mock(PushHandler.class), StringCodec.UTF8, Duration.ofSeconds(1), parser);
+
+            assertThat((Object) ReflectionTestUtils.getField(connection, "parser")).isSameAs(parser);
+        } finally {
+            FastShutdown.shutdown(redisClient);
+        }
+    }
+
+    @Test
+    void createHandshakeShouldUseGivenOptions() {
+
         RedisClient redisClient = RedisClient.create(TestClientResources.get());
         redisClient.setOptions(ClientOptions.builder().protocolVersion(ProtocolVersion.RESP3).build());
 
         try {
-            RedisHandshake handshake = redisClient.createHandshake(state);
+            RedisHandshake handshake = redisClient.createHandshake(new ConnectionState(),
+                    ClientOptions.builder().protocolVersion(ProtocolVersion.RESP2).build());
 
             assertThat(handshake.getRequestedProtocolVersion()).isEqualTo(ProtocolVersion.RESP2);
         } finally {
@@ -226,7 +244,7 @@ class RedisClientUnitTests {
     }
 
     @Test
-    void createHandshakeShouldUseClientOptionsWithoutStateOptions() {
+    void createHandshakeShouldUseClientOptions() {
 
         RedisClient redisClient = RedisClient.create(TestClientResources.get());
         redisClient.setOptions(ClientOptions.builder().protocolVersion(ProtocolVersion.RESP2).build());

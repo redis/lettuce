@@ -42,10 +42,12 @@ import io.lettuce.core.internal.ExceptionFactory;
 import io.lettuce.core.internal.Exceptions;
 import io.lettuce.core.internal.Futures;
 import io.lettuce.core.internal.LettuceAssert;
+import io.lettuce.core.json.JsonParser;
 import io.lettuce.core.masterreplica.MasterReplica;
 import io.lettuce.core.protocol.CommandExpiryWriter;
 import io.lettuce.core.protocol.CommandHandler;
 import io.lettuce.core.protocol.DefaultEndpoint;
+import io.lettuce.core.protocol.Endpoint;
 import io.lettuce.core.protocol.PushHandler;
 import io.lettuce.core.pubsub.PubSubCommandHandler;
 import io.lettuce.core.pubsub.PubSubEndpoint;
@@ -289,7 +291,7 @@ public class RedisClient extends AbstractRedisClient {
         StatefulRedisConnectionImpl<K, V> connection = newStatefulRedisConnection(writer, endpoint, codec, timeout);
 
         ConnectionFuture<StatefulRedisConnection<K, V>> future = connectStatefulAsync(connection, endpoint, redisURI,
-                () -> new CommandHandler(clientOptions, getResources(), endpoint), false);
+                clientOptions, () -> new CommandHandler(clientOptions, getResources(), endpoint), false);
 
         future.whenComplete((channelHandler, throwable) -> {
 
@@ -302,10 +304,8 @@ public class RedisClient extends AbstractRedisClient {
     }
 
     @SuppressWarnings("unchecked")
-    private <K, V, S> ConnectionFuture<S> connectStatefulAsync(StatefulRedisConnectionImpl<K, V> connection,
-            DefaultEndpoint endpoint, RedisURI redisURI, Supplier<CommandHandler> commandHandlerSupplier, Boolean isPubSub) {
-
-        ClientOptions clientOptions = endpoint.getClientOptions();
+    private <K, V, S> ConnectionFuture<S> connectStatefulAsync(StatefulRedisConnectionImpl<K, V> connection, Endpoint endpoint,
+            RedisURI redisURI, ClientOptions clientOptions, Supplier<CommandHandler> commandHandlerSupplier, Boolean isPubSub) {
 
         ConnectionBuilder connectionBuilder;
         if (redisURI.isSsl()) {
@@ -319,7 +319,6 @@ public class RedisClient extends AbstractRedisClient {
         ConnectionState state = connection.getConnectionState();
         state.apply(redisURI);
         state.setDb(redisURI.getDatabase());
-        state.setClientOptions(clientOptions);
         connection.setAuthenticationHandler(
                 createHandler(connection, redisURI.getCredentialsProviderAsync(), isPubSub, clientOptions));
         connectionBuilder.connection(connection);
@@ -328,7 +327,7 @@ public class RedisClient extends AbstractRedisClient {
         connectionBuilder.commandHandler(commandHandlerSupplier).endpoint(endpoint);
 
         connectionBuilder(getSocketAddressSupplier(redisURI), connectionBuilder, connection.getConnectionEvents(), redisURI);
-        connectionBuilder.connectionInitializer(createHandshake(state));
+        connectionBuilder.connectionInitializer(createHandshake(state, clientOptions));
 
         ConnectionFuture<RedisChannelHandler<K, V>> future = initializeChannelAsync(connectionBuilder);
 
@@ -426,7 +425,7 @@ public class RedisClient extends AbstractRedisClient {
         StatefulRedisPubSubConnectionImpl<K, V> connection = newStatefulRedisPubSubConnection(endpoint, writer, codec, timeout);
 
         ConnectionFuture<StatefulRedisPubSubConnection<K, V>> future = connectStatefulAsync(connection, endpoint, redisURI,
-                () -> new PubSubCommandHandler<>(clientOptions, getResources(), codec, endpoint), true);
+                clientOptions, () -> new PubSubCommandHandler<>(clientOptions, getResources(), codec, endpoint), true);
 
         return future.whenComplete((conn, throwable) -> {
 
@@ -592,9 +591,8 @@ public class RedisClient extends AbstractRedisClient {
 
         state.apply(redisURI);
         state.apply(metadata);
-        state.setClientOptions(clientOptions);
 
-        connectionBuilder.connectionInitializer(createHandshake(state));
+        connectionBuilder.connectionInitializer(createHandshake(state, clientOptions));
 
         logger.debug("Connecting to Redis Sentinel, address: " + redisURI);
 
@@ -667,6 +665,12 @@ public class RedisClient extends AbstractRedisClient {
      * Create a new instance of {@link StatefulRedisConnectionImpl} or a subclass.
      * <p>
      * Subclasses of {@link RedisClient} may override that method.
+     * <p>
+     * {@link RedisClient} calls this method with the {@link DefaultEndpoint} of the connection as {@code pushHandler} and the
+     * connection uses the JSON parser of {@link DefaultEndpoint#getClientOptions() the endpoint's options}. Any other
+     * {@link PushHandler} carries no options, so the JSON parser of the {@link #getOptions() current client options} is used.
+     * Callers with such a handler can pass the parser to
+     * {@link #newStatefulRedisConnection(RedisChannelWriter, PushHandler, RedisCodec, Duration, Supplier)}.
      *
      * @param channelWriter the channel writer
      * @param pushHandler the handler for push notifications
@@ -681,7 +685,27 @@ public class RedisClient extends AbstractRedisClient {
         ClientOptions clientOptions = pushHandler instanceof DefaultEndpoint
                 ? ((DefaultEndpoint) pushHandler).getClientOptions()
                 : getOptions();
-        return new StatefulRedisConnectionImpl<>(channelWriter, pushHandler, codec, timeout, clientOptions.getJsonParser());
+        return newStatefulRedisConnection(channelWriter, pushHandler, codec, timeout, clientOptions.getJsonParser());
+    }
+
+    /**
+     * Create a new instance of {@link StatefulRedisConnectionImpl} or a subclass.
+     * <p>
+     * Subclasses of {@link RedisClient} may override that method.
+     *
+     * @param channelWriter the channel writer
+     * @param pushHandler the handler for push notifications
+     * @param codec codec
+     * @param timeout default timeout
+     * @param parser the JSON parser to be used
+     * @param <K> Key-Type
+     * @param <V> Value Type
+     * @return new instance of StatefulRedisConnectionImpl
+     * @since 8.0
+     */
+    protected <K, V> StatefulRedisConnectionImpl<K, V> newStatefulRedisConnection(RedisChannelWriter channelWriter,
+            PushHandler pushHandler, RedisCodec<K, V> codec, Duration timeout, Supplier<JsonParser> parser) {
+        return new StatefulRedisConnectionImpl<>(channelWriter, pushHandler, codec, timeout, parser);
     }
 
     /**

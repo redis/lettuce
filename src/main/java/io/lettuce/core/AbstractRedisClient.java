@@ -604,22 +604,28 @@ public abstract class AbstractRedisClient implements BaseRedisClient {
     }
 
     protected RedisHandshake createHandshake(ConnectionState state) {
+        return createHandshake(state, clientOptions);
+    }
 
-        ClientOptions options = state.getClientOptions();
-        if (options == null) {
-            options = clientOptions;
-        }
-
+    /**
+     * Create a {@link RedisHandshake} from the given {@link ClientOptions} instead of the options currently set on this client.
+     *
+     * @param state the connection state, must not be {@code null}.
+     * @param clientOptions the options of the connection, must not be {@code null}.
+     * @return the handshake.
+     * @since 8.0
+     */
+    protected RedisHandshake createHandshake(ConnectionState state, ClientOptions clientOptions) {
         EndpointTypeSource source = null;
-        if (options.getMaintNotificationsConfig().maintNotificationsEnabled()) {
-            LettuceAssert.notNull(options.getMaintNotificationsConfig().getEndpointTypeSource(),
+        if (clientOptions.getMaintNotificationsConfig().maintNotificationsEnabled()) {
+            LettuceAssert.notNull(clientOptions.getMaintNotificationsConfig().getEndpointTypeSource(),
                     "Address type source must not be null");
 
-            source = options.getMaintNotificationsConfig().getEndpointTypeSource();
+            source = clientOptions.getMaintNotificationsConfig().getEndpointTypeSource();
         }
 
-        return new RedisHandshake(options.getConfiguredProtocolVersion(), options.isPingBeforeActivateConnection(), state,
-                source);
+        return new RedisHandshake(clientOptions.getConfiguredProtocolVersion(), clientOptions.isPingBeforeActivateConnection(),
+                state, source);
     }
 
 }

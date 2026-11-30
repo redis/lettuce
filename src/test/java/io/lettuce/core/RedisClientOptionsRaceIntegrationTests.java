@@ -163,7 +163,6 @@ class RedisClientOptionsRaceIntegrationTests {
         }
 
         assertThat(state.getNegotiatedProtocolVersion()).isEqualTo(expected.getConfiguredProtocolVersion());
-        assertThat(state.getClientOptions()).isSameAs(expected);
     }
 
     enum ConnectionType {
