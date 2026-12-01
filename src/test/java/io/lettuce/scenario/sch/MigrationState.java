@@ -11,6 +11,7 @@ import static io.lettuce.scenario.sch.Support.probeKeyForSlot;
 import static io.lettuce.scenario.sch.Support.slotBounds;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
@@ -45,9 +46,6 @@ final class MigrationState {
 
     volatile double smigratedAt = -1;
 
-    // first slot named by SMIGRATING, or -1
-    volatile int watchedSlot = -1;
-
     MigrationState(Trace trace, Timeline timeline) {
         this.trace = trace;
         this.timeline = timeline;
@@ -79,12 +77,14 @@ final class MigrationState {
     }
 
     /**
-     * Records source, destination and slots of every entry of a {@code SMIGRATED} notification.
+     * @return { source, destination, slots } of every entry of a {@code SMIGRATED} notification
      */
-    void recordMigrations(List<Object> content) {
+    static List<String[]> entries(List<Object> content) {
+
+        List<String[]> entries = new ArrayList<>();
 
         if (content.size() < 3 || !(content.get(2) instanceof List)) {
-            return;
+            return entries;
         }
 
         for (Object entry : (List<?>) content.get(2)) {
@@ -99,6 +99,18 @@ final class MigrationState {
                 migration[i] = value instanceof ByteBuffer ? StringCodec.UTF8.decodeKey(((ByteBuffer) value).duplicate())
                         : String.valueOf(value);
             }
+            entries.add(migration);
+        }
+
+        return entries;
+    }
+
+    /**
+     * Records source, destination and slots of every entry of a {@code SMIGRATED} notification.
+     */
+    void recordMigrations(List<Object> content) {
+
+        for (String[] migration : entries(content)) {
 
             migrations.add(migration);
             trace.emit(trace.event("migration").put("source", migration[0]).put("destination", migration[1]).put("slots",

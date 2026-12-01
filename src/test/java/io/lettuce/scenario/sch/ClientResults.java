@@ -34,11 +34,29 @@ final class ClientResults {
     // seconds since start of the first topology change after SMIGRATING, or -1
     volatile double topologyChangedAt = -1;
 
-    // seconds since start when the first migrating slot was routed to another node, or -1
+    // seconds since start when the topology with the migrated slots on their destination was applied, or -1
     volatile double routingSwitchedAt = -1;
+
+    // seconds since start when this client received its first SMIGRATED, or -1
+    volatile double smigratedReceivedAt = -1;
 
     // topology refreshes started after SMIGRATED
     final LongAdder refreshes = new LongAdder();
+
+    // of those, the full refreshes
+    final LongAdder fullRefreshes = new LongAdder();
+
+    // refreshes from the migration destinations that completed
+    final LongAdder seededRefreshes = new LongAdder();
+
+    // seconds since start when the first refresh from the migration destinations started, or -1
+    volatile double seededRefreshStartedAt = -1;
+
+    // SMIGRATED notifications whose destinations were all masters of the topology when received: updated in place
+    final LongAdder knownDestinations = new LongAdder();
+
+    // SMIGRATED notifications with a destination that was not: the topology is loaded from the destinations
+    final LongAdder unknownDestinations = new LongAdder();
 
     final Map<Phase, Map<EventKind, LongAdder>> events = counters(EventKind.class);
 

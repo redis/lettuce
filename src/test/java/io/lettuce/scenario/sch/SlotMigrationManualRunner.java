@@ -93,7 +93,7 @@ public class SlotMigrationManualRunner {
         run.trace.open();
         traceRun(uri, clients);
         if (scenario != null) {
-            traceDatabase(scenario.bdbId());
+            describeDatabase(scenario.bdbId());
         }
 
         try {
@@ -207,16 +207,16 @@ public class SlotMigrationManualRunner {
         run.trace.emit(event);
     }
 
-    private void traceDatabase(String bdbId) {
-
-        if (!run.trace.enabled()) {
-            return;
-        }
+    /**
+     * Reads the shards of the database for the trace and for the load fixture.
+     */
+    private void describeDatabase(String bdbId) {
 
         try {
             ObjectNode database = run.trace.event("database").put("bdbId", bdbId);
             FaultInjector.describeShards(bdbId, database);
             run.trace.emit(database);
+            run.fixture.useDatabaseShards(database.path("shards"));
         } catch (RuntimeException e) {
             out.println("Cannot read the shards of database " + bdbId + ": " + e);
         }

@@ -28,16 +28,16 @@ final class TracedClusterClient extends RedisClusterClient {
 
     private final String name;
 
-    private final Runnable onRefresh;
+    private final ClientResults results;
 
     /**
-     * @param onRefresh called for every refresh started after {@code SMIGRATED}
+     * @param results counts the refreshes started after {@code SMIGRATED}
      */
-    TracedClusterClient(RunContext run, ClientResources resources, RedisURI uri, String name, Runnable onRefresh) {
+    TracedClusterClient(RunContext run, ClientResources resources, RedisURI uri, ClientResults results) {
         super(resources, Collections.singleton(uri));
         this.run = run;
-        this.name = name;
-        this.onRefresh = onRefresh;
+        this.name = results.name;
+        this.results = results;
     }
 
     @Override
@@ -65,13 +65,24 @@ final class TracedClusterClient extends RedisClusterClient {
 
     private <T> CompletionStage<T> traced(CompletionStage<T> refresh, long started, String sources) {
 
-        if (run.migration.smigratedAt >= 0) {
-            onRefresh.run();
+        boolean seeded = "seeds".equals(sources);
+        boolean afterMigration = run.migration.smigratedAt >= 0;
+
+        if (afterMigration) {
+            results.refreshes.increment();
+            if (!seeded) {
+                results.fullRefreshes.increment();
+            } else if (results.seededRefreshStartedAt < 0) {
+                results.seededRefreshStartedAt = run.clock.seconds();
+            }
         }
 
         run.trace.emit(run.trace.event("refresh").put("client", name).put("name", "started").put("sources", sources));
 
         return refresh.whenComplete((ignore, error) -> {
+            if (error == null && seeded && afterMigration) {
+                results.seededRefreshes.increment();
+            }
             ObjectNode node = run.trace.event("refresh").put("client", name).put("name", error == null ? "completed" : "failed")
                     .put("ms", (System.nanoTime() - started) / 1_000_000);
             if (error != null) {

@@ -88,7 +88,8 @@ final class TestClient {
                 .relaxedTimeoutsDuringMaintenance(options.relaxed).build());
 
         resources = ClientResources.builder().commandLatencyRecorder(observer.servedByRecorder()).build();
-        client = new TracedClusterClient(run, resources, uri, name, results.refreshes::increment);
+        client = new TracedClusterClient(run, resources, uri, results);
+        observer.attach(client);
         client.setOptions(builder.build());
         eventSubscription = client.getResources().eventBus().subscribe(observer::onEvent);
 
@@ -110,7 +111,6 @@ final class TestClient {
         threads.add(
                 startThread(name + "-async-workload", options.spreadWorkload ? () -> workload.closedLoopAsync(asyncConnection)
                         : () -> workload.fixedRate(asyncConnection)));
-        threads.add(startThread(name + "-routing-watch", () -> observer.watchRouting(client)));
     }
 
     /**
@@ -129,6 +129,7 @@ final class TestClient {
         for (Thread thread : threads) {
             thread.join(TimeUnit.SECONDS.toMillis(run.options.blockSeconds + 5));
         }
+        observer.resolveSwitch();
     }
 
     void close() throws Exception {

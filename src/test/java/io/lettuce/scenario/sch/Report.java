@@ -86,6 +86,14 @@ final class Report {
         }
         out.println(routing);
 
+        StringBuilder applied = new StringBuilder(String.format("  %-46s", "Own SMIGRATED received to topology applied (s)"));
+        for (TestClient client : clients) {
+            ClientResults r = client.results;
+            applied.append(r.routingSwitchedAt < 0 || r.smigratedReceivedAt < 0 ? String.format(" %14s", "-")
+                    : String.format(" %14.3f", r.routingSwitchedAt - r.smigratedReceivedAt));
+        }
+        out.println(applied);
+
         StringBuilder refresh = new StringBuilder(String.format("  %-46s", "Seconds from SMIGRATED to topology change"));
         for (TestClient client : clients) {
             refresh.append(client.results.topologyChangedAt < 0 || run.migration.smigratedAt < 0 ? String.format(" %14s", "-")
@@ -250,15 +258,32 @@ final class Report {
                 "completed=" + relaxedProbes + ", timed out="
                         + on.results.probe(ProbeResult.TIMED_OUT, Phase.MIGRATING, Phase.REFRESHING));
 
-        check("Routing: SCH-ON switched the migrated slots after SMIGRATED",
-                migrated ? on.results.routingSwitchedAt >= 0 && on.results.routingSwitchedAt - run.migration.smigratedAt < 0.1
-                        : null,
-                on.results.routingSwitchedAt < 0 ? "never"
-                        : String.format("%.3f s after SMIGRATED", on.results.routingSwitchedAt - run.migration.smigratedAt));
+        String switched = on.results.routingSwitchedAt < 0 ? "never"
+                : String.format("%.3f s after SMIGRATED", on.results.routingSwitchedAt - run.migration.smigratedAt);
+        String destinations = "notifications with known destinations=" + on.results.knownDestinations.sum()
+                + ", with an unknown one=" + on.results.unknownDestinations.sum();
 
-        // SCH-ON has no adaptive or periodic refresh: with a known destination the slots are moved in place
-        check("In place: SCH-ON ran no topology refresh after SMIGRATED", migrated ? on.results.refreshes.sum() == 0 : null,
-                "refreshes=" + on.results.refreshes.sum());
+        // SCH-ON has no adaptive or periodic refresh, so every refresh it runs comes from a notification
+        if (on.results.unknownDestinations.sum() == 0) {
+
+            // every destination is a master of the topology: the slots are moved in place
+            check("Routing: SCH-ON switched the migrated slots after SMIGRATED", migrated
+                    ? on.results.routingSwitchedAt >= 0 && on.results.routingSwitchedAt - run.migration.smigratedAt < 0.1
+                    : null, switched);
+            check("In place: SCH-ON ran no topology refresh after SMIGRATED", migrated ? on.results.refreshes.sum() == 0 : null,
+                    "refreshes=" + on.results.refreshes.sum() + ", " + destinations);
+        } else {
+
+            // a destination is not in the topology: it is loaded from the destinations, without a full refresh
+            double started = on.results.seededRefreshStartedAt;
+            check("Seeded: SCH-ON loaded the topology from the migration destinations", on.results.seededRefreshes.sum() > 0,
+                    "completed=" + on.results.seededRefreshes.sum() + ", " + destinations);
+            check("Seeded: SCH-ON ran no full topology refresh after SMIGRATED", on.results.fullRefreshes.sum() == 0,
+                    "full refreshes=" + on.results.fullRefreshes.sum());
+            check("Routing: SCH-ON switched the migrated slots after the refresh from the destinations started",
+                    started >= 0 && on.results.routingSwitchedAt >= started, switched + (started < 0 ? ", no such refresh"
+                            : String.format(", refresh started %.3f s after SMIGRATED", started - run.migration.smigratedAt)));
+        }
 
         StringBuilder wrong = new StringBuilder();
         int checkedSlots = 0;

@@ -8,13 +8,16 @@ package io.lettuce.scenario.sch;
 
 import static io.lettuce.scenario.sch.Support.JSON;
 import static io.lettuce.scenario.sch.Support.describe;
+import static io.lettuce.scenario.sch.Support.slotBounds;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -24,6 +27,9 @@ import io.lettuce.core.cluster.models.partitions.RedisClusterNode;
 /**
  * Fixture of the fixed-rate workload: the master shards as they are at start, each with three fixed keys named
  * {@code smig:load:<n>} that hash to the first, a middle and the last slot of the shard. All clients send to the same keys.
+ * <p>
+ * The shards are those of the database when the fault injector reports them, so shards that share a node each get their keys.
+ * Otherwise they are the masters of the client's topology, which shows one slot range per node.
  */
 final class LoadFixture {
 
@@ -34,12 +40,28 @@ final class LoadFixture {
 
     final Map<String, Shard> shardByKey = new ConcurrentHashMap<>();
 
+    // first and last slot of every range, per master shard of the database; empty if not known
+    private final List<int[]> databaseShards = new ArrayList<>();
+
     LoadFixture(Trace trace) {
         this.trace = trace;
     }
 
     /**
-     * Records the master shards of the topology once, with three keys each: in the first, a middle and the last slot.
+     * @param databaseShards the shards of the database as the fault injector reports them: {@code role} and {@code slots}
+     */
+    synchronized void useDatabaseShards(JsonNode databaseShards) {
+
+        for (JsonNode shard : databaseShards) {
+            int[] bounds = slotBounds(shard.path("slots").asText());
+            if ("master".equals(shard.path("role").asText()) && bounds.length > 0) {
+                this.databaseShards.add(bounds);
+            }
+        }
+    }
+
+    /**
+     * Records the master shards once, with three keys each: in the first, a middle and the last slot.
      */
     synchronized void init(Iterable<RedisClusterNode> topology) {
 
@@ -47,23 +69,38 @@ final class LoadFixture {
             return;
         }
 
-        List<RedisClusterNode> masters = new ArrayList<>();
-        for (RedisClusterNode node : topology) {
-            if (node.is(RedisClusterNode.NodeFlag.UPSTREAM) && !node.getSlots().isEmpty()) {
-                masters.add(node);
+        // slots of every shard, with the node that serves them
+        Map<List<Integer>, String> slotsByShard = new LinkedHashMap<>();
+
+        for (int[] bounds : databaseShards) {
+            List<Integer> slots = new ArrayList<>();
+            for (int i = 0; i + 1 < bounds.length; i += 2) {
+                for (int slot = bounds[i]; slot <= bounds[i + 1]; slot++) {
+                    slots.add(slot);
+                }
+            }
+            slotsByShard.put(slots, owner(topology, slots.get(0)));
+        }
+
+        if (slotsByShard.isEmpty()) {
+            for (RedisClusterNode node : topology) {
+                if (node.is(RedisClusterNode.NodeFlag.UPSTREAM) && !node.getSlots().isEmpty()) {
+                    slotsByShard.put(node.getSlots(), describe(node));
+                }
             }
         }
-        masters.sort((a, b) -> Integer.compare(a.getSlots().get(0), b.getSlots().get(0)));
+
+        List<List<Integer>> ordered = new ArrayList<>(slotsByShard.keySet());
+        ordered.sort((a, b) -> Integer.compare(a.get(0), b.get(0)));
 
         ArrayNode traced = JSON.createArrayNode();
 
-        for (RedisClusterNode node : masters) {
+        for (List<Integer> slots : ordered) {
 
-            List<Integer> slots = node.getSlots();
             int first = slots.get(0);
             int last = slots.get(slots.size() - 1);
             String[] keys = { loadKeyForSlot(first), loadKeyForSlot(slots.get(slots.size() / 2)), loadKeyForSlot(last) };
-            Shard shard = new Shard(shards.size(), describe(node), first, last, keys);
+            Shard shard = new Shard(shards.size(), slotsByShard.get(slots), first, last, keys);
 
             for (String key : keys) {
                 shardByKey.put(key, shard);
@@ -78,6 +115,16 @@ final class LoadFixture {
         }
 
         trace.emit(trace.event("shards").set("shards", traced));
+    }
+
+    private static String owner(Iterable<RedisClusterNode> topology, int slot) {
+
+        for (RedisClusterNode node : topology) {
+            if (node.is(RedisClusterNode.NodeFlag.UPSTREAM) && node.hasSlot(slot)) {
+                return describe(node);
+            }
+        }
+        return "unknown";
     }
 
     private static String loadKeyForSlot(int slot) {
