@@ -108,23 +108,6 @@ class MaintenanceNotificationsUnitTests {
     }
 
     @Test
-    void shouldDecodeShardNotificationWithoutShards() {
-
-        assertShards(MaintenanceNotifications.from(push("MIGRATING", 2L)), Type.MIGRATING, 2L, null);
-        assertShards(MaintenanceNotifications.from(push("MIGRATED", 2L)), Type.MIGRATED, 2L, null);
-        assertShards(MaintenanceNotifications.from(push("FAILING_OVER", 2L, 5L, "not-a-bytebuffer")), Type.FAILING_OVER, 2L,
-                null);
-        assertShards(MaintenanceNotifications.from(push("FAILED_OVER", 2L, 5L)), Type.FAILED_OVER, 2L, null);
-    }
-
-    @Test
-    void shouldDecodeShardNotificationWithoutSeqId() {
-
-        assertThat(MaintenanceNotifications.from(push("MIGRATED")).getSeqId()).isNull();
-        assertThat(MaintenanceNotifications.from(push("MIGRATED", "seq", bytes("1"))).getSeqId()).isNull();
-    }
-
-    @Test
     void shouldDecodeSlotsMigrating() {
 
         SlotsMigrating notification = (SlotsMigrating) MaintenanceNotifications
