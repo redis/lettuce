@@ -11,6 +11,7 @@ import static io.lettuce.scenario.sch.Support.describe;
 import static io.lettuce.scenario.sch.Support.out;
 import static io.lettuce.scenario.sch.Support.slotBounds;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -240,6 +241,20 @@ final class Report {
                 baseline + baselineCompleted == 0 ? null : baselineCompleted == 0,
                 "timed out=" + baseline + ", completed=" + baselineCompleted);
 
+        List<TestClient> measured = new ArrayList<>(controls);
+        measured.add(on);
+        double slowest = Double.MAX_VALUE;
+        long failedBefore = 0;
+        for (TestClient client : measured) {
+            slowest = Math.min(slowest, client.results.achievedRate);
+            failedBefore += client.results.failed(null, false, Phase.BEFORE);
+        }
+        check("Load: the fixed-rate workload reached its rate (SCH-ON and controls)",
+                slowest >= 0.95 * run.options.ratePerShard,
+                String.format("slowest=%.1f SET/s per shard, target=%d", slowest, run.options.ratePerShard));
+        check("Baseline: no command failed before SMIGRATING (SCH-ON and controls)", failedBefore == 0,
+                "failed=" + failedBefore);
+
         long relaxedProbes = on.results.probe(ProbeResult.COMPLETED, Phase.MIGRATING, Phase.REFRESHING);
         check("Relaxation: SCH-ON blocking probe completes during the migration", migrated ? relaxedProbes > 0 : null,
                 "completed=" + relaxedProbes + ", timed out="
@@ -441,6 +456,7 @@ final class Report {
                     served);
         }
 
+        out.printf("  Sent %.1f SET/s per shard (target %d).%n", client.results.achievedRate, run.options.ratePerShard);
         out.println("  * moved shard. Failed before SMIGRATING: " + client.results.failed(null, false, Phase.BEFORE)
                 + (client.results.unanswered > 0 ? ". Commands without a result at the end: " + client.results.unanswered
                         : ""));

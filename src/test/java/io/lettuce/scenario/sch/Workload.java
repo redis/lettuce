@@ -46,6 +46,11 @@ final class Workload {
 
     private final ClientResults results;
 
+    // failed commands written to the trace per client; a load that overloads the server would fill the disk
+    private static final int MAX_TRACED_ERRORS = 20000;
+
+    private final AtomicLong tracedErrors = new AtomicLong();
+
     // fixed-rate commands without a result yet
     private final AtomicLong outstanding = new AtomicLong();
 
@@ -65,7 +70,8 @@ final class Workload {
         RedisAdvancedClusterAsyncCommands<String, String> commands = connection.async();
         ShardStats[] stats = results.shardStats;
         long periodNanos = TimeUnit.SECONDS.toNanos(1) / Math.max(1, run.options.ratePerShard);
-        long next = System.nanoTime();
+        long started = System.nanoTime();
+        long next = started;
         long round = 0;
 
         while (run.running.get()) {
@@ -81,6 +87,10 @@ final class Workload {
                 LockSupport.parkNanos(wait);
             }
         }
+
+        results.achievedRate = round / ((System.nanoTime() - started) / 1_000_000_000.0);
+        run.trace.emit(run.trace.event("load").put("client", name).put("rate", run.options.ratePerShard).put("achievedRate",
+                Math.round(results.achievedRate * 10) / 10.0));
 
         long deadline = System.nanoTime() + run.options.timeout.toNanos() + TimeUnit.SECONDS.toNanos(3);
         while (outstanding.get() > 0 && System.nanoTime() < deadline) {
@@ -116,6 +126,16 @@ final class Workload {
         }
 
         sample(sentIn, "async", error);
+
+        long traced = tracedErrors.incrementAndGet();
+        if (traced > MAX_TRACED_ERRORS) {
+            if (traced == MAX_TRACED_ERRORS + 1) {
+                run.trace.emit(run.trace.event("client").put("client", name).put("name", "errors-not-traced").put("detail",
+                        "more than " + MAX_TRACED_ERRORS + " failed commands; the rest is only counted"));
+            }
+            return;
+        }
+
         run.trace.emit(run.trace.event("error").put("client", name).put("api", "async").put("outcome", outcome.name())
                 .put("slot", slot).put("shard", shard.index).put("ms", (System.nanoTime() - sent) / 1_000_000)
                 .put("message", abbreviate(error.getClass().getSimpleName() + ": " + error.getMessage(), 160)));

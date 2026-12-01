@@ -75,6 +75,9 @@ final class ClientResults {
     // fixed-rate commands without a result when the load ended
     volatile long unanswered;
 
+    // commands per second the fixed-rate workload sent to each shard, or -1 while it runs
+    volatile double achievedRate = -1;
+
     ClientResults(RunContext run, String name) {
         this.run = run;
         this.name = name;
