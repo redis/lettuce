@@ -603,6 +603,16 @@ public abstract class AbstractRedisClient implements BaseRedisClient {
         return Futures.allOf(groupCloseFutures);
     }
 
+    /**
+     * Create a {@link RedisHandshake} from the options currently set on this client.
+     *
+     * @param state the connection state, must not be {@code null}.
+     * @return the handshake.
+     * @deprecated since 8.0, use {@link #createHandshake(ConnectionState, ClientOptions)} instead; scheduled for removal in a
+     *             future major release. The client creates the handshake of its connections with
+     *             {@link #createHandshake(ConnectionState, ClientOptions)}, so overriding this method does not change them.
+     */
+    @Deprecated
     protected RedisHandshake createHandshake(ConnectionState state) {
         return createHandshake(state, clientOptions);
     }

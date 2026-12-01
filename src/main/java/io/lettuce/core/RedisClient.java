@@ -679,7 +679,11 @@ public class RedisClient extends AbstractRedisClient {
      * @param <K> Key-Type
      * @param <V> Value Type
      * @return new instance of StatefulRedisConnectionImpl
+     * @deprecated since 8.0, use
+     *             {@link #newStatefulRedisConnection(RedisChannelWriter, PushHandler, RedisCodec, Duration, Supplier)} instead;
+     *             scheduled for removal in a future major release.
      */
+    @Deprecated
     protected <K, V> StatefulRedisConnectionImpl<K, V> newStatefulRedisConnection(RedisChannelWriter channelWriter,
             PushHandler pushHandler, RedisCodec<K, V> codec, Duration timeout) {
         ClientOptions clientOptions = pushHandler instanceof DefaultEndpoint
