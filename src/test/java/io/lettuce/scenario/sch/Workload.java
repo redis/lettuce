@@ -17,9 +17,7 @@ import static io.lettuce.scenario.sch.Support.sleep;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.LongAdder;
@@ -30,17 +28,13 @@ import io.lettuce.core.RedisFuture;
 import io.lettuce.core.cluster.SlotHash;
 import io.lettuce.core.cluster.api.StatefulRedisClusterConnection;
 import io.lettuce.core.cluster.api.async.RedisAdvancedClusterAsyncCommands;
-import io.lettuce.core.cluster.api.sync.RedisAdvancedClusterCommands;
 import io.lettuce.core.cluster.models.partitions.RedisClusterNode;
 
 /**
  * The load one client generates. All of it goes through the public API.
  * <ul>
- * <li>{@link #fixedRate}: the default. {@code rate} async {@code SET} commands per second to every shard on the keys of the
+ * <li>{@link #fixedRate}: {@code rate} async {@code SET} commands per second to every shard on the keys of the
  * {@link LoadFixture}, sent whether or not earlier commands were answered,</li>
- * <li>{@link #closedLoopAsync} ({@code -Dworkload=spread}) and {@link #closedLoopSync} ({@code -Dsync=true}): one {@code SET} +
- * {@code GET} per iteration over {@code keys} keys named {@code smig:<thread>:<n>}, each iteration waiting for the previous
- * one,</li>
  * <li>{@link #blockingProbe}: one {@code BLPOP} per master on an empty list, which shows whether timeouts are relaxed.</li>
  * </ul>
  */
@@ -125,83 +119,6 @@ final class Workload {
         run.trace.emit(run.trace.event("error").put("client", name).put("api", "async").put("outcome", outcome.name())
                 .put("slot", slot).put("shard", shard.index).put("ms", (System.nanoTime() - sent) / 1_000_000)
                 .put("message", abbreviate(error.getClass().getSimpleName() + ": " + error.getMessage(), 160)));
-    }
-
-    void closedLoopSync(StatefulRedisClusterConnection<String, String> connection) {
-
-        RedisAdvancedClusterCommands<String, String> commands = connection.sync();
-        String prefix = "smig:" + Thread.currentThread().getName() + ":";
-        long i = 0;
-
-        while (run.running.get()) {
-
-            String key = prefix + (i++ % run.options.keyCount);
-            Phase current = run.migration.phase();
-            int slot = SlotHash.getSlot(key);
-
-            long sent = System.nanoTime();
-
-            try {
-                commands.set(key, "v");
-                commands.get(key);
-                results.sync.record(current, Outcome.OK, slot);
-                results.sync.completed(sent);
-            } catch (Exception e) {
-                results.sync.record(current, classify(e), slot);
-                sample(current, "sync", e);
-                error("sync", classify(e), slot, sent, e);
-            }
-
-            sleep(run.options.pauseMillis);
-        }
-    }
-
-    /**
-     * Same load through the async API. The caller waits longer than the relaxed timeout, so a timeout here comes from the
-     * connection and not from the caller.
-     */
-    void closedLoopAsync(StatefulRedisClusterConnection<String, String> connection) {
-
-        RedisAdvancedClusterAsyncCommands<String, String> commands = connection.async();
-        String prefix = "smig:" + Thread.currentThread().getName() + ":";
-        long awaitMillis = run.options.timeout.toMillis() + run.options.relaxed.toMillis() + 2000;
-        long i = 0;
-
-        while (run.running.get()) {
-
-            String key = prefix + (i++ % run.options.keyCount);
-            Phase current = run.migration.phase();
-            int slot = SlotHash.getSlot(key);
-
-            long sent = System.nanoTime();
-
-            try {
-                commands.set(key, "v").get(awaitMillis, TimeUnit.MILLISECONDS);
-                commands.get(key).get(awaitMillis, TimeUnit.MILLISECONDS);
-                results.async.record(current, Outcome.OK, slot);
-                results.async.completed(sent);
-            } catch (ExecutionException e) {
-                results.async.record(current, classify(e.getCause()), slot);
-                sample(current, "async", e.getCause());
-                error("async", classify(e.getCause()), slot, sent, e.getCause());
-            } catch (TimeoutException e) {
-                results.async.record(current, Outcome.TIMEOUT, slot);
-                sample(current, "async", e);
-                error("async", Outcome.TIMEOUT, slot, sent, e);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-
-            sleep(run.options.pauseMillis);
-        }
-    }
-
-    private void error(String api, Outcome outcome, int slot, long sentNanos, Throwable e) {
-
-        run.trace.emit(run.trace.event("error").put("client", name).put("api", api).put("outcome", outcome.name())
-                .put("slot", slot).put("ms", (System.nanoTime() - sentNanos) / 1_000_000)
-                .put("message", abbreviate(e.getClass().getSimpleName() + ": " + e.getMessage(), 160)));
     }
 
     private void sample(Phase current, String api, Throwable e) {

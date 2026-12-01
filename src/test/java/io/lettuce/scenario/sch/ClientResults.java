@@ -27,8 +27,6 @@ final class ClientResults {
 
     final String name;
 
-    final SlotStats sync;
-
     final SlotStats async;
 
     // seconds since start of the first topology change after SMIGRATING, or -1
@@ -80,7 +78,6 @@ final class ClientResults {
     ClientResults(RunContext run, String name) {
         this.run = run;
         this.name = name;
-        this.sync = new SlotStats(run.clock);
         this.async = new SlotStats(run.clock);
     }
 
@@ -106,10 +103,6 @@ final class ClientResults {
         return node != null && shard.index < stats.length ? stats[shard.index].servedBy.get(node) : null;
     }
 
-    long outcome(Outcome outcome, Phase... phases) {
-        return sync.count(outcome, null, false, phases);
-    }
-
     long event(EventKind counter, Phase... phases) {
         return sum(events, counter, phases);
     }
@@ -124,7 +117,7 @@ final class ClientResults {
     }
 
     long errors(Phase... phases) {
-        return sync.errors(null, false, phases) + async.errors(null, false, phases);
+        return async.errors(null, false, phases);
     }
 
     long pushCopies(String type) {
@@ -133,17 +126,6 @@ final class ClientResults {
         for (Map.Entry<String, LongAdder> entry : pushes.entrySet()) {
             if (entry.getKey().startsWith(type + " ")) {
                 total += entry.getValue().sum();
-            }
-        }
-        return total;
-    }
-
-    long distinctPushes(String type) {
-
-        long total = 0;
-        for (String key : pushes.keySet()) {
-            if (key.startsWith(type + " ")) {
-                total++;
             }
         }
         return total;

@@ -98,19 +98,10 @@ final class TestClient {
         run.fixture.init(client.getPartitions());
         results.initShards();
 
-        if (options.syncWorkload) {
-            for (int i = 0; i < options.connectionCount; i++) {
-                StatefulRedisClusterConnection<String, String> connection = connect("sync-" + i);
-                threads.add(startThread(name + "-workload-" + i, () -> workload.closedLoopSync(connection)));
-            }
-        }
-
         threads.add(startThread(name + "-blocking-probe", () -> workload.blockingProbe(probeConnection)));
 
         StatefulRedisClusterConnection<String, String> asyncConnection = connect("async");
-        threads.add(
-                startThread(name + "-async-workload", options.spreadWorkload ? () -> workload.closedLoopAsync(asyncConnection)
-                        : () -> workload.fixedRate(asyncConnection)));
+        threads.add(startThread(name + "-async-workload", () -> workload.fixedRate(asyncConnection)));
     }
 
     /**

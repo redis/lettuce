@@ -8,7 +8,6 @@ package io.lettuce.scenario.sch;
 
 import static io.lettuce.scenario.sch.Support.out;
 import static io.lettuce.scenario.sch.Support.sleep;
-import static io.lettuce.scenario.sch.Support.startThread;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -17,7 +16,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -43,10 +41,8 @@ import io.lettuce.core.RedisURI;
  * </ul>
  * The exit code is 1 if a check failed, 2 if the environment is not available. System properties: {@code endpoint}
  * (re-single-shard-oss-cluster), {@code effect}, {@code trigger}, {@code warmupSeconds} (20), {@code settleSeconds} (40),
- * {@code restore} (true), {@code teardown} (true), {@code connections} (4, per client), {@code rate} (50, commands per second
- * and shard), {@code workload} (shard; {@code spread} runs the closed-loop load over {@code keys} keys), {@code sync} (false;
- * adds the synchronous workload), {@code keys} (2000), {@code pauseMillis} (2), {@code timeoutMillis} (500),
- * {@code relaxedMillis} (10000), {@code blockSeconds} (2), {@code durationSeconds} (manual mode, 0 = until stopped),
+ * {@code restore} (true), {@code teardown} (true), {@code rate} (50, commands per second and shard), {@code timeoutMillis}
+ * (500), {@code relaxedMillis} (10000), {@code blockSeconds} (2), {@code durationSeconds} (manual mode, 0 = until stopped),
  * {@code trace}.
  */
 public class SlotMigrationManualRunner {
@@ -102,33 +98,15 @@ public class SlotMigrationManualRunner {
             }
 
             out.printf("Running against %s:%d: %d clients, %s, timeout %d ms, relaxed +%d ms, BLPOP %d s%n", uri.getHost(),
-                    uri.getPort(), clients.size(),
-                    options.spreadWorkload ? "closed-loop async load over " + options.keyCount + " keys"
-                            : "async load at " + options.ratePerShard + " SET/s per shard",
+                    uri.getPort(), clients.size(), "async load at " + options.ratePerShard + " SET/s per shard",
                     options.timeout.toMillis(), options.relaxed.toMillis(), options.blockSeconds);
             out.println("Topology at start:");
             report.printTopology(on);
 
             run.environment.start(uri, on.client.getPartitions());
 
-            AtomicBoolean probing = new AtomicBoolean(Boolean.getBoolean("refreshProbe"));
-            if (probing.get()) {
-                // times plain topology refreshes of every client before the migration is triggered
-                startThread("refresh-probe", () -> {
-                    while (run.running.get() && probing.get()) {
-                        sleep(3000);
-                        for (TestClient client : clients) {
-                            if (probing.get()) {
-                                client.client.refreshPartitionsAsync();
-                            }
-                        }
-                    }
-                });
-            }
-
             if (scenario != null) {
                 sleep(TimeUnit.SECONDS.toMillis(Long.getLong("warmupSeconds", 20)));
-                probing.set(false);
                 run.trace.emit(run.trace.event("control").put("name", "trigger-requested").put("detail",
                         scenario.getClass().getSimpleName()));
                 scenario.trigger();
@@ -197,9 +175,8 @@ public class SlotMigrationManualRunner {
         ObjectNode event = run.trace.event("run").put("startedAt", Instant.now().toString()).put("scenario", Trace.scenario())
                 .put("runId", run.trace.runId).put("host", uri.getHost()).put("port", uri.getPort())
                 .put("timeoutMs", options.timeout.toMillis()).put("relaxedMs", options.relaxed.toMillis())
-                .put("blockSeconds", options.blockSeconds).put("connections", options.connectionCount)
-                .put("rate", options.spreadWorkload ? 0 : options.ratePerShard)
-                .put("workload", options.spreadWorkload ? "spread" : "shard").put("bucketMs", SlotStats.BUCKET_MILLIS);
+                .put("blockSeconds", options.blockSeconds).put("rate", options.ratePerShard)
+                .put("bucketMs", SlotStats.BUCKET_MILLIS);
         ArrayNode list = event.putArray("clients");
         for (TestClient client : clients) {
             list.addObject().put("name", client.name).put("maintenance", client.maintenance).put("adaptive", client.adaptive);
@@ -234,17 +211,12 @@ public class SlotMigrationManualRunner {
         int buckets = (int) Math.min(SlotStats.BUCKETS, (long) (run.clock.seconds() * 1000) / SlotStats.BUCKET_MILLIS + 1);
 
         for (TestClient client : clients) {
-            if (run.options.syncWorkload) {
-                run.trace.emit(okBuckets(client.name, "sync", client.results.sync, buckets));
-            }
             run.trace.emit(okBuckets(client.name, "async", client.results.async, buckets));
         }
 
-        if (!run.options.spreadWorkload) {
-            boolean[] moved = run.migration.movedSlots();
-            for (TestClient client : clients) {
-                client.results.traceShards(moved);
-            }
+        boolean[] moved = run.migration.movedSlots();
+        for (TestClient client : clients) {
+            client.results.traceShards(moved);
         }
     }
 

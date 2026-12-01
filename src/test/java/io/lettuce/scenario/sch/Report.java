@@ -101,33 +101,20 @@ final class Report {
         }
         out.println(refresh);
 
-        if (run.options.syncWorkload) {
-            compare("Sync errors, all slots (from SMIGRATING)", clients, c -> c.results.sync.errors(null, false, migration));
-            compareRate("Sync error rate, all slots", clients, c -> c.results.sync.errorRate(null, false, migration));
-        }
         compare("Async errors, all slots (from SMIGRATING)", clients, c -> c.results.async.errors(null, false, migration));
         compareRate("Async error rate, all slots", clients, c -> c.results.async.errorRate(null, false, migration));
 
         if (moved != null) {
-            if (run.options.syncWorkload) {
-                compare("Sync errors, moved slots", clients, c -> c.results.sync.errors(moved, true, migration));
-                compareRate("Sync error rate, moved slots", clients, c -> c.results.sync.errorRate(moved, true, migration));
-                compare("Sync connection errors, moved slots", clients,
-                        c -> c.results.sync.count(Outcome.CONNECTION_ERROR, moved, true, migration));
-            }
             compare("Async errors, moved slots", clients, c -> c.results.async.errors(moved, true, migration));
             compareRate("Async error rate, moved slots", clients, c -> c.results.async.errorRate(moved, true, migration));
             compare("Async timeouts, moved slots", clients,
                     c -> c.results.async.count(Outcome.TIMEOUT, moved, true, migration));
             compare("Async connection errors, moved slots", clients,
                     c -> c.results.async.count(Outcome.CONNECTION_ERROR, moved, true, migration));
-            if (run.options.syncWorkload) {
-                compare("Sync errors, other slots", clients, c -> c.results.sync.errors(moved, false, migration));
-            }
             compare("Async errors, other slots", clients, c -> c.results.async.errors(moved, false, migration));
         }
 
-        if (moved != null && !run.options.spreadWorkload) {
+        if (moved != null) {
             printBenefit(clients, moved, migration);
         }
     }
@@ -330,9 +317,6 @@ final class Report {
                     on.name + "=" + onMoved + ", " + control.name + "=" + moved);
 
             boolean[] movedSlots = run.migration.movedSlots();
-            if (run.options.syncWorkload) {
-                checkErrorRate("sync", on, on.results.sync, control, control.results.sync, migrated, movedSlots, migration);
-            }
             checkErrorRate("async", on, on.results.async, control, control.results.async, migrated, movedSlots, migration);
         }
 
@@ -396,25 +380,15 @@ final class Report {
 
         boolean[] moved = run.migration.movedSlots();
 
-        if (run.options.syncWorkload) {
-            out.println("Sync workload, all slots (one SET + GET per iteration):");
-            printTable(Outcome.values(), client.results.sync.table(null, false));
-        }
         out.println("Async workload, all slots:");
         printTable(Outcome.values(), client.results.async.table(null, false));
 
         if (moved != null) {
-            if (run.options.syncWorkload) {
-                out.println("Sync workload, moved slots only:");
-                printTable(Outcome.values(), client.results.sync.table(moved, true));
-            }
             out.println("Async workload, moved slots only:");
             printTable(Outcome.values(), client.results.async.table(moved, true));
         }
 
-        if (!run.options.spreadWorkload) {
-            printShards(client, moved);
-        }
+        printShards(client, moved);
 
         out.println("Cluster and connection events:");
         printTable(EventKind.values(), client.results.events);
