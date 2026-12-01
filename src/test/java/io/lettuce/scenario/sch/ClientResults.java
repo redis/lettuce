@@ -164,6 +164,41 @@ final class ClientResults {
                     .put("commands", by.commands.sum()).put("afterSmigrated", by.afterSmigrated.sum())
                     .put("firstSentAt", millis(by.firstSentAt())).put("lastSentAt", millis(by.lastSentAt())));
             run.trace.emit(node);
+            traceFailures(shard, s);
+        }
+    }
+
+    /**
+     * Writes the failed commands of one shard to the trace: per outcome the seconds since start with failures and their count.
+     */
+    private void traceFailures(Shard shard, ShardStats stats) {
+
+        ObjectNode event = run.trace.event("failures").put("client", name).put("shard", shard.index).put("slot",
+                shard.firstSlot);
+        ObjectNode outcomes = event.putObject("outcomes");
+        int seconds = (int) Math.min(ShardStats.SECONDS, run.clock.seconds() + 1);
+
+        for (Outcome outcome : Outcome.values()) {
+
+            ObjectNode entry = null;
+
+            for (int second = 0; second < seconds; second++) {
+                long count = stats.failedBySecond[outcome.ordinal()].get(second);
+                if (count == 0) {
+                    continue;
+                }
+                if (entry == null) {
+                    entry = outcomes.putObject(outcome.name()).put("message", stats.messages.getOrDefault(outcome, ""));
+                    entry.putArray("seconds");
+                    entry.putArray("counts");
+                }
+                ((ArrayNode) entry.get("seconds")).add(second);
+                ((ArrayNode) entry.get("counts")).add(count);
+            }
+        }
+
+        if (outcomes.size() > 0) {
+            run.trace.emit(event);
         }
     }
 

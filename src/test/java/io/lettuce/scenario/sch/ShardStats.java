@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
@@ -22,7 +23,16 @@ import java.util.concurrent.atomic.LongAdder;
  */
 final class ShardStats {
 
+    // longest run the failures are kept for
+    static final int SECONDS = 4 * 60 * 60;
+
     private final RunContext run;
+
+    // failed commands per outcome, by the second since start in which the failure became known
+    final AtomicLongArray[] failedBySecond = new AtomicLongArray[Outcome.values().length];
+
+    // first error message per outcome
+    final Map<Outcome, String> messages = new ConcurrentHashMap<>();
 
     final Map<Phase, Map<Outcome, LongAdder>> outcomes = counters(Outcome.class);
 
@@ -43,6 +53,9 @@ final class ShardStats {
 
     ShardStats(RunContext run) {
         this.run = run;
+        for (int i = 0; i < failedBySecond.length; i++) {
+            failedBySecond[i] = new AtomicLongArray(SECONDS);
+        }
         for (int i = 0; i < slow.length; i++) {
             slow[i] = new LongAdder();
         }
@@ -53,6 +66,7 @@ final class ShardStats {
         outcomes.get(sentIn).get(outcome).increment();
 
         if (outcome != Outcome.OK) {
+            failedBySecond[outcome.ordinal()].incrementAndGet((int) Math.min(SECONDS - 1, run.clock.seconds()));
             return;
         }
 

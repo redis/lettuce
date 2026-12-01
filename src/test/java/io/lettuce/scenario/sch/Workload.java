@@ -46,11 +46,6 @@ final class Workload {
 
     private final ClientResults results;
 
-    // failed commands written to the trace per client; a load that overloads the server would fill the disk
-    private static final int MAX_TRACED_ERRORS = 20000;
-
-    private final AtomicLong tracedErrors = new AtomicLong();
-
     // fixed-rate commands without a result yet
     private final AtomicLong outstanding = new AtomicLong();
 
@@ -77,7 +72,7 @@ final class Workload {
         while (run.running.get()) {
 
             for (Shard shard : run.fixture.shards) {
-                send(commands, shard, shard.keys[(int) (round % shard.keys.length)], stats[shard.index]);
+                send(commands, shard.keys[(int) (round % shard.keys.length)], stats[shard.index]);
             }
             round++;
 
@@ -99,7 +94,7 @@ final class Workload {
         results.unanswered = outstanding.get();
     }
 
-    private void send(RedisAdvancedClusterAsyncCommands<String, String> commands, Shard shard, String key, ShardStats stats) {
+    private void send(RedisAdvancedClusterAsyncCommands<String, String> commands, String key, ShardStats stats) {
 
         Phase sentIn = run.migration.phase();
         int slot = SlotHash.getSlot(key);
@@ -107,13 +102,13 @@ final class Workload {
         outstanding.incrementAndGet();
 
         try {
-            commands.set(key, "v").whenComplete((value, error) -> completed(shard, stats, sentIn, slot, sent, error));
+            commands.set(key, "v").whenComplete((value, error) -> completed(stats, sentIn, slot, sent, error));
         } catch (RuntimeException e) {
-            completed(shard, stats, sentIn, slot, sent, e);
+            completed(stats, sentIn, slot, sent, e);
         }
     }
 
-    private void completed(Shard shard, ShardStats stats, Phase sentIn, int slot, long sent, Throwable error) {
+    private void completed(ShardStats stats, Phase sentIn, int slot, long sent, Throwable error) {
 
         outstanding.decrementAndGet();
         Outcome outcome = error == null ? Outcome.OK : classify(error);
@@ -127,18 +122,10 @@ final class Workload {
 
         sample(sentIn, "async", error);
 
-        long traced = tracedErrors.incrementAndGet();
-        if (traced > MAX_TRACED_ERRORS) {
-            if (traced == MAX_TRACED_ERRORS + 1) {
-                run.trace.emit(run.trace.event("client").put("client", name).put("name", "errors-not-traced").put("detail",
-                        "more than " + MAX_TRACED_ERRORS + " failed commands; the rest is only counted"));
-            }
-            return;
+        // failures are only counted here; this runs on an I/O thread, which must not write the trace
+        if (!stats.messages.containsKey(outcome)) {
+            stats.messages.putIfAbsent(outcome, abbreviate(error.getClass().getSimpleName() + ": " + error.getMessage(), 160));
         }
-
-        run.trace.emit(run.trace.event("error").put("client", name).put("api", "async").put("outcome", outcome.name())
-                .put("slot", slot).put("shard", shard.index).put("ms", (System.nanoTime() - sent) / 1_000_000)
-                .put("message", abbreviate(error.getClass().getSimpleName() + ": " + error.getMessage(), 160)));
     }
 
     private void sample(Phase current, String api, Throwable e) {
