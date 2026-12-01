@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.util.function.Predicate;
 
 import io.lettuce.core.ClientOptions;
+import io.lettuce.core.MaintNotificationsConfig;
 import io.lettuce.core.SocketOptions;
 import io.lettuce.core.SslOptions;
 import io.lettuce.core.TimeoutOptions;
@@ -140,8 +141,8 @@ public class ClusterClientOptions extends ClientOptions {
                 .requestQueueSize(clientOptions.getRequestQueueSize()).scriptCharset(clientOptions.getScriptCharset())
                 .socketOptions(clientOptions.getSocketOptions()).sslOptions(clientOptions.getSslOptions())
                 .suspendReconnectOnProtocolFailure(clientOptions.isSuspendReconnectOnProtocolFailure())
-                .timeoutOptions(clientOptions.getTimeoutOptions());
-        builder.maintNotificationsConfig(clientOptions.getMaintNotificationsConfig());
+                .timeoutOptions(clientOptions.getTimeoutOptions())
+                .maintNotificationsConfig(clientOptions.getMaintNotificationsConfig());
 
         return builder;
     }
@@ -195,6 +196,12 @@ public class ClusterClientOptions extends ClientOptions {
         @Override
         public Builder reauthenticateBehavior(ReauthenticateBehavior reauthenticateBehavior) {
             super.reauthenticateBehavior(reauthenticateBehavior);
+            return this;
+        }
+
+        @Override
+        public Builder maintNotificationsConfig(MaintNotificationsConfig maintNotificationsConfig) {
+            super.maintNotificationsConfig(maintNotificationsConfig);
             return this;
         }
 
@@ -344,9 +351,8 @@ public class ClusterClientOptions extends ClientOptions {
                 .readOnlyCommands(getReadOnlyCommands()).requestQueueSize(getRequestQueueSize())
                 .scriptCharset(getScriptCharset()).socketOptions(getSocketOptions()).sslOptions(getSslOptions())
                 .suspendReconnectOnProtocolFailure(isSuspendReconnectOnProtocolFailure()).timeoutOptions(getTimeoutOptions())
-                .topologyRefreshOptions(getTopologyRefreshOptions())
+                .maintNotificationsConfig(getMaintNotificationsConfig()).topologyRefreshOptions(getTopologyRefreshOptions())
                 .validateClusterNodeMembership(isValidateClusterNodeMembership()).nodeFilter(getNodeFilter());
-        builder.maintNotificationsConfig(getMaintNotificationsConfig());
 
         return builder;
     }
