@@ -79,6 +79,7 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
  * @author Jongyeol Choi
  * @author Poorva Gokhale
  * @author Tihomir Mateev
+ * @author yuzhou
  * @since 3.0
  * @see ClientResources
  * @see DefaultClientResources
@@ -310,6 +311,8 @@ public abstract class AbstractRedisClient implements BaseRedisClient {
             return connectionFuture.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            // Do not cancel: a racy completion would drop the connection without a close hook.
+            closeWhenComplete(connectionFuture);
             throw RedisConnectionException.create(connectionFuture.getRemoteAddress(), e);
         } catch (Exception e) {
             throw RedisConnectionException.create(connectionFuture.getRemoteAddress(), Exceptions.unwrap(e));
@@ -332,9 +335,38 @@ public abstract class AbstractRedisClient implements BaseRedisClient {
             return connectionFuture.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            // Do not cancel: a racy completion would drop the connection without a close hook.
+            closeWhenComplete(connectionFuture);
             throw RedisConnectionException.create(e);
         } catch (Exception e) {
             throw RedisConnectionException.create(Exceptions.unwrap(e));
+        }
+    }
+
+    /**
+     * Close a connection that completes after the caller has already given up waiting (for example after
+     * {@link InterruptedException}). The future is not cancelled so a racy success still yields a closeable connection.
+     */
+    private static void closeWhenComplete(CompletionStage<?> connectionFuture) {
+        connectionFuture.whenComplete((connection, ignored) -> closeAbandonedConnection(connection));
+    }
+
+    private static void closeAbandonedConnection(Object connection) {
+
+        if (connection instanceof AsyncCloseable) {
+            ((AsyncCloseable) connection).closeAsync().exceptionally(e -> {
+                logger.debug("Exception on Close: " + e.getMessage(), e);
+                return null;
+            });
+            return;
+        }
+
+        if (connection instanceof AutoCloseable) {
+            try {
+                ((AutoCloseable) connection).close();
+            } catch (Exception e) {
+                logger.debug("Exception on Close: " + e.getMessage(), e);
+            }
         }
     }
 
