@@ -148,11 +148,11 @@ class TsSeriesParserUnitTests {
         return parse(resp, StringCodec.UTF8, new TsSeriesParser<>(StringCodec.UTF8, NONE, true, reducer));
     }
 
-    // --- U09 ---------------------------------------------------------------------------------------------------------
+    // --- series ------------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario U09: raw MRANGE, RESP2 and RESP3: one entry per series, in reply order; the RESP3 {@code aggregators} metadata
-     * map is not turned into labels; the samples are the last element.
+     * Raw MRANGE, RESP2 and RESP3: one entry per series, in reply order; the RESP3 {@code aggregators} metadata map is not
+     * turned into labels; the samples are the last element.
      */
     @Test
     void raw() {
@@ -179,7 +179,7 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U09: one aggregation with WITHLABELS, RESP2 and RESP3: real labels only (no {@code aggregators} entry),
+     * One aggregation with WITHLABELS, RESP2 and RESP3: real labels only (no {@code aggregators} entry),
      * {@code getAggregations()} from the request.
      */
     @Test
@@ -200,7 +200,7 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U09: several aggregations, RESP2 and RESP3: multi-value samples, {@code getAggregations()} = the request's list.
+     * Several aggregations, RESP2 and RESP3: multi-value samples, {@code getAggregations()} = the request's list.
      */
     @Test
     void severalAggregations() {
@@ -216,8 +216,8 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U09: an unknown aggregation name in the request is kept as given in {@code getAggregations()}; the metadata the
-     * server sends does not change it.
+     * An unknown aggregation name in the request is kept as given in {@code getAggregations()}; the metadata the server sends
+     * does not change it.
      */
     @Test
     void aggregationsComeFromTheRequest() {
@@ -229,11 +229,11 @@ class TsSeriesParserUnitTests {
         assertThat(series.get(0).getLabels()).doesNotContainKey("aggregators");
     }
 
-    // --- U10 ---------------------------------------------------------------------------------------------------------
+    // --- GROUPBY -----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario U10: GROUPBY on RESP3: the group name {@code t=x}, the {@code sources} metadata as sources, the reducer from the
-     * request; {@code reducers}/{@code sources} never in the labels.
+     * GROUPBY on RESP3: the group name {@code t=x}, the {@code sources} metadata as sources, the reducer from the request;
+     * {@code reducers}/{@code sources} never in the labels.
      */
     @Test
     void groupResp3() {
@@ -257,8 +257,8 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U10: GROUPBY on RESP2 with WITHLABELS: sources from {@code __source__}; {@code __reducer__} and
-     * {@code __source__} removed from the labels.
+     * GROUPBY on RESP2 with WITHLABELS: sources from {@code __source__}; {@code __reducer__} and {@code __source__} removed
+     * from the labels.
      */
     @Test
     void groupResp2WithLabels() {
@@ -275,8 +275,7 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U10: without GROUPBY, a series keeps its own labels named {@code __reducer__} and {@code __source__}, on RESP2
-     * and RESP3.
+     * Without GROUPBY, a series keeps its own labels named {@code __reducer__} and {@code __source__}, on RESP2 and RESP3.
      */
     @Test
     void ungroupedKeepsReducerAndSourceLabels() {
@@ -291,7 +290,7 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U10: GROUPBY on RESP2 without WITHLABELS: no source information, so {@code getSources()} is {@code null}.
+     * GROUPBY on RESP2 without WITHLABELS: no source information, so {@code getSources()} is {@code null}.
      */
     @Test
     void groupResp2WithoutLabels() {
@@ -307,7 +306,7 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U10: GROUPBY with SELECTED_LABELS: a label that differs across the group is {@code null}, on both protocols.
+     * GROUPBY with SELECTED_LABELS: a label that differs across the group is {@code null}, on both protocols.
      */
     @Test
     void groupSelectedLabels() {
@@ -320,8 +319,8 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U10: an unknown RESP3 metadata map between the labels and the samples is skipped, both without and with GROUPBY;
-     * an unknown reducer in the request is reported as given.
+     * An unknown RESP3 metadata map between the labels and the samples is skipped, both without and with GROUPBY; an unknown
+     * reducer in the request is reported as given.
      */
     @Test
     void unknownMetadataIsSkipped() {
@@ -339,10 +338,10 @@ class TsSeriesParserUnitTests {
         assertThat(group.getSamples()).containsExactly(TsSample.of(1000, 4.0), TsSample.of(2000, 2.5));
     }
 
-    // --- U12 ---------------------------------------------------------------------------------------------------------
+    // --- RESP2 and RESP3 give equal models ---------------------------------------------------------------------------
 
     /**
-     * Scenario U12 (MRANGE): each RESP2/RESP3 pair gives equal models with equal hash codes.
+     * MRANGE: each RESP2/RESP3 pair gives equal models with equal hash codes.
      */
     @Test
     void resp2AndResp3Equal() {
@@ -356,8 +355,8 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U12 (the documented exception): GROUPBY without WITHLABELS (no labels, or SELECTED_LABELS) differs between RESP2
-     * and RESP3 only in {@code getSources()}.
+     * The documented exception: GROUPBY without WITHLABELS (no labels, or SELECTED_LABELS) differs between RESP2 and RESP3 only
+     * in {@code getSources()}.
      */
     @Test
     void groupWithoutLabelsDiffersOnlyInSources() {
@@ -389,7 +388,7 @@ class TsSeriesParserUnitTests {
     // --- codec and empty replies -------------------------------------------------------------------------------------
 
     /**
-     * Scenario U09: keys and sources are decoded with the connection codec; the group name and labels as UTF-8.
+     * Keys and sources are decoded with the connection codec; the group name and labels as UTF-8.
      */
     @Test
     void byteArrayCodec() {
@@ -408,7 +407,7 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U09: an empty reply → an empty list on both protocols.
+     * An empty reply → an empty list on both protocols.
      */
     @Test
     void emptyReply() {
@@ -429,7 +428,7 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U10: a grouped parser needs a reducer; an ungrouped one ignores it.
+     * A grouped parser needs a reducer; an ungrouped one ignores it.
      */
     @Test
     void groupedWithoutReducerThrows() {
@@ -440,7 +439,7 @@ class TsSeriesParserUnitTests {
     }
 
     /**
-     * Scenario U09: the parser copies the aggregation list; changing the caller's list later doesn't change parsed results.
+     * The parser copies the aggregation list; changing the caller's list later doesn't change parsed results.
      */
     @Test
     void aggregationListIsCopied() {

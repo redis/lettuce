@@ -231,7 +231,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.CREATE ---------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario B01: CREATE with empty arguments behaves like CREATE without arguments.
+     * CREATE with empty arguments behaves like CREATE without arguments.
      */
     @Test
     void createWithEmptyArgs() {
@@ -246,7 +246,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B02: CREATE with every option, then INFO: every field round-trips.
+     * CREATE with every option, then INFO: every field round-trips.
      */
     @Test
     void createWithEveryOption() {
@@ -271,7 +271,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B02: each duplicate policy round-trips through CREATE and INFO.
+     * Each duplicate policy round-trips through CREATE and INFO.
      */
     @Test
     void createWithEachDuplicatePolicy() {
@@ -284,8 +284,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B04 (CREATE): with every option set, INFO labels are exactly the given ones; no option token is stored as a
-     * label.
+     * CREATE: with every option set, INFO labels are exactly the given ones; no option token is stored as a label.
      */
     @Test
     void createStoresLabelsExactly() {
@@ -307,7 +306,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B04 (CREATE): non-ASCII label names and values are stored and returned exactly (UTF-8).
+     * CREATE: non-ASCII label names and values are stored and returned exactly (UTF-8).
      */
     @Test
     void createStoresUtf8Labels() {
@@ -319,7 +318,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B04 (CREATE): an empty label map creates a series without labels.
+     * CREATE: an empty label map creates a series without labels.
      */
     @Test
     void createWithEmptyLabels() {
@@ -332,7 +331,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.ALTER ----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario B05: ALTER with an empty label map removes all labels.
+     * ALTER with an empty label map removes all labels.
      */
     @Test
     void alterWithEmptyLabelsRemovesAllLabels() {
@@ -345,7 +344,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B06: ALTER retention, chunk size, duplicate policy and IGNORE updates the INFO fields; other fields are kept.
+     * ALTER retention, chunk size, duplicate policy and IGNORE updates the INFO fields; other fields are kept.
      */
     @Test
     void alterOptions() {
@@ -367,7 +366,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B06: ALTER of a single option changes only that option.
+     * ALTER of a single option changes only that option.
      */
     @Test
     void alterSingleOption() {
@@ -386,7 +385,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.INFO -----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario G01: INFO full model of a series without samples.
+     * INFO full model of a series without samples.
      */
     @Test
     void infoFullModel() {
@@ -415,7 +414,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario G02: {@code keySelfName} and the chunks are populated only with {@code debug = true}.
+     * {@code keySelfName} and the chunks are populated only with {@code debug = true}.
      */
     @Test
     void infoDebug() {
@@ -440,7 +439,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario G02: DEBUG on an uncompressed series with a custom chunk size.
+     * DEBUG on an uncompressed series with a custom chunk size.
      */
     @Test
     void infoDebugUncompressed() {
@@ -455,7 +454,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario G07: {@code getRawInfo()} contains every top-level field the server sent.
+     * {@code getRawInfo()} contains every top-level field the server sent.
      */
     @Test
     void infoRawInfo() {
@@ -474,8 +473,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.ADD ------------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario B04 (ADD): a series created by ADD with every option has exactly the given labels; no option token is stored as
-     * a label.
+     * ADD: a series created by ADD with every option has exactly the given labels; no option token is stored as a label.
      */
     @Test
     void addStoresLabelsExactly() {
@@ -496,7 +494,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B04 (INCRBY / DECRBY): a series created by INCRBY or DECRBY with every option has exactly the given labels.
+     * INCRBY / DECRBY: a series created by INCRBY or DECRBY with every option has exactly the given labels.
      */
     @Test
     void incrByDecrByStoreLabelsExactly() {
@@ -523,8 +521,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.MADD -----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario B15: MADD for {@code {ts}:a}, {@code {ts}:b}, {@code {ts}:a} returns the timestamps in input order and stores
-     * every sample.
+     * MADD for {@code {ts}:a}, {@code {ts}:b}, {@code {ts}:a} returns the timestamps in input order and stores every sample.
      */
     @Test
     void maddReturnsTimestampsInInputOrder() {
@@ -541,8 +538,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B16: MADD partial failure. Under policy BLOCK with an existing sample, the duplicate gives {@code null}, the
-     * accepted sample is stored, and the next command on the connection is unaffected.
+     * MADD partial failure. Under policy BLOCK with an existing sample, the duplicate gives {@code null}, the accepted sample
+     * is stored, and the next command on the connection is unaffected.
      */
     @Test
     void maddPartialFailure() {
@@ -560,7 +557,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B16 / B17: every sample rejected gives a list of {@code null}s, not an error.
+     * Every sample rejected gives a list of {@code null}s, not an error.
      */
     @Test
     void maddAllRejected() {
@@ -571,8 +568,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario A13 (MADD), through the API of every flavor and topology: a {@code null} or empty list, or a {@code null}
-     * element, throws {@link IllegalArgumentException} and sends nothing.
+     * MADD: through the API of every flavor and topology: a {@code null} or empty list, or a {@code null} element, throws
+     * {@link IllegalArgumentException} and sends nothing.
      */
     @Test
     void maddRejectsNullAndEmptyThroughTheApi() {
@@ -587,7 +584,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario A13: a {@code null} key or arguments object on the write commands throws {@link IllegalArgumentException}.
+     * A {@code null} key or arguments object on the write commands throws {@link IllegalArgumentException}.
      */
     @Test
     void writesRejectNullArgumentsThroughTheApi() {
@@ -603,7 +600,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.INCRBY / TS.DECRBY ---------------------------------------------------------------------------------------
 
     /**
-     * Scenario B18: INCRBY and DECRBY auto-create the series with labels.
+     * INCRBY and DECRBY auto-create the series with labels.
      */
     @Test
     void incrByDecrByAutoCreateWithLabels() {
@@ -618,8 +615,8 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.DEL ------------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario B19: DEL on F2 with {@code Range.create(2000, 4000)} deletes 3 samples (bounds inclusive); then
-     * {@code Range.unbounded()} deletes the remaining 5.
+     * DEL on F2 with {@code Range.create(2000, 4000)} deletes 3 samples (bounds inclusive); then {@code Range.unbounded()}
+     * deletes the remaining 5.
      */
     @Test
     void delInclusiveAndUnbounded() {
@@ -635,9 +632,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B19: a range ending before 0 (exclusive upper bound 0) throws {@link IllegalArgumentException} on the client for
-     * RANGE, REVRANGE (also with {@code AGGREGATION ... EMPTY}) and DEL; nothing is sent, so the sample at timestamp 0 is still
-     * there.
+     * A range ending before 0 (exclusive upper bound 0) throws {@link IllegalArgumentException} on the client for RANGE,
+     * REVRANGE (also with {@code AGGREGATION ... EMPTY}) and DEL; nothing is sent, so the sample at timestamp 0 is still there.
      */
     @Test
     void rangeEndingBeforeZeroIsRejected() {
@@ -656,7 +652,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario B19: an exclusive lower bound {@code excluding(2000)..4000} deletes 2 samples (3000, 4000).
+     * An exclusive lower bound {@code excluding(2000)..4000} deletes 2 samples (3000, 4000).
      */
     @Test
     void delExclusiveBound() {
@@ -673,8 +669,8 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.INFO after writes ----------------------------------------------------------------------------------------
 
     /**
-     * Scenario G02b: INFO DEBUG of F1 has one chunk with start timestamp 1000, end timestamp 3000, 3 samples, size &gt; 0 and
-     * bytesPerSample &gt; 0.
+     * INFO DEBUG of F1 has one chunk with start timestamp 1000, end timestamp 3000, 3 samples, size &gt; 0 and bytesPerSample
+     * &gt; 0.
      */
     @Test
     void infoDebugWithSamples() {
@@ -696,7 +692,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- NaN and Infinity --------------------------------------------------------------------------------------------
 
     /**
-     * Scenario H01 (writes): ADD and MADD accept NaN (Redis 8.6+); the stored value is NaN.
+     * Writes: ADD and MADD accept NaN (Redis 8.6+); the stored value is NaN.
      */
     @Test
     void nanWrites() {
@@ -728,9 +724,9 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario G03: F4. The source INFO has exactly one rule (destination {@code {ts}:dst}, bucket 1000, aggregation AVG,
-     * alignment 0) and no source key; the destination INFO has {@code sourceKey} = the source and no rules. The closed bucket
-     * 1000 on the destination holds 15 (fixture F4), read back with a raw TS.RANGE.
+     * F4. The source INFO has exactly one rule (destination {@code {ts}:dst}, bucket 1000, aggregation AVG, alignment 0) and no
+     * source key; the destination INFO has {@code sourceKey} = the source and no rules. The closed bucket 1000 on the
+     * destination holds 15 (fixture F4), read back with a raw TS.RANGE.
      */
     @Test
     void createRuleInfo() {
@@ -754,8 +750,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario G03: every aggregation that the 8.0 floor supports is accepted by CREATERULE and comes back in the source INFO
-     * as the same {@link TsAggregationType} constant (TS.INFO sends the token in uppercase). One source can have several rules.
+     * Every aggregation that the 8.0 floor supports is accepted by CREATERULE and comes back in the source INFO as the same
+     * {@link TsAggregationType} constant (TS.INFO sends the token in uppercase). One source can have several rules.
      */
     @Test
     void createRuleEveryAggregationRoundTrips() {
@@ -784,8 +780,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario G03: the aggregations {@code countNaN} and {@code countAll} (Redis 8.6+, Javadoc of {@code tsCreateRule})
-     * round-trip through CREATERULE and INFO.
+     * The aggregations {@code countNaN} and {@code countAll} (Redis 8.6+, Javadoc of {@code tsCreateRule}) round-trip through
+     * CREATERULE and INFO.
      */
     @Test
     void createRuleCountNanAndCountAll() {
@@ -804,8 +800,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario G04 (INFO): CREATERULE with alignTimestamp 500 → the source INFO reports alignment 500, with the given bucket
-     * and aggregation.
+     * INFO: CREATERULE with alignTimestamp 500 → the source INFO reports alignment 500, with the given bucket and aggregation.
      */
     @Test
     void createRuleWithAlignment() {
@@ -826,8 +821,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario A18, through the API of every flavor and topology: a {@code null} key or aggregation throws
-     * {@link IllegalArgumentException} (Javadoc of {@code tsCreateRule} / {@code tsDeleteRule}).
+     * Through the API of every flavor and topology: a {@code null} key or aggregation throws {@link IllegalArgumentException}
+     * (Javadoc of {@code tsCreateRule} / {@code tsDeleteRule}).
      */
     @Test
     void createRuleAndDeleteRuleRejectNullArgumentsThroughTheApi() {
@@ -842,9 +837,9 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario A18b, through the API of every flavor and topology: a negative alignTimestamp throws
-     * {@link IllegalArgumentException} on the client, not the server's {@code TSDB: Couldn't parse alignTimestamp}, so no
-     * command is sent and no rule is created; alignment 0 is accepted.
+     * Through the API of every flavor and topology: a negative alignTimestamp throws {@link IllegalArgumentException} on the
+     * client, not the server's {@code TSDB: Couldn't parse alignTimestamp}, so no command is sent and no rule is created;
+     * alignment 0 is accepted.
      */
     @Test
     void createRuleRejectsNegativeAlignmentThroughTheApi() {
@@ -927,7 +922,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * A dedicated connection with its async API, for the pipelining test (L01). The subclasses open it with their protocol and
+     * A dedicated connection with its async API, for the pipelining test. The subclasses open it with their protocol and
      * topology.
      */
     protected static final class Pipeline implements AutoCloseable {
@@ -964,7 +959,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.GET ------------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario C01: GET on a series without samples returns {@code null}, with and without LATEST.
+     * GET on a series without samples returns {@code null}, with and without LATEST.
      */
     @Test
     void getEmptySeries() {
@@ -977,7 +972,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario C01: GET on F1 returns the latest sample (3000, 3.0); LATEST has no effect on a series that is not a compaction.
+     * GET on F1 returns the latest sample (3000, 3.0); LATEST has no effect on a series that is not a compaction.
      */
     @Test
     void getLatestSample() {
@@ -996,8 +991,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.RANGE / TS.REVRANGE --------------------------------------------------------------------------------------
 
     /**
-     * Scenario C03: F1. {@code Range.create(1000, 2000)} → 2 samples; unbounded → 3; REVRANGE returns the same samples in
-     * descending order.
+     * F1. {@code Range.create(1000, 2000)} → 2 samples; unbounded → 3; REVRANGE returns the same samples in descending order.
      */
     @Test
     void rangeInclusiveAndUnbounded() {
@@ -1015,8 +1009,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario C03: F1. An exclusive lower bound {@code excluding(1000)..unbounded} → (2000), (3000); one inclusive side with
-     * the other unbounded.
+     * F1. An exclusive lower bound {@code excluding(1000)..unbounded} → (2000), (3000); one inclusive side with the other
+     * unbounded.
      */
     @Test
     void rangeExclusiveLowerAndHalfUnbounded() {
@@ -1032,7 +1026,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario C03: from &gt; to, and a range without samples, return an empty list.
+     * From &gt; to, and a range without samples, return an empty list.
      */
     @Test
     void rangeEmptyResults() {
@@ -1046,7 +1040,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario C03: RANGE on a series without samples returns an empty list.
+     * RANGE on a series without samples returns an empty list.
      */
     @Test
     void rangeOnEmptySeries() {
@@ -1059,7 +1053,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario C13: F2. RANGE {@code excluding(2000)..excluding(5000)} → ts 3000, 4000; REVRANGE → 4000, 3000.
+     * F2. RANGE {@code excluding(2000)..excluding(5000)} → ts 3000, 4000; REVRANGE → 4000, 3000.
      */
     @Test
     void rangeExclusiveBothBounds() {
@@ -1072,9 +1066,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario C07 (Redis 8.8+): F2, bucket 3000, {@code min,avg,max} → rows (0, [2, 3, 4]), (3000, [4, 4.333333333333333, 5]),
-     * (6000, [5, 7, 9]); {@code getValue()} is the first value; REVRANGE returns the rows reversed; an empty window returns an
-     * empty list.
+     * F2, bucket 3000, {@code min,avg,max} → rows (0, [2, 3, 4]), (3000, [4, 4.333333333333333, 5]), (6000, [5, 7, 9]);
+     * {@code getValue()} is the first value; REVRANGE returns the rows reversed; an empty window returns an empty list.
      */
     @Test
     void rangeSeveralAggregations() {
@@ -1097,7 +1090,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario A15, through the API of every flavor and topology: ALIGN, BUCKETTIMESTAMP or EMPTY without AGGREGATION throws
+     * Through the API of every flavor and topology: ALIGN, BUCKETTIMESTAMP or EMPTY without AGGREGATION throws
      * {@link IllegalArgumentException}, not a server error, so nothing is sent.
      */
     @Test
@@ -1116,8 +1109,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario A08 / A19, through the API of every flavor and topology: {@code null} arguments and an exclusive bound at the
-     * {@code Long} edge throw {@link IllegalArgumentException}.
+     * Through the API of every flavor and topology: {@code null} arguments and an exclusive bound at the {@code Long} edge
+     * throw {@link IllegalArgumentException}.
      */
     @Test
     void readsRejectNullArgumentsThroughTheApi() {
@@ -1136,7 +1129,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- NaN (Redis 8.6+) --------------------------------------------------------------------------------------------
 
     /**
-     * Scenario H01 (reads, Redis 8.6+): F7. GET, RANGE and REVRANGE return the stored NaN values.
+     * Reads: F7. GET, RANGE and REVRANGE return the stored NaN values.
      */
     @Test
     void nanReads() {
@@ -1156,8 +1149,8 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.READ (non-blocking) --------------------------------------------------------------------------------------
 
     /**
-     * Scenario F01 (Redis 8.10+): F1. {@code from(0)} → all 3; {@code from(2000)} (inclusive) → 2; {@code earliest()} → all;
-     * {@code latest()} → (3000); {@code newSamples()} without BLOCK → empty.
+     * F1. {@code from(0)} → all 3; {@code from(2000)} (inclusive) → 2; {@code earliest()} → all; {@code latest()} → (3000);
+     * {@code newSamples()} without BLOCK → empty.
      */
     @Test
     @EnabledOnCommand("TS.READ")
@@ -1175,8 +1168,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario A11 / A17 (READ), through the API of every flavor and topology: invalid TS.READ arguments throw
-     * {@link IllegalArgumentException} before anything is sent.
+     * READ: through the API of every flavor and topology: invalid TS.READ arguments throw {@link IllegalArgumentException}
+     * before anything is sent.
      */
     @Test
     void readRejectsInvalidArgumentsThroughTheApi() {
@@ -1189,8 +1182,8 @@ public class RedisTimeSeriesIntegrationTests {
     // --- execution modes ---------------------------------------------------------------------------------------------
 
     /**
-     * Scenario L01: async pipeline with auto-flush off. A TS.MADD with a rejected sample, then TS.GET, TS.RANGE and TS.ADD are
-     * queued and flushed together; each future gets its own reply.
+     * Async pipeline with auto-flush off. A TS.MADD with a rejected sample, then TS.GET, TS.RANGE and TS.ADD are queued and
+     * flushed together; each future gets its own reply.
      */
     @Test
     void asyncPipelineAlignment() throws Exception {
@@ -1222,8 +1215,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario L02: MULTI/EXEC on standalone. CREATE, ADD, MADD, RANGE and GET in one transaction → the
-     * {@link TransactionResult} has one entry per command, in order, with the type of each command's result.
+     * MULTI/EXEC on standalone. CREATE, ADD, MADD, RANGE and GET in one transaction → the {@link TransactionResult} has one
+     * entry per command, in order, with the type of each command's result.
      */
     @Test
     void transactionWithReads() {
@@ -1247,9 +1240,9 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario L02 (MADD partial failure): inside MULTI/EXEC, a TS.MADD with a sample rejected under policy BLOCK gives
-     * {@code [null, ts]} at its position, as outside a transaction (a {@code null} element means the server rejected that
-     * sample); the commands after it get their own replies.
+     * MADD partial failure: inside MULTI/EXEC, a TS.MADD with a sample rejected under policy BLOCK gives {@code [null, ts]} at
+     * its position, as outside a transaction (a {@code null} element means the server rejected that sample); the commands after
+     * it get their own replies.
      */
     @Test
     void transactionWithMAddPartialFailure() {
@@ -1288,8 +1281,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Series {@code {ts}:f1b} with labels {@code t=<test>, sensor=hum, area=south} (scenario D03) and samples (1000, 10),
-     * (2000, 20).
+     * Series {@code {ts}:f1b} with labels {@code t=<test>, sensor=hum, area=south} and samples (1000, 10), (2000, 20).
      */
     protected void secondSeries() {
         redis.tsCreate(F1B, new TsCreateArgs().labels(labels("t", testName, "sensor", "hum", "area", "south")));
@@ -1382,8 +1374,8 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.MGET -----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario D01: F1 + {@code {ts}:f1b}. Without an option the labels are empty; WITHLABELS returns all labels in server
-     * order; SELECTED_LABELS {@code area, missing} returns {@code area=north} and {@code missing=null}. Order-insensitive.
+     * F1 + {@code {ts}:f1b}. Without an option the labels are empty; WITHLABELS returns all labels in server order;
+     * SELECTED_LABELS {@code area, missing} returns {@code area=north} and {@code missing=null}. Order-insensitive.
      */
     @Test
     void mgetLabelModes() {
@@ -1412,7 +1404,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario D01: a series without samples has a {@code null} sample; no match → empty list.
+     * A series without samples has a {@code null} sample; no match → empty list.
      */
     @Test
     void mgetEmptySeriesAndNoMatch() {
@@ -1429,8 +1421,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario D03: a label value with a space matches through {@code raw("room=living room")}, because each filter is one RESP
-     * argument; a quoted value is taken literally and matches nothing. {@code equal} rejects the space on the client.
+     * A label value with a space matches through {@code raw("room=living room")}, because each filter is one RESP argument; a
+     * quoted value is taken literally and matches nothing. {@code equal} rejects the space on the client.
      */
     @Test
     void rawFilterWithSpaceInValue() {
@@ -1446,8 +1438,8 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.MRANGE / TS.MREVRANGE ------------------------------------------------------------------------------------
 
     /**
-     * Scenario D04: F1 and F2, raw MRANGE and MREVRANGE over the whole range and over {@code 2000..4000}: exact samples per
-     * series, ascending for MRANGE and descending for MREVRANGE; no labels without a label option.
+     * F1 and F2, raw MRANGE and MREVRANGE over the whole range and over {@code 2000..4000}: exact samples per series, ascending
+     * for MRANGE and descending for MREVRANGE; no labels without a label option.
      */
     @Test
     void mrangeRaw() {
@@ -1484,7 +1476,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario D04: label modes on MRANGE and MREVRANGE: WITHLABELS gives all labels; SELECTED_LABELS {@code sensor} gives
+     * Label modes on MRANGE and MREVRANGE: WITHLABELS gives all labels; SELECTED_LABELS {@code sensor} gives
      * {@code sensor=temp} on F1 and {@code sensor=null} on F2.
      */
     @Test
@@ -1508,7 +1500,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario D04: without GROUPBY, WITHLABELS returns a series' own labels named {@code __reducer__} and {@code __source__}.
+     * Without GROUPBY, WITHLABELS returns a series' own labels named {@code __reducer__} and {@code __source__}.
      */
     @Test
     void mrangeKeepsReducerAndSourceLabelsWithoutGroupBy() {
@@ -1528,9 +1520,9 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario D04 / D05 (Redis 8.8+): several aggregations, bucket 3000 {@code min,avg,max}: F2 rows (0, [2, 3, 4]), (3000,
-     * [4, 13/3, 5]), (6000, [5, 7, 9]); F1 rows (0, [1, 1.5, 2]), (3000, [3, 3, 3]); {@code getAggregations()} = the request's
-     * list; with WITHLABELS the labels hold only the real labels; MREVRANGE reversed.
+     * Several aggregations, bucket 3000 {@code min,avg,max}: F2 rows (0, [2, 3, 4]), (3000, [4, 13/3, 5]), (6000, [5, 7, 9]);
+     * F1 rows (0, [1, 1.5, 2]), (3000, [3, 3, 3]); {@code getAggregations()} = the request's list; with WITHLABELS the labels
+     * hold only the real labels; MREVRANGE reversed.
      */
     @Test
     void mrangeSeveralAggregations() {
@@ -1561,8 +1553,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario D05 (Redis 8.8+): {@code getAggregations()} returns the request's aggregations in request order, also in an
-     * order different from the server's metadata, and the labels never contain the {@code aggregators} metadata.
+     * {@code getAggregations()} returns the request's aggregations in request order, also in an order different from the
+     * server's metadata, and the labels never contain the {@code aggregators} metadata.
      */
     @Test
     void mrangeAggregationsFromTheRequest() {
@@ -1583,7 +1575,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- GROUPBY -----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario D07: F3 GROUPBY grp REDUCE max with WITHLABELS: {@code isGrouped()}, {@code getKey()} null, {@code getGroup()} =
+     * F3 GROUPBY grp REDUCE max with WITHLABELS: {@code isGrouped()}, {@code getKey()} null, {@code getGroup()} =
      * {@code grp=x}, {@code getReducer()} = the request's reducer, {@code getSources()} = {g1, g2} in any order, no
      * aggregations; the labels hold only {@code grp=x} (observed on 8.10.0), never {@code __reducer__} / {@code __source__}.
      */
@@ -1606,8 +1598,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario D07: GROUPBY with one aggregation: two groups ({@code src=a}, {@code src=b}) by {@code src}, aggregation sum
-     * bucket 10000 → (0, 6) and (0, 12); {@code getAggregations()} = [SUM], {@code getReducer()} = MIN.
+     * GROUPBY with one aggregation: two groups ({@code src=a}, {@code src=b}) by {@code src}, aggregation sum bucket 10000 →
+     * (0, 6) and (0, 12); {@code getAggregations()} = [SUM], {@code getReducer()} = MIN.
      */
     @Test
     void groupByWithAggregation() {
@@ -1631,8 +1623,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario D08: GROUPBY sources. Without WITHLABELS the sources come only on RESP3 ({@code {g1, g2}}); the RESP2 subclass
-     * overrides this test ({@code null}). With WITHLABELS they are {@code {g1, g2}} on both protocols.
+     * GROUPBY sources. Without WITHLABELS the sources come only on RESP3 ({@code {g1, g2}}); the RESP2 subclass overrides this
+     * test ({@code null}). With WITHLABELS they are {@code {g1, g2}} on both protocols.
      */
     @Test
     void groupBySources() {
@@ -1658,8 +1650,8 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.QUERYINDEX -----------------------------------------------------------------------------------------------
 
     /**
-     * Scenario D11: F1 + {@code {ts}:f1b}: {@code sensor=temp} → [f1]; the isolation filter alone → both, in any order; no
-     * match → empty list.
+     * F1 + {@code {ts}:f1b}: {@code sensor=temp} → [f1]; the isolation filter alone → both, in any order; no match → empty
+     * list.
      */
     @Test
     void queryIndex() {
@@ -1676,9 +1668,8 @@ public class RedisTimeSeriesIntegrationTests {
     // --- TS.QUERYLABELS (Redis 8.10+) --------------------------------------------------------------------------------
 
     /**
-     * Scenario D12 (Redis 8.10+): label names. {@code tsQueryLabels()} ⊇ {t, sensor, area, kind}; with
-     * {@code equal(area,north)} → the names of F1 only (t, sensor, area); several filters are ANDed; no match → empty;
-     * order-insensitive.
+     * Label names. {@code tsQueryLabels()} ⊇ {t, sensor, area, kind}; with {@code equal(area,north)} → the names of F1 only (t,
+     * sensor, area); several filters are ANDed; no match → empty; order-insensitive.
      */
     @Test
     @EnabledOnCommand("TS.QUERYLABELS")
@@ -1696,9 +1687,9 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario D12 (Redis 8.10+): label values. {@code tsQueryLabelValues("sensor")} ⊇ {temp, hum}; with the isolation filter
-     * exactly {temp, hum}; with {@code area=south} → [hum]; an unknown label → empty; names and values are case-sensitive
-     * ({@code SENSOR} → empty, {@code sensor=TEMP} matches nothing); order-insensitive.
+     * Label values. {@code tsQueryLabelValues("sensor")} ⊇ {temp, hum}; with the isolation filter exactly {temp, hum}; with
+     * {@code area=south} → [hum]; an unknown label → empty; names and values are case-sensitive ({@code SENSOR} → empty,
+     * {@code sensor=TEMP} matches nothing); order-insensitive.
      */
     @Test
     @EnabledOnCommand("TS.QUERYLABELS")
@@ -1720,8 +1711,7 @@ public class RedisTimeSeriesIntegrationTests {
     // --- NaN (Redis 8.6+) --------------------------------------------------------------------------------------------
 
     /**
-     * Scenario H01 (MGET, MRANGE, Redis 8.6+): F7. MGET returns the latest sample (4000, NaN); MRANGE and MREVRANGE return the
-     * stored NaN values.
+     * MGET, MRANGE: F7. MGET returns the latest sample (4000, NaN); MRANGE and MREVRANGE return the stored NaN values.
      */
     @Test
     void nanLabelIndexReads() {
@@ -1747,8 +1737,8 @@ public class RedisTimeSeriesIntegrationTests {
     // --- client-side validation through the API ----------------------------------------------------------------------
 
     /**
-     * Scenario A13 (filters), through the API of every flavor and topology: no filters, {@code null} filters, {@code null}
-     * range, arguments or label, and an empty QUERYLABELS filter array throw {@link IllegalArgumentException}.
+     * Filters: through the API of every flavor and topology: no filters, {@code null} filters, {@code null} range, arguments or
+     * label, and an empty QUERYLABELS filter array throw {@link IllegalArgumentException}.
      */
     @Test
     void labelIndexReadsRejectInvalidArgumentsThroughTheApi() {
@@ -1814,8 +1804,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario E01 (Redis 8.10+): F6 raw pivot over keys n1, n2: one row per distinct timestamp, ascending, values in key
-     * order, NaN where a key has no sample at that timestamp (verified on 8.10.0: {@code 0 [1 3], 5 [2 27], 10 [100 NaN],
+     * F6 raw pivot over keys n1, n2: one row per distinct timestamp, ascending, values in key order, NaN where a key has no
+     * sample at that timestamp (verified on 8.10.0: {@code 0 [1 3], 5 [2 27], 10 [100 NaN],
      * 12 [NaN 50]}). The list overload and the two-key overload return the same rows.
      */
     @Test
@@ -1836,8 +1826,7 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario E01 (Redis 8.10+): the key order sets the column order: keys n2, n1 swap the values; a single key gives
-     * one-column rows.
+     * The key order sets the column order: keys n2, n1 swap the values; a single key gives one-column rows.
      */
     @Test
     @EnabledOnCommand("TS.NRANGE")
@@ -1854,9 +1843,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario E04 (Redis 8.10+): F6 {@code AGGREGATION sum sum,count 10} over n1, n2 → {@code [[0,[3,30,2]],[10,[100,50,1]]]}
-     * (verified on 8.10.0, the same on RESP2 and RESP3; this test runs on both through the RESP2 subclass);
-     * {@code getValues(1)} of row 2 = [50, 1].
+     * F6 {@code AGGREGATION sum sum,count 10} over n1, n2 → {@code [[0,[3,30,2]],[10,[100,50,1]]]} (verified on 8.10.0, the
+     * same on RESP2 and RESP3; this test runs on both through the RESP2 subclass); {@code getValues(1)} of row 2 = [50, 1].
      */
     @Test
     @EnabledOnCommand("TS.NRANGE")
@@ -1875,8 +1863,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario E05 (Redis 8.10+): the same key twice gets separate columns: raw n1, n1 → [1, 1], [2, 2], [100, 100];
-     * {@code AGGREGATION sum max 10} over n1, n1 → bucket 0 [3, 2], bucket 10 [100, 100] (verified on 8.10.0).
+     * The same key twice gets separate columns: raw n1, n1 → [1, 1], [2, 2], [100, 100]; {@code AGGREGATION sum max 10} over
+     * n1, n1 → bucket 0 [3, 2], bucket 10 [100, 100] (verified on 8.10.0).
      */
     @Test
     @EnabledOnCommand("TS.NRANGE")
@@ -1894,8 +1882,8 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario E06 (Redis 8.10+): {@code aggregationForEachKey(10, sum, count)} returns the same rows as the explicitly
-     * repeated list {@code sum,count sum,count}: bucket 0 → [3, 2, 30, 2], bucket 10 → [100, 1, 50, 1] (verified on 8.10.0).
+     * {@code aggregationForEachKey(10, sum, count)} returns the same rows as the explicitly repeated list
+     * {@code sum,count sum,count}: bucket 0 → [3, 2, 30, 2], bucket 10 → [100, 1, 50, 1] (verified on 8.10.0).
      */
     @Test
     @EnabledOnCommand("TS.NRANGE")
@@ -1916,9 +1904,9 @@ public class RedisTimeSeriesIntegrationTests {
     }
 
     /**
-     * Scenario A13 (NRANGE) and A16, through the API of every flavor and topology: an empty key list, a {@code null} key, range
-     * or arguments, a spec count different from the key count, and EMPTY without an aggregation throw
-     * {@link IllegalArgumentException}; nothing is sent, so the test needs no server support for TS.NRANGE.
+     * NRANGE, through the API of every flavor and topology: an empty key list, a {@code null} key, range or arguments, a spec
+     * count different from the key count, and EMPTY without an aggregation throw {@link IllegalArgumentException}; nothing is
+     * sent, so the test needs no server support for TS.NRANGE.
      */
     @Test
     void nrangeRejectsInvalidArgumentsThroughTheApi() {

@@ -140,8 +140,8 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K05: MADD over 3 slots on both primaries, with a repeated key and one rejected sample, keeps the caller's order
-     * and puts {@code null} at the rejected position (sync API).
+     * MADD over 3 slots on both primaries, with a repeated key and one rejected sample, keeps the caller's order and puts
+     * {@code null} at the rejected position (sync API).
      */
     @Test
     void maddSplitAcrossSlots() {
@@ -153,7 +153,7 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K05: the same split through the async API of the cluster connection.
+     * The same split through the async API of the cluster connection.
      */
     @Test
     void maddSplitAcrossSlotsAsync() throws Exception {
@@ -166,8 +166,8 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K05: the same split through the reactive API of the cluster connection emits {@code Value.empty()} at the
-     * rejected position, in the caller's order.
+     * The same split through the reactive API of the cluster connection emits {@code Value.empty()} at the rejected position,
+     * in the caller's order.
      */
     @Test
     void maddSplitAcrossSlotsReactive() {
@@ -181,8 +181,8 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K05: with auto-flush off, one {@code flushCommands()} sends the MADD of every slot, also above 256 slots; all
-     * 300 results come back in the caller's order (reactive API).
+     * With auto-flush off, one {@code flushCommands()} sends the MADD of every slot, also above 256 slots; all 300 results come
+     * back in the caller's order (reactive API).
      */
     @Test
     void maddReactiveManualFlushAbove256Slots() throws Exception {
@@ -217,7 +217,7 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K05: a missing key in one slot gives {@code null} at its position; the other slots are applied.
+     * A missing key in one slot gives {@code null} at its position; the other slots are applied.
      */
     @Test
     void maddSplitWithMissingKey() {
@@ -230,9 +230,9 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario A13 (MADD) on the cluster async and reactive APIs: a {@code null} element among keys of several slots, and an
-     * empty list, are rejected with {@link IllegalArgumentException} (async: thrown by the call, as on standalone; reactive:
-     * thrown by the call or signalled as the error, as for other reactive commands).
+     * MADD: on the cluster async and reactive APIs: a {@code null} element among keys of several slots, and an empty list, are
+     * rejected with {@link IllegalArgumentException} (async: thrown by the call, as on standalone; reactive: thrown by the call
+     * or signalled as the error, as for other reactive commands).
      */
     @Test
     void maddSplitRejectsNullAndEmpty() {
@@ -250,8 +250,8 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K05 with a binary codec: the split partitions by the encoded key, so keys of three slots on both primaries keep
-     * the caller's order with a {@code byte[]} key type.
+     * With a binary codec: the split partitions by the encoded key, so keys of three slots on both primaries keep the caller's
+     * order with a {@code byte[]} key type.
      */
     @Test
     void maddSplitAcrossSlotsWithByteArrayCodec() {
@@ -272,8 +272,8 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     // --- TS.CREATERULE / TS.DELETERULE across slots ------------------------------------------------------------------
 
     /**
-     * Scenario K06 (CREATERULE), counterpart: keys with a shared hash tag in a slot other than the base suite's {@code {ts}}
-     * create and delete a rule over the cluster connection.
+     * CREATERULE: counterpart: keys with a shared hash tag in a slot other than the base suite's {@code {ts}} create and delete
+     * a rule over the cluster connection.
      */
     @Test
     void createRuleWithSharedHashTag() {
@@ -294,7 +294,7 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     // --- execution modes ---------------------------------------------------------------------------------------------
 
     /**
-     * The pipelining test (L01) runs on a dedicated cluster connection.
+     * The pipelining test runs on a dedicated cluster connection.
      */
     @Override
     protected Pipeline openPipeline() {
@@ -375,9 +375,9 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K10 (GET, RANGE, REVRANGE): with {@code ReadFrom.REPLICA}, TS.GET, TS.RANGE and TS.REVRANGE run on a replica of
-     * the key's primary: the replica's {@code INFO commandstats} counts each call, the primary's does not change, and the
-     * replies hold the replicated data.
+     * GET, RANGE, REVRANGE: with {@code ReadFrom.REPLICA}, TS.GET, TS.RANGE and TS.REVRANGE run on a replica of the key's
+     * primary: the replica's {@code INFO commandstats} counts each call, the primary's does not change, and the replies hold
+     * the replicated data.
      */
     @Test
     void singleKeyReadsRouteToReplica() {
@@ -409,7 +409,7 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K10 (READ, Redis 8.10+): with {@code ReadFrom.REPLICA}, TS.READ without BLOCK runs on a replica.
+     * READ: with {@code ReadFrom.REPLICA}, TS.READ without BLOCK runs on a replica.
      */
     @Test
     @EnabledOnCommand("TS.READ")
@@ -468,7 +468,7 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K02 through the async and reactive APIs of the cluster connection.
+     * Through the async and reactive APIs of the cluster connection.
      */
     @Test
     void keylessReadsAcrossShardsAsyncAndReactive() throws Exception {
@@ -486,8 +486,8 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K08 (Redis 8.10+): {@code upstream().commands().tsQueryIndex(…)} runs on every primary, and each primary returns
-     * the full set, so the results contain each series once per node.
+     * {@code upstream().commands().tsQueryIndex(…)} runs on every primary, and each primary returns the full set, so the
+     * results contain each series once per node.
      */
     @Test
     void nodeSelectionReturnsFullSetPerNode() {
@@ -509,9 +509,8 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K10 (MGET, MRANGE, MREVRANGE, QUERYINDEX, QUERYLABELS): with {@code ReadFrom.REPLICA}, each keyless read runs on
-     * a replica: the {@code INFO commandstats} calls of the command grow by exactly one over all replicas and not at all over
-     * the primaries.
+     * MGET, MRANGE, MREVRANGE, QUERYINDEX, QUERYLABELS: with {@code ReadFrom.REPLICA}, each keyless read runs on a replica: the
+     * {@code INFO commandstats} calls of the command grow by exactly one over all replicas and not at all over the primaries.
      */
     @Test
     void keylessReadsRouteToReplica() {
@@ -572,9 +571,9 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario A13 (filters) on the cluster async API of the keyless reads: no filters, a {@code null} filter or {@code null}
-     * arguments throw {@link IllegalArgumentException} from the call, as the {@code @throws} clause of
-     * {@code RedisTimeSeriesAsyncCommands} states, as the standalone async API does, and as the cluster {@code tsMAdd} does
+     * Filters: on the cluster async API of the keyless reads: no filters, a {@code null} filter or {@code null} arguments throw
+     * {@link IllegalArgumentException} from the call, as the {@code @throws} clause of {@code RedisTimeSeriesAsyncCommands}
+     * states, as the standalone async API does, and as the cluster {@code tsMAdd} does
      * ({@link #maddSplitRejectsNullAndEmpty()}).
      */
     // routeKeyless builds the command inside thenCompose after picking a node, so the exception fails the future instead of
@@ -594,8 +593,8 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario A13 (filters) on the cluster reactive API of the keyless reads: no filters, a {@code null} filter or
-     * {@code null} arguments are rejected with {@link IllegalArgumentException} (thrown by the call or signalled as the error).
+     * Filters: on the cluster reactive API of the keyless reads: no filters, a {@code null} filter or {@code null} arguments
+     * are rejected with {@link IllegalArgumentException} (thrown by the call or signalled as the error).
      */
     @Test
     void keylessReadsRejectInvalidArgumentsReactive() {
@@ -626,8 +625,8 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K06 (NRANGE, Redis 8.10+), counterpart: keys with a shared hash tag on each primary ({@code {a}} and
-     * {@code {b}}) return the joined rows over the cluster connection, whichever node serves the slot.
+     * NRANGE: counterpart: keys with a shared hash tag on each primary ({@code {a}} and {@code {b}}) return the joined rows
+     * over the cluster connection, whichever node serves the slot.
      */
     @Test
     @EnabledOnCommand("TS.NRANGE")
@@ -648,10 +647,9 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario K10 (NRANGE, NREVRANGE, Redis 8.10+): with {@code ReadFrom.REPLICA}, TS.NRANGE and TS.NREVRANGE run on a replica
-     * of the primary that serves the keys' slot (the {@code {a}} slot, so not the node the cluster connection was opened on):
-     * the replica's {@code INFO commandstats} counts each call, the primary's does not change, and the replies hold the
-     * replicated data.
+     * NRANGE, NREVRANGE: with {@code ReadFrom.REPLICA}, TS.NRANGE and TS.NREVRANGE run on a replica of the primary that serves
+     * the keys' slot (the {@code {a}} slot, so not the node the cluster connection was opened on): the replica's
+     * {@code INFO commandstats} counts each call, the primary's does not change, and the replies hold the replicated data.
      */
     @Test
     @EnabledOnCommand("TS.NRANGE")
@@ -688,9 +686,9 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Scenario A13 (NRANGE) on the cluster async and reactive APIs: an empty key list, a {@code null} key or {@code null}
-     * arguments throw {@link IllegalArgumentException} (thrown by the call, or signalled as the error on the reactive API), as
-     * the {@code @throws} clauses state. The known gap of A13 (issue #3962) concerns only the keyless reads.
+     * NRANGE: on the cluster async and reactive APIs: an empty key list, a {@code null} key or {@code null} arguments throw
+     * {@link IllegalArgumentException} (thrown by the call, or signalled as the error on the reactive API), as the
+     * {@code @throws} clauses state. The known gap in argument checks (issue #3962) concerns only the keyless reads.
      */
     @Test
     void nrangeRejectsInvalidArgumentsAsyncAndReactive() {

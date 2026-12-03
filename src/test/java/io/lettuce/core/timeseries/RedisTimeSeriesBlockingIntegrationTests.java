@@ -96,8 +96,8 @@ public class RedisTimeSeriesBlockingIntegrationTests {
     }
 
     /**
-     * Scenario F06: {@code newSamples()} with BLOCK on a dedicated connection is woken by a TS.ADD from a second connection;
-     * the reply holds exactly the new sample and arrives before the block time ends. Key {@code {ts}:BLOCK}.
+     * {@code newSamples()} with BLOCK on a dedicated connection is woken by a TS.ADD from a second connection; the reply holds
+     * exactly the new sample and arrives before the block time ends. Key {@code {ts}:BLOCK}.
      */
     @Test
     @EnabledOnCommand("TS.READ")
@@ -123,8 +123,8 @@ public class RedisTimeSeriesBlockingIntegrationTests {
     }
 
     /**
-     * Scenario F10: a command timeout shorter than the block time fails the call with {@link RedisCommandTimeoutException}; the
-     * connection stays usable, and the next command on it gets its own reply.
+     * A command timeout shorter than the block time fails the call with {@link RedisCommandTimeoutException}; the connection
+     * stays usable, and the next command on it gets its own reply.
      */
     @Test
     @EnabledOnCommand("TS.READ")

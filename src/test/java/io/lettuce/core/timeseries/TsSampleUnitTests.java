@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 class TsSampleUnitTests {
 
     /**
-     * Scenario U01: NaN equals NaN, with the same hash code.
+     * NaN equals NaN, with the same hash code.
      */
     @Test
     void nanEqualsNan() {
@@ -39,7 +39,7 @@ class TsSampleUnitTests {
     }
 
     /**
-     * Scenario U01: +0.0 is not equal to −0.0 ({@code Double.compare} semantics).
+     * +0.0 is not equal to −0.0 ({@code Double.compare} semantics).
      */
     @Test
     void positiveAndNegativeZeroDiffer() {
@@ -47,8 +47,8 @@ class TsSampleUnitTests {
     }
 
     /**
-     * Scenario U01: a single-value sample equals the same sample built with a one-element list, symmetrically and with the same
-     * hash code (Jedis #4537).
+     * A single-value sample equals the same sample built with a one-element list, symmetrically and with the same hash code
+     * (Jedis #4537).
      */
     @Test
     void singleValueEqualsOneElementList() {
@@ -63,7 +63,7 @@ class TsSampleUnitTests {
     }
 
     /**
-     * Scenario U01: {@code getValue()} is the first of {@code getValues()}.
+     * {@code getValue()} is the first of {@code getValues()}.
      */
     @Test
     void getValueIsFirstValue() {
@@ -77,8 +77,7 @@ class TsSampleUnitTests {
     }
 
     /**
-     * Scenario U01: samples that differ in timestamp, in a value, in the order of values or in the number of values are not
-     * equal.
+     * Samples that differ in timestamp, in a value, in the order of values or in the number of values are not equal.
      */
     @Test
     void inequality() {
@@ -95,7 +94,7 @@ class TsSampleUnitTests {
     }
 
     /**
-     * Scenario U01: infinities compare by value.
+     * Infinities compare by value.
      */
     @Test
     void infinities() {
@@ -105,8 +104,8 @@ class TsSampleUnitTests {
     }
 
     /**
-     * Scenario U01: the sample is immutable. The values list cannot be modified, and a later change to the list passed to
-     * {@code of} does not change the sample (all result types are immutable).
+     * The sample is immutable. The values list cannot be modified, and a later change to the list passed to {@code of} does not
+     * change the sample (all result types are immutable).
      */
     @Test
     void immutable() {
@@ -122,7 +121,7 @@ class TsSampleUnitTests {
     }
 
     /**
-     * Scenario U01: {@code of(ts, values)} rejects {@code null}, an empty list and {@code null} elements (Javadoc).
+     * {@code of(ts, values)} rejects {@code null}, an empty list and {@code null} elements (Javadoc).
      */
     @Test
     void validation() {
@@ -133,7 +132,7 @@ class TsSampleUnitTests {
     }
 
     /**
-     * Scenario U01: {@code toString()} names the timestamp and the values.
+     * {@code toString()} names the timestamp and the values.
      */
     @Test
     void toStringContainsTimestampAndValues() {

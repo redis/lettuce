@@ -34,8 +34,7 @@ class TimeSeriesSlotPartitionUnitTests {
     private static final int SLOT_B = SlotHash.getSlot("{b}");
 
     /**
-     * Scenario K05: samples are split by the slot of their key, each slot's list in caller order, and a repeated key keeps
-     * every sample.
+     * Samples are split by the slot of their key, each slot's list in caller order, and a repeated key keeps every sample.
      */
     @Test
     void splitsBySlotInCallerOrder() {
@@ -55,8 +54,8 @@ class TimeSeriesSlotPartitionUnitTests {
     }
 
     /**
-     * Scenario K05: the per-slot results go back to the caller's positions, including a repeated key and a {@code null} for a
-     * rejected sample.
+     * The per-slot results go back to the caller's positions, including a repeated key and a {@code null} for a rejected
+     * sample.
      */
     @Test
     void restoresCallerOrder() {
@@ -73,7 +72,7 @@ class TimeSeriesSlotPartitionUnitTests {
     }
 
     /**
-     * Scenario K05: samples in one slot are a single partition, so the caller can send the command unchanged.
+     * Samples in one slot are a single partition, so the caller can send the command unchanged.
      */
     @Test
     void singleSlot() {
@@ -87,8 +86,7 @@ class TimeSeriesSlotPartitionUnitTests {
     }
 
     /**
-     * Scenario K05: {@code null}, empty, or with a {@code null} element gives no partition, so the command builder reports the
-     * problem.
+     * {@code null}, empty, or with a {@code null} element gives no partition, so the command builder reports the problem.
      */
     @Test
     void invalidSamplesGiveNoPartition() {

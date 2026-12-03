@@ -24,9 +24,9 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
 /**
- * Scenario U07: TS.MADD reply framing. {@link RedisStateMachine} is fed the bytes of two pipelined replies, a TS.MADD reply
- * with an error element followed by the reply of the next command. The error element must not end the TS.MADD reply early, so
- * the next command gets its own reply.
+ * TS.MADD reply framing. {@link RedisStateMachine} is fed the bytes of two pipelined replies, a TS.MADD reply with an error
+ * element followed by the reply of the next command. The error element must not end the TS.MADD reply early, so the next
+ * command gets its own reply.
  *
  * @author Aleksandar Todorov
  */
@@ -54,7 +54,7 @@ class TsMAddReplyFramingUnitTests {
     }
 
     /**
-     * Scenario U07: {@code *2 -ERR… :9} then {@code :5}: the first output gets {@code [null, 9]}, the second gets {@code 5}.
+     * {@code *2 -ERR… :9} then {@code :5}: the first output gets {@code [null, 9]}, the second gets {@code 5}.
      */
     @Test
     void errorElementDoesNotDesyncTheNextReply() {
@@ -75,8 +75,7 @@ class TsMAddReplyFramingUnitTests {
     }
 
     /**
-     * Scenario U07 ({@code Value} variant used by the reactive API): the same bytes give {@code [Value.empty(), 9]} and
-     * {@code 5}.
+     * {@code Value} variant used by the reactive API: the same bytes give {@code [Value.empty(), 9]} and {@code 5}.
      */
     @Test
     void errorElementDoesNotDesyncTheNextReplyValueVariant() {
@@ -94,8 +93,8 @@ class TsMAddReplyFramingUnitTests {
     }
 
     /**
-     * Scenario U07: the TS.MADD reply arrives in two network reads, split inside the error element; the reply is still decoded
-     * whole, and the next reply stays separate.
+     * The TS.MADD reply arrives in two network reads, split inside the error element; the reply is still decoded whole, and the
+     * next reply stays separate.
      */
     @Test
     void errorElementSplitAcrossReads() {
@@ -117,7 +116,7 @@ class TsMAddReplyFramingUnitTests {
     }
 
     /**
-     * Scenario U07: a top-level error (before the array) fails only the TS.MADD command; the next reply is unaffected.
+     * A top-level error (before the array) fails only the TS.MADD command; the next reply is unaffected.
      */
     @Test
     void topLevelErrorThenNextReply() {
