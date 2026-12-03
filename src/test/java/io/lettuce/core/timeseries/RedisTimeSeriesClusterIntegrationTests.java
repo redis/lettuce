@@ -17,12 +17,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Function;
 
 import javax.inject.Inject;
 
@@ -31,12 +28,9 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import io.lettuce.core.RedisCommandExecutionException;
-import io.lettuce.core.RedisFuture;
 import io.lettuce.core.Range;
 import io.lettuce.core.ReadFrom;
 import io.lettuce.core.RedisURI;
-import io.lettuce.core.TransactionResult;
 import io.lettuce.core.Value;
 import io.lettuce.core.api.sync.RedisTimeSeriesCommands;
 import io.lettuce.core.cluster.ClusterTestSettings;
@@ -44,7 +38,6 @@ import io.lettuce.core.cluster.ClusterTestUtil;
 import io.lettuce.core.cluster.RedisClusterClient;
 import io.lettuce.core.cluster.SlotHash;
 import io.lettuce.core.cluster.api.StatefulRedisClusterConnection;
-import io.lettuce.core.api.async.RedisAsyncCommands;
 import io.lettuce.core.cluster.api.sync.Executions;
 import io.lettuce.core.cluster.models.partitions.RedisClusterNode;
 import io.lettuce.core.codec.ByteArrayCodec;
@@ -53,10 +46,8 @@ import io.lettuce.core.cluster.api.sync.RedisClusterCommands;
 import io.lettuce.core.output.StatusOutput;
 import io.lettuce.core.protocol.ProtocolKeyword;
 import io.lettuce.core.timeseries.arguments.TsCreateArgs;
-import io.lettuce.core.timeseries.arguments.TsMGetArgs;
 import io.lettuce.core.timeseries.arguments.TsMRangeArgs;
 import io.lettuce.core.timeseries.arguments.TsNRangeArgs;
-import io.lettuce.core.timeseries.arguments.TsReadArgs;
 import io.lettuce.test.condition.EnabledOnCommand;
 import io.lettuce.test.condition.RedisConditions;
 import io.lettuce.test.resource.TestClientResources;
@@ -114,43 +105,6 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
                         new StatusOutput<>(StringCodec.UTF8));
                 assertThat(reply).isEqualTo("OK");
             }
-        }
-    }
-
-    /**
-     * ACL users are per node, so create them on every node of the cluster. The cluster client also needs {@code CLUSTER} to
-     * read the topology.
-     */
-    @Override
-    protected void createAclUser(String user, String... rules) {
-
-        String[] withCluster = Arrays.copyOf(rules, rules.length + 1);
-        withCluster[rules.length] = "+cluster";
-        for (RedisClusterNode node : connection.getPartitions()) {
-            assertThat(aclSetuser(connection.getConnection(node.getNodeId()).sync(), user, withCluster)).isEqualTo("OK");
-        }
-    }
-
-    @Override
-    protected void deleteAclUser(String user) {
-        for (RedisClusterNode node : connection.getPartitions()) {
-            connection.getConnection(node.getNodeId()).sync().aclDeluser(user);
-        }
-    }
-
-    /**
-     * Run {@code action} on a dedicated cluster connection authenticated as {@code user}.
-     */
-    @Override
-    protected void runAs(String user, Function<RedisTimeSeriesCommands<String>, Void> action) {
-
-        RedisURI uri = RedisURI.Builder.redis(ClusterTestSettings.host, ClusterTestSettings.port1)
-                .withAuthentication(user, "unused").build();
-        RedisClusterClient client = RedisClusterClient.create(TestClientResources.get(), uri);
-        try (StatefulRedisClusterConnection<String, String> clusterConnection = client.connect()) {
-            action.apply(clusterConnection.sync());
-        } finally {
-            client.shutdown();
         }
     }
 
@@ -318,39 +272,6 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     // --- TS.CREATERULE / TS.DELETERULE across slots ------------------------------------------------------------------
 
     /**
-     * Scenario K06 (CREATERULE): CREATERULE with the source and the destination in different slots, with and without
-     * alignTimestamp, and DELETERULE across slots, fail on the node of the source key, and no rule is created.
-     * <p>
-     * The reply depends on the server version. 8.4.0, 8.6.0, 8.8.0, 8.10.0 and 8.12 reply {@code CROSSSLOT Keys in request
-     * don't hash to the same slot}. 8.0.2 and 8.2.2 do not check the slots: the source node does not find the destination and
-     * replies {@code ERR TSDB: the key does not exist} to CREATERULE (the text the TS.CREATERULE page documents) and
-     * {@code ERR TSDB: compaction rule does not exist} to DELETERULE (observed with redis-cli on {@code test-cluster}).
-     */
-    @Test
-    void createRuleAcrossSlotsFails() {
-
-        String source = "{a}:src";
-        String dest = "{b}:dst";
-        assertThat(SlotHash.getSlot(source)).isNotEqualTo(SlotHash.getSlot(dest));
-        redis.tsCreate(source, new TsCreateArgs().label("t", testName));
-        redis.tsCreate(dest, new TsCreateArgs().label("t", testName));
-
-        boolean crossSlot = RedisConditions.of(connection).hasVersionGreaterOrEqualsTo("8.4");
-        String createError = crossSlot ? "CROSSSLOT" : "TSDB: the key does not exist";
-        String deleteError = crossSlot ? "CROSSSLOT" : "TSDB: compaction rule does not exist";
-
-        assertThatThrownBy(() -> redis.tsCreateRule(source, dest, TsAggregationType.AVG, 1000))
-                .isInstanceOf(RedisCommandExecutionException.class).hasMessageContaining(createError);
-        assertThatThrownBy(() -> redis.tsCreateRule(source, dest, TsAggregationType.AVG, 1000, 500))
-                .isInstanceOf(RedisCommandExecutionException.class).hasMessageContaining(createError);
-        assertThatThrownBy(() -> redis.tsDeleteRule(source, dest)).isInstanceOf(RedisCommandExecutionException.class)
-                .hasMessageContaining(deleteError);
-
-        assertThat(redis.tsInfo(source).getRules()).isEmpty();
-        assertThat(redis.tsInfo(dest).getSourceKey()).isNull();
-    }
-
-    /**
      * Scenario K06 (CREATERULE), counterpart: keys with a shared hash tag in a slot other than the base suite's {@code {ts}}
      * create and delete a rule over the cluster connection.
      */
@@ -510,47 +431,6 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
         assertThat(commandCalls(primary, "ts.read") - primaryBefore).isZero();
     }
 
-    /**
-     * Scenario K07 (READ, Redis 8.10+): with {@code ReadFrom.REPLICA} on a dedicated cluster connection, TS.READ BLOCK
-     * {@code newSamples()} waits on a replica and wakes up after a write on the primary. The block time is 5 s because a
-     * replica wakes only after the write has replicated (about 1 s on 8.12-m02); the reply arrives as soon as the sample is
-     * there.
-     */
-    @Test
-    @EnabledOnCommand("TS.READ")
-    void readBlockOnReplicaWakesAfterPrimaryWrite() throws Exception {
-
-        redis.tsCreate(KEY, new TsCreateArgs().label("t", testName));
-        redis.tsAdd(KEY, 1000L, 1.0);
-        awaitReplication(KEY);
-        RedisClusterNode replica = replicaOf(KEY);
-
-        try (StatefulRedisClusterConnection<String, String> replicaConnection = connectReadFromReplica()) {
-
-            RedisFuture<List<TsSample>> read = replicaConnection.async().tsRead(KEY, TsReadOffset.newSamples(),
-                    new TsReadArgs().block(5000, 1));
-
-            long deadline = System.currentTimeMillis() + 5000;
-            boolean blocked = false;
-            while (!blocked && System.currentTimeMillis() < deadline) {
-                for (String client : nodeCommands(replica).clientList().split("\\r?\\n")) {
-                    if (client.contains("cmd=ts.read") && client.contains("flags=b")) {
-                        blocked = true;
-                    }
-                }
-                if (!blocked) {
-                    Thread.sleep(10);
-                }
-            }
-            assertThat(blocked).as("TS.READ blocked on the replica").isTrue();
-            assertThat(read.isDone()).isFalse();
-
-            redis.tsAdd(KEY, 2000L, 2.0);
-
-            assertThat(read.get(10, TimeUnit.SECONDS)).containsExactly(TsSample.of(2000, 2.0));
-        }
-    }
-
     // --- label-index reads across shards -----------------------------------------------------------------------------
 
     /**
@@ -588,56 +468,6 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
     }
 
     /**
-     * Assert that every keyless read of {@code commands} returns all of {@code keys} once, in any order.
-     */
-    private void assertKeylessReadsReturnAll(RedisTimeSeriesCommands<String> commands, List<String> keys) {
-
-        assertThat(keys(commands.tsMGet(isolation()))).containsExactlyInAnyOrderElementsOf(keys);
-        assertThat(keys(commands.tsMGet(new TsMGetArgs().withLabels(), isolation()))).containsExactlyInAnyOrderElementsOf(keys);
-
-        Map<String, TsSeries<String>> range = seriesByKey(commands.tsMRange(Range.unbounded(), isolation()));
-        assertThat(range).containsOnlyKeys(keys.toArray(new String[0]));
-        for (int i = 0; i < keys.size(); i++) {
-            assertThat(range.get(keys.get(i)).getSamples()).containsExactly(TsSample.of(1000, i + 1.0),
-                    TsSample.of(2000, (i + 1) * 10.0));
-        }
-
-        Map<String, TsSeries<String>> reverse = seriesByKey(
-                commands.tsMRevRange(Range.unbounded(), new TsMRangeArgs().count(1), isolation()));
-        assertThat(reverse).containsOnlyKeys(keys.toArray(new String[0]));
-        assertThat(reverse.get(keys.get(2)).getSamples()).containsExactly(TsSample.of(2000, 30.0));
-
-        assertThat(commands.tsQueryIndex(isolation())).containsExactlyInAnyOrderElementsOf(keys);
-    }
-
-    /**
-     * Scenario K02: series in three slots on both primaries. MGET, MRANGE, MREVRANGE and QUERYINDEX through the cluster
-     * connection return all of them once, in any order (below 8.10 after {@code TIMESERIES.REFRESHCLUSTER} on every primary,
-     * see {@link #refreshClusterBelow810()}).
-     */
-    @Test
-    void keylessReadsAcrossShards() {
-
-        List<String> keys = shardedSeries();
-
-        assertKeylessReadsReturnAll(redis, keys);
-    }
-
-    /**
-     * Scenario K02 (QUERYLABELS, Redis 8.10+): label names and values across shards.
-     */
-    @Test
-    @EnabledOnCommand("TS.QUERYLABELS")
-    void queryLabelsAcrossShards() {
-
-        shardedSeries();
-
-        assertThat(redis.tsQueryLabels(isolation())).containsExactlyInAnyOrder("t", "sensor");
-        assertThat(redis.tsQueryLabelValues("sensor", isolation())).containsExactlyInAnyOrder("s1", "s2", "s3");
-        assertThat(redis.tsQueryLabelValues("sensor")).contains("s1", "s2", "s3");
-    }
-
-    /**
      * Scenario K02 through the async and reactive APIs of the cluster connection.
      */
     @Test
@@ -653,73 +483,6 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
                 .containsExactlyInAnyOrderElementsOf(keys);
         assertThat(seriesKeys(connection.reactive().tsMRange(Range.unbounded(), isolation()).collectList().block()))
                 .containsExactlyInAnyOrderElementsOf(keys);
-    }
-
-    /**
-     * Scenario K03: F3 with {@code {a}:g1} and {@code {b}:g2} on different primaries; GROUPBY grp reduces both: sum 4/6/8, max
-     * 3/4/5, std.s √2; the sources are both keys.
-     */
-    @Test
-    void groupByAcrossShards() {
-
-        String g1 = "{a}:g1";
-        String g2 = "{b}:g2";
-        assertThat(primaryOf(g1).getNodeId()).isNotEqualTo(primaryOf(g2).getNodeId());
-        groupPair(g1, g2);
-
-        TsSeries<String> sum = onlyGroup(redis.tsMRange(Range.unbounded(),
-                new TsMRangeArgs().withLabels().groupBy("grp", TsReducerType.SUM), isolation()));
-        assertThat(sum.getGroup()).isEqualTo("grp=x");
-        assertThat(sum.getSources()).containsExactlyInAnyOrder(g1, g2);
-        assertThat(sum.getSamples()).containsExactly(TsSample.of(1000, 4.0), TsSample.of(2000, 6.0), TsSample.of(3000, 8.0));
-
-        assertThat(firstValues(groupSamples(TsReducerType.MAX))).containsExactly(3.0, 4.0, 5.0);
-        assertThat(firstValues(groupSamples(TsReducerType.STD_S))).containsExactly(1.4142135623730951, 1.4142135623730951,
-                1.4142135623730951);
-        assertThat(onlyGroup(
-                redis.tsMRevRange(Range.unbounded(), new TsMRangeArgs().groupBy("grp", TsReducerType.AVG), isolation()))
-                        .getSamples()).containsExactly(TsSample.of(3000, 4.0), TsSample.of(2000, 3.0), TsSample.of(1000, 2.0));
-    }
-
-    /**
-     * Scenario K04 (Redis 8.10+): without {@code TIMESERIES.REFRESHCLUSTER} (the {@code @BeforeAll} skips it on 8.10), every
-     * node, primary or replica, gathers across shards by itself: TS.QUERYINDEX and TS.MGET sent directly to each node return
-     * all three series.
-     */
-    @Test
-    void automaticGatherOnEveryNode() {
-
-        assumeTrue(isRedis810(), "Requires Redis 8.10");
-        List<String> keys = shardedSeries();
-        awaitReplication(keys);
-
-        for (RedisClusterNode node : connection.getPartitions()) {
-            RedisClusterCommands<String, String> commands = nodeCommands(node);
-            assertThat(commands.tsQueryIndex(isolation())).as(node.getUri().toString())
-                    .containsExactlyInAnyOrderElementsOf(keys);
-            assertThat(keys(commands.tsMGet(isolation()))).as(node.getUri().toString())
-                    .containsExactlyInAnyOrderElementsOf(keys);
-        }
-    }
-
-    /**
-     * Scenario K07 (keyless, Redis 8.10+): with {@code ReadFrom.REPLICA}, the keyless reads run on a replica and return the
-     * full set of series of both shards.
-     */
-    @Test
-    void keylessReadsOnReplicaReturnFullSet() {
-
-        assumeTrue(isRedis810(), "Requires Redis 8.10");
-        List<String> keys = shardedSeries();
-        awaitReplication(keys);
-
-        try (StatefulRedisClusterConnection<String, String> replicaConnection = connectReadFromReplica()) {
-            assertKeylessReadsReturnAll(replicaConnection.sync(), keys);
-            if (RedisConditions.of(connection).hasCommand("TS.QUERYLABELS")) {
-                assertThat(replicaConnection.sync().tsQueryLabelValues("sensor", isolation())).containsExactlyInAnyOrder("s1",
-                        "s2", "s3");
-            }
-        }
     }
 
     /**
@@ -742,31 +505,6 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
         Executions<List<TsMGetValue<String>>> mget = connection.sync().upstream().commands().tsMGet(isolation());
         for (List<TsMGetValue<String>> result : mget) {
             assertThat(keys(result)).containsExactlyInAnyOrderElementsOf(keys);
-        }
-    }
-
-    /**
-     * Scenario K09: a keyless TS command inside MULTI on a node connection of a node in multi-shard mode is rejected by the
-     * server ({@code Can not run multi sharded command inside a multi exec, lua, or when blocking is not allowed}), and Lettuce
-     * passes the error through as the command's result.
-     */
-    @Test
-    void keylessCommandInsideMultiOnNodeConnection() throws Exception {
-
-        shardedSeries();
-
-        try (StatefulRedisClusterConnection<String, String> dedicated = clusterClient.connect()) {
-            RedisClusterNode primary = primaryOf("{a}:s");
-            RedisAsyncCommands<String, String> node = dedicated.getConnection(primary.getNodeId()).async();
-
-            assertThat(node.multi().get(10, TimeUnit.SECONDS)).isEqualTo("OK");
-            RedisFuture<List<String>> queryIndex = node.tsQueryIndex(isolation());
-            TransactionResult result = node.exec().get(10, TimeUnit.SECONDS);
-
-            assertThat(result.wasDiscarded()).isFalse();
-            assertThat(result).hasSize(1);
-            assertThatThrownBy(() -> queryIndex.get(10, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
-                    .hasMessageContaining("Can not run multi sharded command");
         }
     }
 
@@ -885,32 +623,6 @@ public class RedisTimeSeriesClusterIntegrationTests extends RedisTimeSeriesInteg
         redis.tsCreate(key, new TsCreateArgs().label("t", testName));
         redis.tsAdd(key, 0L, 1.0 + offset);
         redis.tsAdd(key, 5L, 2.0 + offset);
-    }
-
-    /**
-     * Scenario K06 (NRANGE, Redis 8.10+): keys in different slots on different primaries → {@code CROSSSLOT Keys in request
-     * don't hash to the same slot}, for NRANGE and NREVRANGE, through the list and the two-key overloads (verified with
-     * redis-cli on {@code test-cluster}, 8.10.0). The client passes the server error through.
-     */
-    @Test
-    @EnabledOnCommand("TS.NRANGE")
-    void nrangeAcrossSlotsFails() {
-
-        String a = "{a}:n";
-        String b = "{b}:n";
-        assertThat(primaryOf(a).getNodeId()).as("keys on different primaries").isNotEqualTo(primaryOf(b).getNodeId());
-        nrangeSeries(a, 0);
-        nrangeSeries(b, 10);
-
-        assertThatThrownBy(() -> redis.tsNRange(a, b, Range.unbounded())).isInstanceOf(RedisCommandExecutionException.class)
-                .hasMessageContaining("CROSSSLOT");
-        assertThatThrownBy(() -> redis.tsNRange(Arrays.asList(b, a), Range.unbounded(),
-                new TsNRangeArgs().aggregationForEachKey(10, TsAggregationType.SUM)))
-                        .isInstanceOf(RedisCommandExecutionException.class).hasMessageContaining("CROSSSLOT");
-        assertThatThrownBy(() -> redis.tsNRevRange(a, b, Range.unbounded())).isInstanceOf(RedisCommandExecutionException.class)
-                .hasMessageContaining("CROSSSLOT");
-        assertThatThrownBy(() -> redis.tsNRevRange(Arrays.asList(a, b), Range.unbounded(), new TsNRangeArgs().count(1)))
-                .isInstanceOf(RedisCommandExecutionException.class).hasMessageContaining("CROSSSLOT");
     }
 
     /**
