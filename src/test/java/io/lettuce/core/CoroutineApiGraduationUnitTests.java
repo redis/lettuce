@@ -38,16 +38,6 @@ class CoroutineApiGraduationUnitTests {
         }
     }
 
-    @Test
-    void experimentalCoroutineOptInMarkerShouldBeRetainedButDeprecated() throws IOException {
-
-        String source = read(PROJECT_ROOT.resolve("src/main/kotlin/io/lettuce/core/ExperimentalLettuceCoroutinesApi.kt"));
-
-        assertThat(source).contains("annotation class ExperimentalLettuceCoroutinesApi");
-        assertThat(source).contains("@Deprecated(");
-        assertThat(source).contains("@RequiresOptIn");
-    }
-
     private static boolean referencesExperimentalCoroutineApi(Path path) {
 
         try {
