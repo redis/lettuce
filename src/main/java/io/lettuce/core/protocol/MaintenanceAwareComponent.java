@@ -7,12 +7,16 @@
 package io.lettuce.core.protocol;
 
 import io.lettuce.core.ClientOptions;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrated;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrating;
 
 import java.net.SocketAddress;
 import java.time.Duration;
 
 /**
  * Interface for components that are aware of maintenance events.
+ * <p>
+ * This interface is part of the internal API and may change without further notice.
  *
  * @author Tihomir Mateev
  * @since 7.0
@@ -47,19 +51,19 @@ public interface MaintenanceAwareComponent {
     /**
      * Called whenever a slot migration is initiated.
      *
-     * @param slots the migrating slots
+     * @param notification the {@code SMIGRATING} notification
      * @since 8.0
      */
-    default void onSlotMigrateStarted(String slots) {
+    default void onSlotMigrateStarted(SlotsMigrating notification) {
     }
 
     /**
      * Called whenever a slot migration is completed.
      *
-     * @param migrations the completed migrations, each with source, destination and slots
+     * @param notification the {@code SMIGRATED} notification
      * @since 8.0
      */
-    default void onSlotMigrateCompleted(String migrations) {
+    default void onSlotMigrateCompleted(SlotsMigrated notification) {
     }
 
     /**
