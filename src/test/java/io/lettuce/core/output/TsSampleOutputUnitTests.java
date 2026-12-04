@@ -60,7 +60,7 @@ class TsSampleOutputUnitTests {
     }
 
     /**
-     * Scenario U03: RESP2 {@code [:1000, +1]} → (1000, 1.0).
+     * RESP2 {@code [:1000, +1]} → (1000, 1.0).
      */
     @Test
     void resp2Value() {
@@ -70,7 +70,7 @@ class TsSampleOutputUnitTests {
     }
 
     /**
-     * Scenario U03: RESP2 {@code NaN}, {@code Infinity} and {@code -Infinity} (spellings observed on the server).
+     * RESP2 {@code NaN}, {@code Infinity} and {@code -Infinity} (spellings observed on the server).
      */
     @Test
     void resp2SpecialValues() {
@@ -83,7 +83,7 @@ class TsSampleOutputUnitTests {
     }
 
     /**
-     * Scenario U03: RESP3 doubles, including {@code nan}, {@code inf} and {@code -inf}.
+     * RESP3 doubles, including {@code nan}, {@code inf} and {@code -inf}.
      */
     @Test
     void resp3Values() {
@@ -96,7 +96,7 @@ class TsSampleOutputUnitTests {
     }
 
     /**
-     * Scenario U03: the RESP2 and RESP3 forms of the same sample are equal.
+     * The RESP2 and RESP3 forms of the same sample are equal.
      */
     @Test
     void resp2AndResp3Equal() {
@@ -107,7 +107,7 @@ class TsSampleOutputUnitTests {
     }
 
     /**
-     * Scenario U03: an empty array (a series without samples) → {@code null}, on both protocols.
+     * An empty array (a series without samples) → {@code null}, on both protocols.
      */
     @Test
     void emptyArrayIsNull() {
@@ -115,7 +115,7 @@ class TsSampleOutputUnitTests {
     }
 
     /**
-     * Scenario U03: a large timestamp keeps its full {@code long} value.
+     * A large timestamp keeps its full {@code long} value.
      */
     @Test
     void largeTimestamp() {
@@ -123,7 +123,7 @@ class TsSampleOutputUnitTests {
     }
 
     /**
-     * Scenario U03, driven directly: {@code set(long)} gives the timestamp, {@code set(ByteBuffer)} a RESP2 value.
+     * Driven directly: {@code set(long)} gives the timestamp, {@code set(ByteBuffer)} a RESP2 value.
      */
     @Test
     void directResp2() {
@@ -140,7 +140,7 @@ class TsSampleOutputUnitTests {
     }
 
     /**
-     * Scenario U03, driven directly: {@code set(double)} gives a RESP3 value.
+     * Driven directly: {@code set(double)} gives a RESP3 value.
      */
     @Test
     void directResp3() {
@@ -157,7 +157,7 @@ class TsSampleOutputUnitTests {
     }
 
     /**
-     * Scenario U03, driven directly: an empty array → {@code null}.
+     * Driven directly: an empty array → {@code null}.
      */
     @Test
     void directEmpty() {

@@ -39,6 +39,7 @@ import io.lettuce.core.codec.StringCodec;
 import io.lettuce.core.output.StatusOutput;
 import io.lettuce.core.protocol.Command;
 import io.lettuce.core.protocol.CommandArgs;
+import io.lettuce.core.protocol.CommandKeyword;
 import io.lettuce.core.protocol.CommandType;
 import io.lettuce.test.LettuceExtension;
 import io.lettuce.test.condition.DisabledOnProvider;
@@ -149,6 +150,16 @@ public class AclCommandIntegrationTests extends TestSupport {
                 .addPassword("foobared");
         assertThat(redis.aclSetuser("foo", args)).isEqualTo("OK");
         assertThat(redis.aclGetuser("foo")).contains("commands").contains("passwords").contains("keys");
+        assertThat(redis.aclDeluser("foo")).isNotNull();
+    }
+
+    @Test
+    @EnabledOnCommand("TS.INFO")
+    void aclSetuserWithModuleCommandsAndSubcommands() {
+        AclSetuserArgs args = AclSetuserArgs.Builder.on().addCommand(CommandType.TS_INFO).removeCommand(CommandType.TS_ADD)
+                .addCommand(CommandType.GET).addCommand(CommandType.CLIENT, CommandKeyword.KILL);
+        assertThat(redis.aclSetuser("foo", args)).isEqualTo("OK");
+        assertThat(redis.aclGetuser("foo")).contains("-@all +ts.info -ts.add +get +client|kill");
         assertThat(redis.aclDeluser("foo")).isNotNull();
     }
 

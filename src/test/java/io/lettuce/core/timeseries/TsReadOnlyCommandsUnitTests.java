@@ -25,7 +25,7 @@ import io.lettuce.core.protocol.ReadOnlyCommands;
 class TsReadOnlyCommandsUnitTests {
 
     /**
-     * Scenario K10 (TS.INFO): TS.INFO is read-only, so {@code ReadFrom.REPLICA} may route it to a replica.
+     * TS.INFO: TS.INFO is read-only, so {@code ReadFrom.REPLICA} may route it to a replica.
      */
     @Test
     void infoIsReadOnly() {
@@ -35,8 +35,7 @@ class TsReadOnlyCommandsUnitTests {
     }
 
     /**
-     * Scenario K10: all 9 writing commands (CREATE, ALTER, ADD, MADD, INCRBY, DECRBY, DEL, CREATERULE, DELETERULE) are not
-     * read-only.
+     * All 9 writing commands (CREATE, ALTER, ADD, MADD, INCRBY, DECRBY, DEL, CREATERULE, DELETERULE) are not read-only.
      */
     @Test
     void writesAreNotReadOnly() {
@@ -50,7 +49,7 @@ class TsReadOnlyCommandsUnitTests {
     }
 
     /**
-     * Scenario K10: the wire names of the lifecycle commands.
+     * The wire names of the lifecycle commands.
      */
     @Test
     void commandNames() {
@@ -62,8 +61,7 @@ class TsReadOnlyCommandsUnitTests {
     }
 
     /**
-     * Scenario K10 (GET, RANGE, REVRANGE, READ): the single-key reads are read-only, so {@code ReadFrom.REPLICA} may route them
-     * to a replica.
+     * GET, RANGE, REVRANGE, READ: the single-key reads are read-only, so {@code ReadFrom.REPLICA} may route them to a replica.
      */
     @Test
     void singleKeyReadsAreReadOnly() {
@@ -76,7 +74,7 @@ class TsReadOnlyCommandsUnitTests {
     }
 
     /**
-     * Scenario K10: the wire names of the single-key reads.
+     * The wire names of the single-key reads.
      */
     @Test
     void singleKeyReadCommandNames() {
@@ -88,8 +86,8 @@ class TsReadOnlyCommandsUnitTests {
     }
 
     /**
-     * Scenario K10 (MGET, MRANGE, MREVRANGE, QUERYINDEX, QUERYLABELS): the label-index reads are read-only, so they follow
-     * {@code ReadFrom} in Redis Cluster.
+     * MGET, MRANGE, MREVRANGE, QUERYINDEX, QUERYLABELS: the label-index reads are read-only, so they follow {@code ReadFrom} in
+     * Redis Cluster.
      */
     @Test
     void labelIndexReadsAreReadOnly() {
@@ -102,7 +100,7 @@ class TsReadOnlyCommandsUnitTests {
     }
 
     /**
-     * Scenario K10: the wire names of the label-index reads.
+     * The wire names of the label-index reads.
      */
     @Test
     void labelIndexReadCommandNames() {
@@ -115,8 +113,7 @@ class TsReadOnlyCommandsUnitTests {
     }
 
     /**
-     * Scenario K10 (NRANGE, NREVRANGE): the multi-key reads are read-only, so {@code ReadFrom.REPLICA} may route them to a
-     * replica.
+     * NRANGE, NREVRANGE: the multi-key reads are read-only, so {@code ReadFrom.REPLICA} may route them to a replica.
      */
     @Test
     void multiKeyReadsAreReadOnly() {
@@ -128,7 +125,7 @@ class TsReadOnlyCommandsUnitTests {
     }
 
     /**
-     * Scenario K10: the wire names of the multi-key reads.
+     * The wire names of the multi-key reads.
      */
     @Test
     void multiKeyReadCommandNames() {
