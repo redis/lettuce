@@ -85,10 +85,11 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
  * <h3>Resource lifecycle</h3>
  *
  * This extension allocates resources lazily and stores them in its {@link ExtensionContext}
- * {@link org.junit.jupiter.api.extension.ExtensionContext.Store} for reuse across multiple tests. Client and
- * {@link ClientResources} are allocated through{@link DefaultRedisClient} respective {@link TestClientResources} so shutdown is
- * managed by the actual suppliers. Singleton connection resources are closed after the test class (test container) is finished.
- * Newable connection resources are closed after the actual test is finished.
+ * {@link org.junit.jupiter.api.extension.ExtensionContext.Store} for reuse across multiple tests. Clients and
+ * {@link ClientResources} are allocated through {@link DefaultRedisClient} respective {@link TestClientResources} and are
+ * shared by the whole test JVM, so they are kept in the root store and closed at the end of the test run. Singleton connection
+ * resources are closed after the test class (test container) is finished. Newable connection resources are closed after the
+ * actual test is finished.
  *
  * <h3>Newable resources</h3> Some tests require a dedicated connection. These can be obtained by annotating the parameter with
  * {@code @New}.
@@ -116,6 +117,13 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
 
     private static final Set<Class<?>> CLOSE_AFTER_EACH = new HashSet<>(Arrays.asList(StatefulRedisConnection.class,
             StatefulRedisPubSubConnection.class, StatefulRedisClusterConnection.class));
+
+    /**
+     * Types whose instances are shared by the whole test JVM. They are cached in the root {@link ExtensionContext.Store} so
+     * that closing a test class context does not close them.
+     */
+    private static final Set<Class<?>> JVM_WIDE_TYPES = new HashSet<>(
+            Arrays.asList(ClientResources.class, RedisClient.class, RedisClusterClient.class, MultiDbClient.class));
 
     private static final List<Supplier<?>> SUPPLIERS = Arrays.asList(ClientResourcesSupplier.INSTANCE,
             RedisClusterClientSupplier.INSTANCE, RedisClientSupplier.INSTANCE, StatefulRedisConnectionSupplier.INSTANCE,
@@ -182,7 +190,8 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
 
         // Use Class key for unqualified singletons; composite key suffixed with qualifier for qualified instances.
         String storeKey = parameter.getType().getName() + qualifier;
-        return store.getOrComputeIfAbsent(storeKey, it -> doGetInstance(parameterizedType, qualifier));
+        return getStore(extensionContext, parameter.getType()).getOrComputeIfAbsent(storeKey,
+                it -> doGetInstance(parameterizedType, qualifier));
     }
 
     /**
@@ -249,13 +258,24 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
      */
     public <T> T resolve(ExtensionContext extensionContext, Class<T> requestedResourceType) {
 
-        ExtensionContext.Store store = getStore(extensionContext);
+        ExtensionContext.Store store = getStore(extensionContext, requestedResourceType);
 
         return (T) store.getOrComputeIfAbsent(requestedResourceType, it -> findSupplier(requestedResourceType).get());
     }
 
     private ExtensionContext.Store getStore(ExtensionContext extensionContext) {
         return extensionContext.getStore(LETTUCE);
+    }
+
+    /**
+     * Return the store that caches instances of {@code type}: the root store for JVM-wide types, otherwise the store of
+     * {@code extensionContext}.
+     * <p>
+     * JUnit closes {@link AutoCloseable} store values when the owning context ends (JUnit 5.13 and later). JVM-wide clients
+     * must therefore live in the root store, which ends with the test run, and not in a test class store.
+     */
+    private ExtensionContext.Store getStore(ExtensionContext extensionContext, Class<?> type) {
+        return JVM_WIDE_TYPES.contains(type) ? extensionContext.getRoot().getStore(LETTUCE) : getStore(extensionContext);
     }
 
     @Override
