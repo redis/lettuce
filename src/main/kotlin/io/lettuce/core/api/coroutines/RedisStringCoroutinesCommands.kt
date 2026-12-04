@@ -67,7 +67,7 @@ interface RedisStringCoroutinesCommands<K : Any, V : Any> {
      * @param bitFieldArgs the args containing subcommands, must not be `null`.
      * @return Long bulk-reply the results from the bitfield commands.
      */
-    suspend fun bitfield(key: K, bitFieldArgs: BitFieldArgs): List<Long>
+    suspend fun bitfield(key: K, bitFieldArgs: BitFieldArgs): List<Long?>
 
     /**
      * Find first bit set or clear in a string.

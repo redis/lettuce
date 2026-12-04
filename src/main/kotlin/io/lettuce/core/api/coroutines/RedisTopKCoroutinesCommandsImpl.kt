@@ -30,7 +30,7 @@ internal class RedisTopKCoroutinesCommandsImpl<K : Any, V : Any>(
     override suspend fun topKAdd(key: K, value: V): List<String?> =
         ops.topKAdd(key, value).asFlow().toList().map { it.getValueOrElse(null) }
 
-    override suspend fun topKAdd(key: K, vararg values: V): List<String> =
+    override suspend fun topKAdd(key: K, vararg values: V): List<String?> =
         ops.topKAdd(key, *values).asFlow().toList().map { it.getValueOrElse(null) }
 
     override suspend fun topKIncrBy(
