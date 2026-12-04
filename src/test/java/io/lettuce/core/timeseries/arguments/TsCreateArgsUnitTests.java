@@ -33,7 +33,7 @@ import io.lettuce.core.timeseries.TsEncodingType;
 class TsCreateArgsUnitTests {
 
     /**
-     * Scenario A01: every option, set in reverse order, is emitted in the documented order with LABELS last.
+     * Every option, set in reverse order, is emitted in the documented order with LABELS last.
      */
     @Test
     void everyOptionInFixedOrder() {
@@ -46,7 +46,7 @@ class TsCreateArgsUnitTests {
     }
 
     /**
-     * Scenario A01: no option set sends nothing.
+     * No option set sends nothing.
      */
     @Test
     void noOptionsSendsNothing() {
@@ -54,7 +54,7 @@ class TsCreateArgsUnitTests {
     }
 
     /**
-     * Scenario A01: the static builder entry points set the same options as the fluent setters.
+     * The static builder entry points set the same options as the fluent setters.
      */
     @Test
     void builderEntryPoints() {
@@ -72,7 +72,7 @@ class TsCreateArgsUnitTests {
     }
 
     /**
-     * Scenario A03: a setter called twice is emitted once with the last value.
+     * A setter called twice is emitted once with the last value.
      */
     @Test
     void duplicatePolicyEmittedOnce() {
@@ -84,7 +84,7 @@ class TsCreateArgsUnitTests {
     }
 
     /**
-     * Scenario A04: an empty label map sends a bare LABELS.
+     * An empty label map sends a bare LABELS.
      */
     @Test
     void emptyLabelsSendBareLabels() {
@@ -108,7 +108,7 @@ class TsCreateArgsUnitTests {
     }
 
     /**
-     * Scenario A17 (retention): zero is allowed and means never expire.
+     * Retention: zero is allowed and means never expire.
      */
     @Test
     void retentionZeroAllowed() {
@@ -118,7 +118,7 @@ class TsCreateArgsUnitTests {
     }
 
     /**
-     * Scenario A17 (retention): a negative value throws.
+     * Retention: a negative value throws.
      */
     @Test
     void retentionNegativeThrows() {
@@ -130,8 +130,7 @@ class TsCreateArgsUnitTests {
     }
 
     /**
-     * Scenario A17 (retention): a non-zero duration shorter than one millisecond throws instead of rounding to 0 (never
-     * expire).
+     * Retention: a non-zero duration shorter than one millisecond throws instead of rounding to 0 (never expire).
      */
     @Test
     void retentionDurationBelowOneMillisecondThrows() {
@@ -145,7 +144,7 @@ class TsCreateArgsUnitTests {
     }
 
     /**
-     * Scenario A17 (retention): one millisecond is the smallest non-zero duration and is sent in whole milliseconds.
+     * Retention: one millisecond is the smallest non-zero duration and is sent in whole milliseconds.
      */
     @Test
     void retentionDurationOneMillisecond() {

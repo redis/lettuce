@@ -60,7 +60,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10: no option set sends nothing; the command builder emits {@code numkeys}, the keys and the range.
+     * No option set sends nothing; the command builder emits {@code numkeys}, the keys and the range.
      */
     @Test
     void noOptionsSendNothing() {
@@ -68,7 +68,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10: one spec per key, in key order. Per-key lists are joined by commas: {@code [[MIN,MAX],[SUM]]} →
+     * One spec per key, in key order. Per-key lists are joined by commas: {@code [[MIN,MAX],[SUM]]} →
      * {@code AGGREGATION MIN,MAX SUM bucket}.
      */
     @Test
@@ -81,7 +81,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10 / E04: the documented example {@code AGGREGATION sum sum,count 10} for two keys.
+     * The documented example {@code AGGREGATION sum sum,count 10} for two keys.
      */
     @Test
     void flowCaseSumThenSumCount() {
@@ -93,8 +93,8 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10: {@code aggregationForEachKey(min,max)} for 2 keys → {@code MIN,MAX MIN,MAX}; for 3 keys three times. The
-     * server never broadcasts one spec to every key.
+     * {@code aggregationForEachKey(min,max)} for 2 keys → {@code MIN,MAX MIN,MAX}; for 3 keys three times. The server never
+     * broadcasts one spec to every key.
      */
     @Test
     void aggregationForEachKeyRepeatsTheSpecPerKey() {
@@ -108,7 +108,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario E06: {@code aggregationForEachKey} sends the same tokens as the explicitly repeated list.
+     * {@code aggregationForEachKey} sends the same tokens as the explicitly repeated list.
      */
     @Test
     void aggregationForEachKeyEqualsTheRepeatedList() {
@@ -122,7 +122,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10: the aggregation tokens and a raw value from {@code TsAggregation.of}, sent exactly as given.
+     * The aggregation tokens and a raw value from {@code TsAggregation.of}, sent exactly as given.
      */
     @Test
     void aggregationTokens() {
@@ -135,8 +135,8 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10: every option, set in reverse order, is sent in the documented order LATEST, FILTER_BY_TS, FILTER_BY_VALUE,
-     * COUNT, ALIGN, AGGREGATION (one argument per key, then the bucket), BUCKETTIMESTAMP, EMPTY (Javadoc of {@code build}).
+     * Every option, set in reverse order, is sent in the documented order LATEST, FILTER_BY_TS, FILTER_BY_VALUE, COUNT, ALIGN,
+     * AGGREGATION (one argument per key, then the bucket), BUCKETTIMESTAMP, EMPTY (Javadoc of {@code build}).
      */
     @Test
     void everyOptionInDocumentedOrder() {
@@ -150,7 +150,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10: the ALIGN forms {@code start} and {@code end} are bare words.
+     * The ALIGN forms {@code start} and {@code end} are bare words.
      */
     @Test
     void alignForms() {
@@ -162,7 +162,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10: the options that need no aggregation are sent without one.
+     * The options that need no aggregation are sent without one.
      */
     @Test
     void filtersAndCountWithoutAggregation() {
@@ -172,7 +172,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10: the {@code Duration} overloads send whole milliseconds and validate like the other range arguments.
+     * The {@code Duration} overloads send whole milliseconds and validate like the other range arguments.
      */
     @Test
     void aggregationWithDuration() {
@@ -196,9 +196,9 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A17: the aggregation bucket duration must be positive. A {@code long} of 0 or less and a {@code Duration} of
-     * zero, under one millisecond (counts as 0) or negative throw {@link IllegalArgumentException} before anything is sent, on
-     * the setters and the {@code Builder} factories.
+     * The aggregation bucket duration must be positive. A {@code long} of 0 or less and a {@code Duration} of zero, under one
+     * millisecond (counts as 0) or negative throw {@link IllegalArgumentException} before anything is sent, on the setters and
+     * the {@code Builder} factories.
      */
     @Test
     void bucketDurationMustBePositive() {
@@ -228,7 +228,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A16: spec count ≠ key count → {@link IllegalArgumentException} when the arguments are built
+     * Spec count ≠ key count → {@link IllegalArgumentException} when the arguments are built
      * ({@code build(CommandArgs, int keyCount)}).
      */
     @Test
@@ -244,8 +244,8 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A16: an empty inner list, a {@code null} inner list, a {@code null} aggregation, a {@code null} or empty outer
-     * list → {@link IllegalArgumentException} from the setter (Javadoc of {@code aggregation(long, List)}).
+     * An empty inner list, a {@code null} inner list, a {@code null} aggregation, a {@code null} or empty outer list →
+     * {@link IllegalArgumentException} from the setter (Javadoc of {@code aggregation(long, List)}).
      */
     @Test
     void perKeyListValidation() {
@@ -266,7 +266,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A16: {@code aggregationForEachKey} needs at least one aggregation and no {@code null} element.
+     * {@code aggregationForEachKey} needs at least one aggregation and no {@code null} element.
      */
     @Test
     void aggregationForEachKeyValidation() {
@@ -280,8 +280,8 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10: {@code aggregation} and {@code aggregationForEachKey} replace each other (Javadoc: "Replaces …"); the last
-     * call wins and AGGREGATION is sent once.
+     * {@code aggregation} and {@code aggregationForEachKey} replace each other (Javadoc: "Replaces …"); the last call wins and
+     * AGGREGATION is sent once.
      */
     @Test
     void lastAggregationCallWins() {
@@ -298,8 +298,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A16: ALIGN, BUCKETTIMESTAMP or EMPTY without AGGREGATION throws {@link IllegalArgumentException} when the
-     * arguments are built.
+     * ALIGN, BUCKETTIMESTAMP or EMPTY without AGGREGATION throws {@link IllegalArgumentException} when the arguments are built.
      */
     @Test
     void aggregationOnlyOptionsWithoutAggregation() {
@@ -313,7 +312,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A16: a key count that is not positive → {@link IllegalArgumentException} (Javadoc of {@code build}).
+     * A key count that is not positive → {@link IllegalArgumentException} (Javadoc of {@code build}).
      */
     @Test
     void keyCountMustBePositive() {
@@ -324,8 +323,8 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario U05: the column count per key: 1 for every key without an aggregation, the size of each key's list with
-     * {@code aggregation}, the repeated size with {@code aggregationForEachKey}.
+     * The column count per key: 1 for every key without an aggregation, the size of each key's list with {@code aggregation},
+     * the repeated size with {@code aggregationForEachKey}.
      */
     @Test
     void columnCounts() {
@@ -341,7 +340,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A10: every builder factory gives the same tokens as the matching setter.
+     * Every builder factory gives the same tokens as the matching setter.
      */
     @Test
     void builderFactories() {
@@ -375,8 +374,8 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08: {@code count} must be positive; 0 and negative values throw {@link IllegalArgumentException}, from the
-     * setter and from the builder factory.
+     * {@code count} must be positive; 0 and negative values throw {@link IllegalArgumentException}, from the setter and from
+     * the builder factory.
      */
     @Test
     void countMustBePositive() {
@@ -388,8 +387,8 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A17: a bucket {@code Duration} longer than {@code Long.MAX_VALUE} milliseconds throws
-     * {@link IllegalArgumentException}, not {@link ArithmeticException}.
+     * A bucket {@code Duration} longer than {@code Long.MAX_VALUE} milliseconds throws {@link IllegalArgumentException}, not
+     * {@link ArithmeticException}.
      */
     @Test
     void hugeBucketDurationIsRejected() {
@@ -409,7 +408,7 @@ class TsNRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A16: a prebuilt {@code List<List<TsAggregationType>>} is accepted by the setters and the builder factories.
+     * A prebuilt {@code List<List<TsAggregationType>>} is accepted by the setters and the builder factories.
      */
     @Test
     void perKeyListAcceptsEnumLists() {

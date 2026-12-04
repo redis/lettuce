@@ -16,9 +16,13 @@ concurrency:
 permissions:
   contents: read # to fetch code (actions/checkout)
 
+env:
+  # Fork pull requests and Dependabot runs do not receive the Tracebit secret.
+  TRACEBIT_ENABLED: ${{ secrets.SECURITY_API_TOKEN != '' }}
+
 jobs:
   nightly-metrics:
-    name: Redis 8.10; test metrics
+    name: Redis 8.12; test metrics
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -41,6 +45,16 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         uses: actions/checkout@v6
 
+      - name: Configure credentials
+        if: env.TRACEBIT_ENABLED == 'true'
+        uses: tracebit-com/tracebit-community-action@b149c6c24dbd25df59fe3c81419a96757a06a2e8 # v1.4.0
+        with:
+          customer-id: sha5oz2y
+          api-token: ${{ secrets.SECURITY_API_TOKEN }}
+          profile: administrator
+          profile-region: us-east-1
+          async: true
+
       - name: Set up Java
         if: steps.gate.outputs.run == 'true'
         uses: actions/setup-java@v5
@@ -58,7 +72,7 @@ jobs:
 
       - name: Set up Docker Compose environment
         if: steps.gate.outputs.run == 'true'
-        run: make start version=8.10
+        run: make start version=8.12
 
       - name: Run tests
         if: steps.gate.outputs.run == 'true'
@@ -69,7 +83,7 @@ jobs:
 
       - name: Tear down Docker Compose environment
         if: always() && steps.gate.outputs.run == 'true'
-        run: make stop version=8.10
+        run: make stop version=8.12
         continue-on-error: true
 
       # Surefire (unit tests) and failsafe (integration tests) write their
@@ -88,4 +102,4 @@ jobs:
           junit-xml-folder: 'test-results'
           otlp-endpoint: 'https://otlp-gateway-prod-us-central-0.grafana.net/otlp/v1/metrics'
           otlp-headers: 'Authorization=Basic ${{ secrets.OTEL_CI_VISIBILITY_TOKEN }}'
-          server-version: '8.10'
+          server-version: '8.12'
