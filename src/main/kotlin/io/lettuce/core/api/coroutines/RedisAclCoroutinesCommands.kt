@@ -99,7 +99,7 @@ interface RedisAclCoroutinesCommands<K : Any, V : Any> {
      * @param username the specified username
      * @return Map<String, Any> a map of ACL rule definitions for the user.
      */
-    suspend fun aclGetuser(username: String): List<Any>
+    suspend fun aclGetuser(username: String): List<Any>?
 
     /**
      * The command shows the currently active ACL rules in the Redis server.

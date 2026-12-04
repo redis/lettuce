@@ -44,7 +44,7 @@ interface RedisSentinelCoroutinesCommands<K : Any, V : Any> {
      * @param key the key.
      * @return SocketAddress.
      */
-    suspend fun getMasterAddrByName(key: K): SocketAddress
+    suspend fun getMasterAddrByName(key: K): SocketAddress?
 
     /**
      * Enumerates all the monitored masters and their states.

@@ -254,4 +254,40 @@ class CoroutinesIntegrationTests : TestSupport() {
             api.del(key)
         }
     }
+
+    /**
+     * An unknown ACL user yields null instead of throwing.
+     */
+    @Test
+    @Inject
+    internal fun shouldReturnNullForUnknownAclUser(connection: StatefulRedisConnection<String, String>) {
+
+        runBlocking {
+
+            val api = connection.coroutines()
+
+            assertThat(api.aclGetuser("nosuchuser")).isNull()
+            assertThat(api.aclGetuser("default")).isNotEmpty
+        }
+    }
+
+    /**
+     * An unknown sentinel master yields null instead of throwing.
+     */
+    @Test
+    @Inject
+    internal fun shouldReturnNullForUnknownSentinelMaster(client: RedisClient) {
+
+        val connection = client.connectSentinel(SentinelTestSettings.SENTINEL_URI)
+
+        runBlocking {
+
+            val api = connection.coroutines()
+
+            assertThat(api.getMasterAddrByName("nosuchmaster")).isNull()
+            assertThat(api.getMasterAddrByName(SentinelTestSettings.MASTER_ID)).isNotNull
+        }
+
+        connection.close()
+    }
 }

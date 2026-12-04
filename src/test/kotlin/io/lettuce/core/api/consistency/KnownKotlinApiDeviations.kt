@@ -104,7 +104,7 @@ object KnownKotlinApiDeviations {
      * reflected in the committed code.
      */
     val NON_NULLABLE_RESULT = setOf(
-        "discard", "multi", "exec", "watch", "unwatch", "getMasterAddrByName", "master", "failover", "monitor", "remove",
+        "discard", "multi", "exec", "watch", "unwatch", "master", "failover", "monitor", "remove",
         "reset", "pubsubNumsub", "pubsubShardNumsub", "pubsubNumpat", "echo", "ping", "readOnly", "readWrite"
     )
 
@@ -120,9 +120,9 @@ object KnownKotlinApiDeviations {
     /**
      * Coroutine methods whose result is a nullable collection, although the regular rule returns a collection empty rather
      * than null. The sorted-set move commands answer with a null reply when no member was moved, never with an empty array,
-     * and their coroutine methods keep that reply as `null`, as the sync and async methods do.
+     * and their coroutine methods keep that reply as `null`, as the sync and async methods do. `aclGetuser` answers nil for an unknown user, which the coroutine method returns as `null`.
      */
-    val NULLABLE_COLLECTION_RESULT = setOf("zmove", "bzmove", "zmovemember")
+    val NULLABLE_COLLECTION_RESULT = setOf("zmove", "bzmove", "zmovemember", "aclGetuser")
 
     /**
      * Methods declared on a sync aggregate that its coroutine counterpart is known not to expose yet. The Kotlin coroutine API
