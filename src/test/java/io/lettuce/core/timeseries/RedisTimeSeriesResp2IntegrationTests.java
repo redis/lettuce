@@ -53,7 +53,7 @@ public class RedisTimeSeriesResp2IntegrationTests extends RedisTimeSeriesIntegra
     }
 
     /**
-     * The pipelining test (L01) runs on a dedicated RESP2 connection.
+     * The pipelining test runs on a dedicated RESP2 connection.
      */
     @Override
     protected Pipeline openPipeline() {
@@ -66,8 +66,8 @@ public class RedisTimeSeriesResp2IntegrationTests extends RedisTimeSeriesIntegra
     }
 
     /**
-     * Scenario D08 (RESP2): without WITHLABELS a RESP2 GROUPBY reply has no source information, so {@code getSources()} is
-     * {@code null}; with WITHLABELS the sources come from {@code __source__}: {g1, g2}.
+     * RESP2: without WITHLABELS a RESP2 GROUPBY reply has no source information, so {@code getSources()} is {@code null}; with
+     * WITHLABELS the sources come from {@code __source__}: {g1, g2}.
      */
     @Test
     @Override

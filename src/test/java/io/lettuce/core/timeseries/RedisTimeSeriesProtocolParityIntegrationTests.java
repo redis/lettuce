@@ -89,7 +89,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (INFO): INFO of a series with default options is equal on both protocols.
+     * INFO: INFO of a series with default options is equal on both protocols.
      */
     @Test
     void infoDefaults() {
@@ -100,7 +100,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (INFO): INFO of a series with every option and labels is equal on both protocols.
+     * INFO: INFO of a series with every option and labels is equal on both protocols.
      */
     @Test
     void infoEveryOption() {
@@ -120,7 +120,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (INFO DEBUG): INFO DEBUG, including the chunks, is equal on both protocols.
+     * INFO DEBUG: INFO DEBUG, including the chunks, is equal on both protocols.
      */
     @Test
     void infoDebug() {
@@ -136,8 +136,8 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (INFO with rules): the rules list (RESP2 list of 4-element arrays, RESP3 map destination → 3 elements) and
-     * the destination's {@code sourceKey} are equal on both protocols.
+     * INFO with rules: the rules list (RESP2 list of 4-element arrays, RESP3 map destination → 3 elements) and the
+     * destination's {@code sourceKey} are equal on both protocols.
      */
     @Test
     void infoWithRules() {
@@ -170,8 +170,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (GET): GET of a series with samples, with and without LATEST, and of a series without samples is equal on
-     * both protocols.
+     * GET: GET of a series with samples, with and without LATEST, and of a series without samples is equal on both protocols.
      */
     @Test
     void get() {
@@ -186,8 +185,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (GET, compaction): GET with LATEST on a compaction destination is equal on both protocols, including a
-     * fractional value.
+     * GET, compaction: GET with LATEST on a compaction destination is equal on both protocols, including a fractional value.
      */
     @Test
     void getLatestOnCompaction() {
@@ -204,7 +202,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (RANGE raw): RANGE and REVRANGE without options are equal on both protocols.
+     * RANGE raw: RANGE and REVRANGE without options are equal on both protocols.
      */
     @Test
     void rangeRaw() {
@@ -219,8 +217,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (RANGE with an aggregation): fractional bucket values (avg 13/3, std.s, var.s, twa) are equal on both
-     * protocols.
+     * RANGE with an aggregation: fractional bucket values (avg 13/3, std.s, var.s, twa) are equal on both protocols.
      */
     @Test
     void rangeAggregated() {
@@ -237,7 +234,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (RANGE with several aggregations, Redis 8.8+): multi-value rows are equal on both protocols.
+     * RANGE with several aggregations: multi-value rows are equal on both protocols.
      */
     @Test
     void rangeSeveralAggregations() {
@@ -255,8 +252,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (RANGE with EMPTY): the NaN of an empty avg bucket and the 0 of an empty count bucket are equal on both
-     * protocols.
+     * RANGE with EMPTY: the NaN of an empty avg bucket and the 0 of an empty count bucket are equal on both protocols.
      */
     @Test
     void rangeEmpty() {
@@ -279,7 +275,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (GET and RANGE with NaN, Redis 8.6+): stored NaN values are equal on both protocols.
+     * GET and RANGE with NaN: stored NaN values are equal on both protocols.
      */
     @Test
     void nanValues() {
@@ -295,7 +291,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (READ, Redis 8.10+): TS.READ is equal on both protocols.
+     * READ: TS.READ is equal on both protocols.
      */
     @Test
     @EnabledOnCommand("TS.READ")
@@ -339,8 +335,8 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (MGET): MGET without labels, with WITHLABELS, with SELECTED_LABELS (a missing label), and with LATEST is
-     * equal on both protocols, order-insensitive.
+     * MGET: MGET without labels, with WITHLABELS, with SELECTED_LABELS (a missing label), and with LATEST is equal on both
+     * protocols, order-insensitive.
      */
     @Test
     void mget() {
@@ -357,8 +353,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (MRANGE raw): MRANGE and MREVRANGE with and without WITHLABELS are equal on both protocols,
-     * order-insensitive.
+     * MRANGE raw: MRANGE and MREVRANGE with and without WITHLABELS are equal on both protocols, order-insensitive.
      */
     @Test
     void mrangeRaw() {
@@ -377,7 +372,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (MRANGE with several aggregations, Redis 8.8+): equal on both protocols, order-insensitive.
+     * MRANGE with several aggregations: equal on both protocols, order-insensitive.
      */
     @Test
     void mrangeSeveralAggregations() {
@@ -394,7 +389,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (GROUPBY + WITHLABELS): the grouped series, including the sources, is equal on both protocols.
+     * GROUPBY + WITHLABELS: the grouped series, including the sources, is equal on both protocols.
      */
     @Test
     void mrangeGroupByWithLabels() {
@@ -412,8 +407,8 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I02: GROUPBY without WITHLABELS: everything is equal on both protocols except {@code getSources()}, which is
-     * {@code null} on RESP2.
+     * GROUPBY without WITHLABELS: everything is equal on both protocols except {@code getSources()}, which is {@code null} on
+     * RESP2.
      */
     @Test
     void mrangeGroupByWithoutLabelsDiffersOnlyInSources() {
@@ -438,7 +433,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (QUERYINDEX): equal on both protocols (RESP2 array, RESP3 set), order-insensitive.
+     * QUERYINDEX: equal on both protocols (RESP2 array, RESP3 set), order-insensitive.
      */
     @Test
     void queryIndex() {
@@ -450,7 +445,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (QUERYLABELS, Redis 8.10+): label names and values are equal on both protocols, order-insensitive.
+     * QUERYLABELS: label names and values are equal on both protocols, order-insensitive.
      */
     @Test
     @EnabledOnCommand("TS.QUERYLABELS")
@@ -479,8 +474,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (NRANGE raw, Redis 8.10+): the raw pivot, with NaN for a missing sample, is equal on both protocols, for
-     * NRANGE and NREVRANGE.
+     * NRANGE raw: the raw pivot, with NaN for a missing sample, is equal on both protocols, for NRANGE and NREVRANGE.
      */
     @Test
     @EnabledOnCommand("TS.NRANGE")
@@ -499,8 +493,8 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 / E04 (NRANGE with several aggregations per key, Redis 8.10+): the F6 flow reply
-     * {@code [[0,[3,30,2]],[10,[100,50,1]]]} is equal on both protocols, with the same per-key slices.
+     * NRANGE with several aggregations per key: the F6 flow reply {@code [[0,[3,30,2]],[10,[100,50,1]]]} is equal on both
+     * protocols, with the same per-key slices.
      */
     @Test
     @EnabledOnCommand("TS.NRANGE")
@@ -520,7 +514,7 @@ public class RedisTimeSeriesProtocolParityIntegrationTests {
     }
 
     /**
-     * Scenario I01 (NRANGE with EMPTY, Redis 8.10+): all-NaN empty buckets and fractional averages are equal on both protocols.
+     * NRANGE with EMPTY: all-NaN empty buckets and fractional averages are equal on both protocols.
      */
     @Test
     @EnabledOnCommand("TS.NRANGE")

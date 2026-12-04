@@ -29,8 +29,7 @@ import io.lettuce.core.timeseries.TsDuplicatePolicyType;
 class TsAlterArgsUnitTests {
 
     /**
-     * Scenario A02a: every ALTER option, set in reverse order, is emitted as RETENTION, CHUNK_SIZE, DUPLICATE_POLICY, IGNORE,
-     * LABELS.
+     * Every ALTER option, set in reverse order, is emitted as RETENTION, CHUNK_SIZE, DUPLICATE_POLICY, IGNORE, LABELS.
      */
     @Test
     void everyOptionInFixedOrder() {
@@ -43,7 +42,7 @@ class TsAlterArgsUnitTests {
     }
 
     /**
-     * Scenario A02a: ALTER has no ENCODING option.
+     * ALTER has no ENCODING option.
      */
     @Test
     void noEncodingOption() {
@@ -51,7 +50,7 @@ class TsAlterArgsUnitTests {
     }
 
     /**
-     * Scenario A02a: the static builder entry points.
+     * The static builder entry points.
      */
     @Test
     void builderEntryPoints() {
@@ -67,7 +66,7 @@ class TsAlterArgsUnitTests {
     }
 
     /**
-     * Scenario A03: each option is emitted once; the last call wins.
+     * Each option is emitted once; the last call wins.
      */
     @Test
     void eachOptionEmittedOnce() {
@@ -79,7 +78,7 @@ class TsAlterArgsUnitTests {
     }
 
     /**
-     * Scenario A04: an empty label map sends a bare LABELS (removes all labels on ALTER).
+     * An empty label map sends a bare LABELS (removes all labels on ALTER).
      */
     @Test
     void emptyLabelsSendBareLabels() {
@@ -90,7 +89,7 @@ class TsAlterArgsUnitTests {
     }
 
     /**
-     * Scenario A04: {@code labels(emptyMap)} after {@code label(...)} replaces the earlier labels.
+     * {@code labels(emptyMap)} after {@code label(...)} replaces the earlier labels.
      */
     @Test
     void emptyLabelsReplaceEarlierLabels() {
@@ -98,7 +97,7 @@ class TsAlterArgsUnitTests {
     }
 
     /**
-     * Scenario A17 (retention): validation on ALTER.
+     * Retention: validation on ALTER.
      */
     @Test
     void retentionValidation() {
