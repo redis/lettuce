@@ -29,7 +29,7 @@ class TsBucketTimestampUnitTests {
     }
 
     /**
-     * Scenario A08 / C09: {@code START} → {@code -}, {@code END} → {@code +}, {@code MID} → {@code ~}.
+     * {@code START} → {@code -}, {@code END} → {@code +}, {@code MID} → {@code ~}.
      */
     @Test
     void wireTokens() {
@@ -40,7 +40,7 @@ class TsBucketTimestampUnitTests {
     }
 
     /**
-     * Scenario C09: the enum is closed and has exactly the three constants.
+     * The enum is closed and has exactly the three constants.
      */
     @Test
     void constants() {

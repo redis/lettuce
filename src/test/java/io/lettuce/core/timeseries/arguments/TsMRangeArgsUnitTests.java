@@ -55,7 +55,7 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A09: no option set sends only the filters.
+     * No option set sends only the filters.
      */
     @Test
     void noOptionsSendOnlyFilters() {
@@ -63,7 +63,7 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A09: every option except GROUPBY, set in reverse order, is sent in the documented order: LATEST, FILTER_BY_TS,
+     * Every option except GROUPBY, set in reverse order, is sent in the documented order: LATEST, FILTER_BY_TS,
      * FILTER_BY_VALUE, WITHLABELS, COUNT, ALIGN, AGGREGATION, BUCKETTIMESTAMP, EMPTY, EXCLUDEEMPTY, then FILTER (EXCLUDEEMPTY
      * before FILTER).
      */
@@ -80,8 +80,8 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A09: every option except EXCLUDEEMPTY, in reverse order, with SELECTED_LABELS and GROUPBY: GROUPBY l REDUCE r
-     * comes after the filters.
+     * Every option except EXCLUDEEMPTY, in reverse order, with SELECTED_LABELS and GROUPBY: GROUPBY l REDUCE r comes after the
+     * filters.
      */
     @Test
     void everyOptionWithGroupByInDocumentedOrder() {
@@ -96,7 +96,7 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A09: the setter order does not change the tokens.
+     * The setter order does not change the tokens.
      */
     @Test
     void setterOrderDoesNotMatter() {
@@ -110,7 +110,7 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A09: EXCLUDEEMPTY is emitted once even if the setter is called twice.
+     * EXCLUDEEMPTY is emitted once even if the setter is called twice.
      */
     @Test
     void excludeEmptyEmittedOnce() {
@@ -120,7 +120,7 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A09: several aggregations are one comma-joined argument; ALIGN end and the Duration bucket.
+     * Several aggregations are one comma-joined argument; ALIGN end and the Duration bucket.
      */
     @Test
     void severalAggregationsOneArgument() {
@@ -132,7 +132,7 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A09: GROUPBY with a reducer that Lettuce does not know is sent as given.
+     * GROUPBY with a reducer that Lettuce does not know is sent as given.
      */
     @Test
     void groupByRawReducer() {
@@ -142,7 +142,7 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A09: the {@link TsMRangeArgs.Builder} factories set one option each.
+     * The {@link TsMRangeArgs.Builder} factories set one option each.
      */
     @Test
     void builderFactories() {
@@ -164,10 +164,10 @@ class TsMRangeArgsUnitTests {
                 "FILTER", "t=x");
     }
 
-    // --- A14: conflicts ----------------------------------------------------------------------------------------------
+    // --- conflicts ---------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A14: WITHLABELS together with SELECTED_LABELS → {@link IllegalArgumentException}, in both setter orders.
+     * WITHLABELS together with SELECTED_LABELS → {@link IllegalArgumentException}, in both setter orders.
      */
     @Test
     void withLabelsAndSelectedLabelsConflict() {
@@ -179,7 +179,7 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A17: a rejected {@code aggregation(...)} leaves the previous aggregation unchanged.
+     * A rejected {@code aggregation(...)} leaves the previous aggregation unchanged.
      */
     @Test
     void rejectedAggregationKeepsPreviousOptions() {
@@ -193,8 +193,8 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A14: GROUPBY together with several aggregations → {@link IllegalArgumentException}, in both setter orders; one
-     * aggregation is allowed.
+     * GROUPBY together with several aggregations → {@link IllegalArgumentException}, in both setter orders; one aggregation is
+     * allowed.
      */
     @Test
     void groupByAndSeveralAggregationsConflict() {
@@ -212,7 +212,7 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A14: GROUPBY together with EXCLUDEEMPTY → {@link IllegalArgumentException}, in both setter orders.
+     * GROUPBY together with EXCLUDEEMPTY → {@link IllegalArgumentException}, in both setter orders.
      */
     @Test
     void groupByAndExcludeEmptyConflict() {
@@ -224,8 +224,8 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A15 (MRANGE): ALIGN, BUCKETTIMESTAMP and EMPTY without AGGREGATION → {@link IllegalArgumentException} when the
-     * arguments are built.
+     * MRANGE: ALIGN, BUCKETTIMESTAMP and EMPTY without AGGREGATION → {@link IllegalArgumentException} when the arguments are
+     * built.
      */
     @Test
     void aggregationOnlyOptionsWithoutAggregation() {
@@ -240,8 +240,7 @@ class TsMRangeArgsUnitTests {
     // --- validation --------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A13 (filters): {@code build} with {@code null}, empty or {@code null}-containing filters →
-     * {@link IllegalArgumentException}.
+     * Filters: {@code build} with {@code null}, empty or {@code null}-containing filters → {@link IllegalArgumentException}.
      */
     @Test
     void invalidFiltersThrow() {
@@ -254,7 +253,7 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A13: invalid setter arguments → {@link IllegalArgumentException}, per the Javadoc.
+     * Invalid setter arguments → {@link IllegalArgumentException}, per the Javadoc.
      */
     @Test
     void invalidSetterArgumentsThrow() {
@@ -280,9 +279,9 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A17: the aggregation bucket duration must be positive. A {@code long} of 0 or less and a {@code Duration} of
-     * zero, under one millisecond (counts as 0) or negative throw {@link IllegalArgumentException} before anything is sent, on
-     * the setters and the {@code Builder} factories.
+     * The aggregation bucket duration must be positive. A {@code long} of 0 or less and a {@code Duration} of zero, under one
+     * millisecond (counts as 0) or negative throw {@link IllegalArgumentException} before anything is sent, on the setters and
+     * the {@code Builder} factories.
      */
     @Test
     void bucketDurationMustBePositive() {
@@ -326,8 +325,8 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08: {@code count} must be positive; 0 and negative values throw {@link IllegalArgumentException}, from the
-     * setter and from the builder factory.
+     * {@code count} must be positive; 0 and negative values throw {@link IllegalArgumentException}, from the setter and from
+     * the builder factory.
      */
     @Test
     void countMustBePositive() {
@@ -339,8 +338,8 @@ class TsMRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A17: a bucket {@code Duration} longer than {@code Long.MAX_VALUE} milliseconds throws
-     * {@link IllegalArgumentException}, not {@link ArithmeticException}.
+     * A bucket {@code Duration} longer than {@code Long.MAX_VALUE} milliseconds throws {@link IllegalArgumentException}, not
+     * {@link ArithmeticException}.
      */
     @Test
     void hugeBucketDurationIsRejected() {

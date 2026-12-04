@@ -32,8 +32,8 @@ class TsNRangeRowUnitTests {
     }
 
     /**
-     * Scenario U05 (equality): NaN equals NaN, with the same hash code, so a row with a missing key compares equal to the same
-     * row decoded from the other protocol.
+     * Equality: NaN equals NaN, with the same hash code, so a row with a missing key compares equal to the same row decoded
+     * from the other protocol.
      */
     @Test
     void nanEqualsNan() {
@@ -46,7 +46,7 @@ class TsNRangeRowUnitTests {
     }
 
     /**
-     * Scenario U05 (equality): +0.0 is not equal to −0.0 ({@code Double.compare} semantics).
+     * Equality: +0.0 is not equal to −0.0 ({@code Double.compare} semantics).
      */
     @Test
     void positiveAndNegativeZeroDiffer() {
@@ -54,7 +54,7 @@ class TsNRangeRowUnitTests {
     }
 
     /**
-     * Scenario U05 (equality): rows differ by timestamp, by any value, and by the split of the values into keys.
+     * Equality: rows differ by timestamp, by any value, and by the split of the values into keys.
      */
     @Test
     void differencesBreakEquality() {
@@ -71,8 +71,8 @@ class TsNRangeRowUnitTests {
     }
 
     /**
-     * Scenario U05: {@code getValues()} is flat in key order and then aggregation order; {@code getValues(keyIndex)} slices by
-     * the column counts. The F6 flow row {@code [10, [100, 50, 1]]} with counts {@code [1, 2]}: key 0 → [100], key 1 → [50, 1].
+     * {@code getValues()} is flat in key order and then aggregation order; {@code getValues(keyIndex)} slices by the column
+     * counts. The F6 flow row {@code [10, [100, 50, 1]]} with counts {@code [1, 2]}: key 0 → [100], key 1 → [50, 1].
      */
     @Test
     void perKeySlices() {
@@ -86,7 +86,7 @@ class TsNRangeRowUnitTests {
     }
 
     /**
-     * Scenario U05: three keys with 2, 1 and 3 values each.
+     * Three keys with 2, 1 and 3 values each.
      */
     @Test
     void perKeySlicesUnevenCounts() {
@@ -99,8 +99,8 @@ class TsNRangeRowUnitTests {
     }
 
     /**
-     * Scenario U05: a key index that is negative or not less than the number of keys → {@link IndexOutOfBoundsException}
-     * (Javadoc of {@code getValues(int)}).
+     * A key index that is negative or not less than the number of keys → {@link IndexOutOfBoundsException} (Javadoc of
+     * {@code getValues(int)}).
      */
     @Test
     void keyIndexOutOfBounds() {
@@ -112,8 +112,8 @@ class TsNRangeRowUnitTests {
     }
 
     /**
-     * Scenario U05: {@link TsNRangeRow} is immutable: the returned lists cannot be changed, and changing the lists passed to
-     * {@code of} afterwards does not change the row.
+     * {@link TsNRangeRow} is immutable: the returned lists cannot be changed, and changing the lists passed to {@code of}
+     * afterwards does not change the row.
      */
     @Test
     void immutable() {
@@ -132,9 +132,8 @@ class TsNRangeRowUnitTests {
     }
 
     /**
-     * Scenario U05: the validation of {@code of}: {@code null} values or {@code null} elements, {@code null} or empty column
-     * counts, a count that is not positive, and counts that do not add up to the number of values throw
-     * {@link IllegalArgumentException}.
+     * The validation of {@code of}: {@code null} values or {@code null} elements, {@code null} or empty column counts, a count
+     * that is not positive, and counts that do not add up to the number of values throw {@link IllegalArgumentException}.
      */
     @Test
     void ofValidation() {
@@ -158,7 +157,7 @@ class TsNRangeRowUnitTests {
     }
 
     /**
-     * Scenario U05: {@code toString()} names the timestamp and the values.
+     * {@code toString()} names the timestamp and the values.
      */
     @Test
     void toStringNamesTimestampAndValues() {

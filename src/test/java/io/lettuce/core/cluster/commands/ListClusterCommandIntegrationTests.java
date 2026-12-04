@@ -32,7 +32,8 @@ class ListClusterCommandIntegrationTests extends ListCommandIntegrationTests {
 
     // re-implementation because keys have to be on the same slot
     @Test
-    void brpoplpush() {
+    @Override
+    protected void brpoplpush() {
 
         redis.rpush("UKPDHs8Zlp", "1", "2");
         redis.rpush("br7EPz9bbj", "3", "4");
@@ -48,7 +49,8 @@ class ListClusterCommandIntegrationTests extends ListCommandIntegrationTests {
 
     @Test
     @EnabledOnCommand("BLMOVE") // Redis 6.2
-    void brpoplpushDoubleTimeout() {
+    @Override
+    protected void brpoplpushDoubleTimeout() {
         redis.rpush("br7EPz9bbj", "1", "2");
         redis.rpush("UKPDHs8Zlp", "3", "4");
         assertThat(redis.brpoplpush(0.5, "br7EPz9bbj", "UKPDHs8Zlp")).isEqualTo("2");
@@ -57,33 +59,38 @@ class ListClusterCommandIntegrationTests extends ListCommandIntegrationTests {
     }
 
     @Test
-    void blpop() {
+    @Override
+    protected void blpop() {
         redis.rpush("br7EPz9bbj", "2", "3");
         assertThat(redis.blpop(1, "UKPDHs8Zlp", "br7EPz9bbj")).isEqualTo(kv("br7EPz9bbj", "2"));
     }
 
     @Test
     @EnabledOnCommand("BLMOVE") // Redis 6.2
-    void blpopDoubleTimeout() {
+    @Override
+    protected void blpopDoubleTimeout() {
         redis.rpush("br7EPz9bbj", "2", "3");
         assertThat(redis.blpop(0.5, "UKPDHs8Zlp", "br7EPz9bbj")).isEqualTo(kv("br7EPz9bbj", "2"));
     }
 
     @Test
-    void brpop() {
+    @Override
+    protected void brpop() {
         redis.rpush("br7EPz9bbj", "2", "3");
         assertThat(redis.brpop(1, "UKPDHs8Zlp", "br7EPz9bbj")).isEqualTo(kv("br7EPz9bbj", "3"));
     }
 
     @Test
     @EnabledOnCommand("BLMOVE") // Redis 6.2
-    void brpopDoubleTimeout() {
+    @Override
+    protected void brpopDoubleTimeout() {
         redis.rpush("UKPDHs8Zlp", "2", "3");
         assertThat(redis.brpop(0.5, "br7EPz9bbj", "UKPDHs8Zlp")).isEqualTo(kv("UKPDHs8Zlp", "3"));
     }
 
     @Test
-    void rpoplpush() {
+    @Override
+    protected void rpoplpush() {
         assertThat(redis.rpoplpush("UKPDHs8Zlp", "br7EPz9bbj")).isNull();
         redis.rpush("UKPDHs8Zlp", "1", "2");
         redis.rpush("br7EPz9bbj", "3", "4");

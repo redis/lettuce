@@ -22,9 +22,9 @@ import io.lettuce.core.output.TsSampleListOutput;
 import io.lettuce.core.output.TsSampleOutput;
 
 /**
- * Unit tests for {@link TsSampleParser}, the sample decoder of the complex replies (MGET, MRANGE, MREVRANGE). Scenario U13: the
- * reply cases of the dedicated outputs (U03, U04; wire bytes observed on 8.10.0) are fed to both decoders, which must give
- * equal samples.
+ * Unit tests for {@link TsSampleParser}, the sample decoder of the complex replies (MGET, MRANGE, MREVRANGE). The reply cases
+ * of the dedicated outputs ({@code TsSampleOutput}, {@code TsSampleListOutput}; wire bytes observed on 8.10.0) are fed to both
+ * decoders, which must give equal samples.
  *
  * @author Aleksandar Todorov
  */
@@ -32,8 +32,8 @@ import io.lettuce.core.output.TsSampleOutput;
 class TsSampleParserUnitTests {
 
     /**
-     * The U03 cases: one sample each, RESP2 simple strings and RESP3 doubles, including NaN and ±Infinity, a large timestamp
-     * and a multi-value row.
+     * The single-sample replies of {@code TsSampleOutput}: one sample each, RESP2 simple strings and RESP3 doubles, including
+     * NaN and ±Infinity, a large timestamp and a multi-value row.
      */
     private static final String[] SAMPLES = { "*2\r\n:1000\r\n+1\r\n", "*2\r\n:3000\r\n+4.333333333333333\r\n",
             "*2\r\n:5\r\n+-2.5\r\n", "*2\r\n:2000\r\n+NaN\r\n", "*2\r\n:1000\r\n+Infinity\r\n", "*2\r\n:1000\r\n+-Infinity\r\n",
@@ -58,7 +58,7 @@ class TsSampleParserUnitTests {
     }
 
     /**
-     * Scenario U13: every U03 case gives the same sample through {@link TsSampleParser} and {@link TsSampleOutput}.
+     * Every reply in {@link #SAMPLES} gives the same sample through {@link TsSampleParser} and {@link TsSampleOutput}.
      */
     @Test
     void sameSampleAsDedicatedOutput() {
@@ -70,7 +70,7 @@ class TsSampleParserUnitTests {
     }
 
     /**
-     * Scenario U13: the expected values of the U03 cases, checked on the parser path.
+     * The expected values of {@link #SAMPLES}, checked on the parser path.
      */
     @Test
     void expectedValues() {
@@ -87,7 +87,7 @@ class TsSampleParserUnitTests {
     }
 
     /**
-     * Scenario U13: an empty array (the sample of an empty series in TS.MGET) → {@code null}, as with {@link TsSampleOutput}.
+     * An empty array (the sample of an empty series in TS.MGET) → {@code null}, as with {@link TsSampleOutput}.
      */
     @Test
     void emptyArrayIsNull() {
@@ -97,7 +97,7 @@ class TsSampleParserUnitTests {
     }
 
     /**
-     * Scenario U13 (lists): the multi-aggregation reply of U04 on both protocols gives the same rows through
+     * Lists: the multi-aggregation reply of {@code TsSampleListOutput} on both protocols gives the same rows through
      * {@link TsSampleParser} and {@link TsSampleListOutput}; an empty reply gives an empty list on both paths.
      */
     @Test

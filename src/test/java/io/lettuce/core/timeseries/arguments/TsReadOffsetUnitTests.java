@@ -24,8 +24,8 @@ import io.lettuce.core.timeseries.TsReadOffset;
 class TsReadOffsetUnitTests {
 
     /**
-     * Scenario A11: {@code earliest()} → {@code -}, {@code newest()} → {@code +}, {@code newSamples()} → {@code $},
-     * {@code from(0)} → {@code 0}.
+     * {@code earliest()} → {@code -}, {@code newest()} → {@code +}, {@code newSamples()} → {@code $}, {@code from(0)} →
+     * {@code 0}.
      */
     @Test
     void wireForms() {
@@ -39,7 +39,7 @@ class TsReadOffsetUnitTests {
     }
 
     /**
-     * Scenario A11: a negative timestamp throws {@link IllegalArgumentException}.
+     * A negative timestamp throws {@link IllegalArgumentException}.
      */
     @Test
     void negativeTimestamp() {
@@ -49,7 +49,7 @@ class TsReadOffsetUnitTests {
     }
 
     /**
-     * Scenario A11: offsets are values: equal wire forms are equal, with a consistent hash code.
+     * Offsets are values: equal wire forms are equal, with a consistent hash code.
      */
     @Test
     void equality() {

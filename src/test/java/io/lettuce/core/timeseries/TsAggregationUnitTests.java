@@ -34,7 +34,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario U02: lookup by wire token, ignoring case.
+     * Lookup by wire token, ignoring case.
      */
     @Test
     void lookupByWireToken() {
@@ -52,7 +52,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario U02: every constant is found by its own wire token.
+     * Every constant is found by its own wire token.
      */
     @Test
     void everyConstantFoundByItsWireToken() {
@@ -64,7 +64,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario U02: lookup never uses {@code name()}: {@code std_p} is not {@code STD_P}.
+     * Lookup never uses {@code name()}: {@code std_p} is not {@code STD_P}.
      */
     @Test
     void lookupNeverByName() {
@@ -75,7 +75,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario U02: the wire tokens.
+     * The wire tokens.
      */
     @Test
     void wireTokens() {
@@ -89,7 +89,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario U02: {@code toString()} of every constant is its wire token, not its {@code name()}.
+     * {@code toString()} of every constant is its wire token, not its {@code name()}.
      */
     @Test
     void toStringIsWireToken() {
@@ -105,7 +105,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario U02: lookup runs correctly under the Turkish locale (dotted/dotless i).
+     * Lookup runs correctly under the Turkish locale (dotted/dotless i).
      */
     @Test
     void lookupUnderTurkishLocale() {
@@ -127,7 +127,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario U02b: an unknown name becomes a raw value that is sent exactly as given.
+     * An unknown name becomes a raw value that is sent exactly as given.
      */
     @Test
     void unknownNameBecomesRawValue() {
@@ -140,7 +140,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario U02b: raw values compare by the exact name; {@code hashCode} is consistent with {@code equals}.
+     * Raw values compare by the exact name; {@code hashCode} is consistent with {@code equals}.
      */
     @Test
     void rawValueEquality() {
@@ -153,7 +153,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario U02b: {@code of("avg")} returns the enum constant itself.
+     * {@code of("avg")} returns the enum constant itself.
      */
     @Test
     void knownNameReturnsConstant() {
@@ -161,8 +161,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario A21: both a constant and a raw value can be passed where a {@link TsAggregation} is expected and encode as their
-     * wire token.
+     * Both a constant and a raw value can be passed where a {@link TsAggregation} is expected and encode as their wire token.
      */
     @Test
     void valueTypesEncodeAsParameters() {
@@ -184,8 +183,7 @@ class TsAggregationUnitTests {
     }
 
     /**
-     * Scenario U02: a name with {@code ,} or whitespace → {@link IllegalArgumentException}; a known name still returns the
-     * constant.
+     * A name with {@code ,} or whitespace → {@link IllegalArgumentException}; a known name still returns the constant.
      */
     @Test
     void nameWithCommaOrWhitespaceThrows() {

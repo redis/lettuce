@@ -38,7 +38,8 @@ public class TransactionReactiveCommandIntegrationTests extends TransactionComma
     }
 
     @Test
-    void discard() {
+    @Override
+    protected void discard() {
 
         StepVerifier.create(commands.multi()).expectNext("OK").verifyComplete();
 
@@ -82,7 +83,8 @@ public class TransactionReactiveCommandIntegrationTests extends TransactionComma
     }
 
     @Test
-    void errorInMulti() {
+    @Override
+    protected void errorInMulti() {
 
         StepVerifier.create(commands.multi()).expectNext("OK").verifyComplete();
         commands.set(key, value).toFuture();
