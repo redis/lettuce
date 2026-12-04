@@ -177,9 +177,9 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
 
             Object instance = newInstance(parameter.getType(), parameterizedType, qualifier);
 
+            // JUnit closes AutoCloseable store values when the context that owns the store ends.
             if (instance instanceof AutoCloseable) {
-                CloseWhenContextEnds resource = new CloseWhenContextEnds((AutoCloseable) instance);
-                store.put(resource, resource);
+                store.put(instance, instance);
             }
 
             return instance;
@@ -350,27 +350,6 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
     public @interface Connection {
 
         boolean requiresNew() default false;
-
-    }
-
-    /**
-     * Closes a {@code @New} resource when the extension context that stores it ends. It implements
-     * {@link ExtensionContext.Store.CloseableResource}, which JUnit closes in all versions, and {@link AutoCloseable}, which
-     * JUnit 5.13 and later expect instead.
-     */
-    @SuppressWarnings("deprecation")
-    static class CloseWhenContextEnds implements ExtensionContext.Store.CloseableResource, AutoCloseable {
-
-        private final AutoCloseable resource;
-
-        CloseWhenContextEnds(AutoCloseable resource) {
-            this.resource = resource;
-        }
-
-        @Override
-        public void close() throws Exception {
-            resource.close();
-        }
 
     }
 
