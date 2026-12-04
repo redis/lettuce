@@ -64,8 +64,10 @@ val foo2 = api.keys("fo*")
 ```
 
 !!! NOTE
-    Coroutine Extensions ship with a reduced feature set. Deprecated
-    methods and `StreamingChannel` are left out intentionally.
+    Coroutine Extensions ship with a reduced feature set: `StreamingChannel`
+    methods and some deprecated commands are left out intentionally. From
+    Lettuce 8.0 on, a newly deprecated method stays available, marked
+    `@Deprecated`, until the next major release.
 
 ### Extensions for existing APIs
 

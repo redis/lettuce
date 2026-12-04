@@ -81,10 +81,17 @@ object KnownKotlinApiDeviations {
     )
 
     /**
-     * Deprecated sync methods that are still exposed on the coroutine API. From
-     * `KotlinCompilationUnitFactory#KEEP_DEPRECATED_METHODS`.
+     * Deprecated sync methods with no coroutine counterpart. They were left out while the coroutine API was experimental
+     * (the former generator dropped deprecated methods), and Lettuce 8.0, the release that made the coroutine API generally
+     * available, is the major release that removed the rest. This table is closed: a sync method deprecated from now on keeps
+     * its coroutine counterpart, marked `@Deprecated`, until the next major release removes both.
      */
-    val KEEP_DEPRECATED = setOf("flushallAsync", "flushdbAsync", "slaveof", "slaveofNoOne", "slaves")
+    val OMITTED_DEPRECATED = setOf(
+        "brpoplpush", "clusterSlaves", "georadius", "georadiusbymember", "getset", "hmset", "keysLegacy", "psetex",
+        "rpoplpush", "setTimeout", "setex", "setnx", "stralgoLcs", "zcount", "zlexcount", "zrangebylex", "zrangebyscore",
+        "zrangebyscoreWithScores", "zremrangebylex", "zremrangebyscore", "zrevrange", "zrevrangeWithScores",
+        "zrevrangebylex", "zrevrangebyscore", "zrevrangebyscoreWithScores"
+    )
 
     /**
      * Coroutine methods whose result is *not* nullable, although the regular rule makes every non-collection suspended result
@@ -149,7 +156,7 @@ object KnownKotlinApiDeviations {
         "SKIP" to SKIP,
         "NON_SUSPENDABLE" to NON_SUSPENDABLE,
         "FLOW" to FLOW,
-        "KEEP_DEPRECATED" to KEEP_DEPRECATED,
+        "OMITTED_DEPRECATED" to OMITTED_DEPRECATED,
         "NON_NULLABLE_RESULT" to NON_NULLABLE_RESULT,
         "UNSOUND_NON_NULLABLE_RESULT" to UNSOUND_NON_NULLABLE_RESULT,
         "NULLABLE_COLLECTION_RESULT" to NULLABLE_COLLECTION_RESULT,
