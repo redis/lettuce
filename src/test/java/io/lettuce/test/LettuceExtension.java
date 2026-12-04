@@ -1,6 +1,5 @@
 package io.lettuce.test;
 
-import java.io.Closeable;
 import java.lang.annotation.Annotation;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -88,11 +87,12 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
  * {@link org.junit.jupiter.api.extension.ExtensionContext.Store} for reuse across multiple tests. Clients and
  * {@link ClientResources} are allocated through {@link DefaultRedisClient} respective {@link TestClientResources} and are
  * shared by the whole test JVM, so they are kept in the root store and closed at the end of the test run. Singleton connection
- * resources are closed after the test class (test container) is finished. Newable connection resources are closed after the
- * actual test is finished.
+ * resources are closed after the test class (test container) is finished.
  *
- * <h3>Newable resources</h3> Some tests require a dedicated connection. These can be obtained by annotating the parameter with
- * {@code @New}.
+ * <h3>Newable resources</h3> Some tests require a dedicated client or connection. These can be obtained by annotating the
+ * parameter with {@code @New}: a {@link RedisClient} is a new client on the shared {@link ClientResources}, and a connection is
+ * a new connection. A newable resource is closed when the extension context in which it was resolved ends. {@code @New} is not
+ * supported for {@link ClientResources}, {@link RedisClusterClient} and {@link MultiDbClient}.
  *
  * @author Mark Paluch
  * @author Ali Takavci
@@ -175,14 +175,11 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
 
         if (parameterContext.isAnnotated(New.class)) {
 
-            Object instance = doGetInstance(parameterizedType, qualifier);
+            Object instance = newInstance(parameter.getType(), parameterizedType, qualifier);
 
-            if (instance instanceof Closeable || instance instanceof AutoCloseable) {
-
-                CloseAfterTest closeables = store.getOrComputeIfAbsent(CloseAfterTest.class, it -> new CloseAfterTest(),
-                        CloseAfterTest.class);
-
-                closeables.add(closeables);
+            if (instance instanceof AutoCloseable) {
+                CloseWhenContextEnds resource = new CloseWhenContextEnds((AutoCloseable) instance);
+                store.put(resource, resource);
             }
 
             return instance;
@@ -209,6 +206,23 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
             }
         }
         return "";
+    }
+
+    /**
+     * Creates a dedicated instance for a {@code @New} parameter. JVM-wide types other than {@link RedisClient} are rejected,
+     * because their suppliers return shared instances that must not be closed.
+     */
+    private Object newInstance(Class<?> type, Type parameterizedType, String qualifier) {
+
+        if (type == RedisClient.class) {
+            return RedisClient.create(TestClientResources.get(), DefaultRedisClient.redisUri());
+        }
+
+        if (JVM_WIDE_TYPES.contains(type)) {
+            throw new ParameterResolutionException("@New is not supported for " + type.getName());
+        }
+
+        return doGetInstance(parameterizedType, qualifier);
     }
 
     /**
@@ -298,28 +312,6 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
     public void afterEach(ExtensionContext context) {
 
         DefaultRedisClient.get().setOptions(ClientOptions.builder().build());
-
-        ExtensionContext.Store store = getStore(context);
-        CloseAfterTest closeables = store.get(CloseAfterTest.class, CloseAfterTest.class);
-
-        if (closeables != null) {
-
-            List<Object> copy = new ArrayList<>(closeables);
-
-            closeables.clear();
-
-            copy.forEach(it -> {
-                try {
-                    if (it instanceof Closeable) {
-                        ((Closeable) it).close();
-                    } else if (it instanceof AutoCloseable) {
-                        ((AutoCloseable) it).close();
-                    }
-                } catch (Exception e) {
-                    throw new IllegalStateException(e);
-                }
-            });
-        }
     }
 
     @SuppressWarnings("unchecked")
@@ -361,7 +353,25 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
 
     }
 
-    static class CloseAfterTest extends ArrayList<Object> {
+    /**
+     * Closes a {@code @New} resource when the extension context that stores it ends. It implements
+     * {@link ExtensionContext.Store.CloseableResource}, which JUnit closes in all versions, and {@link AutoCloseable}, which
+     * JUnit 5.13 and later expect instead.
+     */
+    @SuppressWarnings("deprecation")
+    static class CloseWhenContextEnds implements ExtensionContext.Store.CloseableResource, AutoCloseable {
+
+        private final AutoCloseable resource;
+
+        CloseWhenContextEnds(AutoCloseable resource) {
+            this.resource = resource;
+        }
+
+        @Override
+        public void close() throws Exception {
+            resource.close();
+        }
+
     }
 
     static class ResourceFunction {
