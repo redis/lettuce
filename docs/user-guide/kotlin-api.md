@@ -65,9 +65,7 @@ val foo2 = api.keys("fo*")
 
 !!! NOTE
     Coroutine Extensions ship with a reduced feature set. Deprecated
-    methods and `StreamingChannel` are left out intentionally. Expect
-    evolution towards a `Flow`-based API to consume large Redis
-    responses.
+    methods and `StreamingChannel` are left out intentionally.
 
 ### Extensions for existing APIs
 
