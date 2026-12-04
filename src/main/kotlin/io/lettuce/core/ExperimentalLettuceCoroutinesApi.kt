@@ -27,12 +27,13 @@ import kotlin.annotation.AnnotationTarget.*
  * Previously marked Lettuce Coroutine APIs that required explicit opt-in.
  *
  * Lettuce Coroutine APIs are no longer experimental, so this marker is retained only to keep existing source code
- * that still references `@OptIn(ExperimentalLettuceCoroutinesApi::class)` compatible.
+ * that still references `@OptIn(ExperimentalLettuceCoroutinesApi::class)` compatible. It will be removed in a future
+ * major release.
  *
  * @author Mikhael Sokolov
  * @since 6.0
  */
-@Deprecated("Lettuce Coroutine APIs are no longer experimental. Remove this opt-in marker from your code.")
+@Deprecated("Lettuce Coroutine APIs are no longer experimental. Remove this opt-in marker from your code; it will be removed in a future major release.")
 @RequiresOptIn(level = WARNING)
 @Retention(BINARY)
 @Target(
