@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 class TsMGetArgsUnitTests {
 
     /**
-     * Scenario A09 (MGET): no option sends nothing.
+     * MGET: no option sends nothing.
      */
     @Test
     void emptyArgsSendNothing() {
@@ -31,7 +31,7 @@ class TsMGetArgsUnitTests {
     }
 
     /**
-     * Scenario A09 (MGET): LATEST comes before the label mode, in either setter order.
+     * MGET: LATEST comes before the label mode, in either setter order.
      */
     @Test
     void latestBeforeLabels() {
@@ -43,7 +43,7 @@ class TsMGetArgsUnitTests {
     }
 
     /**
-     * Scenario A09 (MGET): the {@link TsMGetArgs.Builder} factories set one option each.
+     * MGET: the {@link TsMGetArgs.Builder} factories set one option each.
      */
     @Test
     void builderFactories() {
@@ -54,7 +54,7 @@ class TsMGetArgsUnitTests {
     }
 
     /**
-     * Scenario A14 (MGET): WITHLABELS together with SELECTED_LABELS → {@link IllegalArgumentException}, in both setter orders.
+     * MGET: WITHLABELS together with SELECTED_LABELS → {@link IllegalArgumentException}, in both setter orders.
      */
     @Test
     void withLabelsAndSelectedLabelsConflict() {
@@ -68,8 +68,7 @@ class TsMGetArgsUnitTests {
     }
 
     /**
-     * Scenario A13 (MGET): {@code selectedLabels} with {@code null}, no labels or a {@code null} label →
-     * {@link IllegalArgumentException}.
+     * MGET: {@code selectedLabels} with {@code null}, no labels or a {@code null} label → {@link IllegalArgumentException}.
      */
     @Test
     void invalidSelectedLabelsThrow() {

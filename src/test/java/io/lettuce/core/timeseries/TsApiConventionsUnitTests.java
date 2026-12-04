@@ -44,8 +44,8 @@ import io.lettuce.core.timeseries.arguments.TsRangeArgs;
 import io.lettuce.core.timeseries.arguments.TsReadArgs;
 
 /**
- * Cross-cutting checks of the TimeSeries public API: {@code @since 8.0} and no {@code @Experimental} (M02), Reactor stays
- * optional (M03), package-private argument bases (M04).
+ * Cross-cutting checks of the TimeSeries public API: {@code @since 8.0} and no {@code @Experimental}, Reactor stays optional,
+ * package-private argument bases.
  *
  * @author Aleksandar Todorov
  */
@@ -101,7 +101,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M02: every {@code @since} tag in the TimeSeries sources is {@code 8.0}.
+     * Every {@code @since} tag in the TimeSeries sources is {@code 8.0}.
      */
     @Test
     void everySinceTagIs80() throws IOException {
@@ -115,7 +115,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M02: no TimeSeries type or method carries {@code @Experimental}.
+     * No TimeSeries type or method carries {@code @Experimental}.
      */
     @Test
     void noExperimental() throws IOException {
@@ -126,7 +126,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M02: no TimeSeries type or method carries the {@code @Experimental} annotation at runtime.
+     * No TimeSeries type or method carries the {@code @Experimental} annotation at runtime.
      */
     @Test
     void noExperimentalAnnotationAtRuntime() throws Exception {
@@ -148,7 +148,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M02: every public top-level and nested type in the TimeSeries sources has {@code @since 8.0} in its Javadoc.
+     * Every public top-level and nested type in the TimeSeries sources has {@code @since 8.0} in its Javadoc.
      */
     @Test
     void everyPublicTypeHasSince80() throws IOException {
@@ -172,7 +172,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M02: every method of the TimeSeries command interfaces has {@code @since 8.0}.
+     * Every method of the TimeSeries command interfaces has {@code @since 8.0}.
      */
     @Test
     void everyCommandMethodHasSince80() throws IOException {
@@ -198,7 +198,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M02: every public setter and builder factory of the argument types has {@code @since 8.0}.
+     * Every public setter and builder factory of the argument types has {@code @since 8.0}.
      */
     @Test
     void everyArgumentSetterHasSince80() throws IOException {
@@ -224,7 +224,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M03: the non-reactive TimeSeries classes do not reference any {@code reactor.*} type in their bytecode.
+     * The non-reactive TimeSeries classes do not reference any {@code reactor.*} type in their bytecode.
      */
     @Test
     void nonReactiveClassesDoNotReferenceReactor() throws Exception {
@@ -249,7 +249,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M03: sanity check of the scan: the reactive interface does reference Reactor.
+     * Sanity check of the scan: the reactive interface does reference Reactor.
      */
     @Test
     void reactiveInterfaceReferencesReactor() throws Exception {
@@ -271,7 +271,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M04: the series argument classes are public and stand alone, without a TimeSeries superclass.
+     * The series argument classes are public and stand alone, without a TimeSeries superclass.
      */
     @Test
     void seriesArgumentsHaveNoTimeSeriesSuperclass() {
@@ -283,7 +283,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M04 (range layer): the range argument classes are public and stand alone, without a TimeSeries superclass.
+     * Range layer: the range argument classes are public and stand alone, without a TimeSeries superclass.
      */
     @Test
     void rangeArgumentsHaveNoTimeSeriesSuperclass() {
@@ -295,7 +295,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M04: the TS.INFO result types are final; their constructors are package-private.
+     * The TS.INFO result types are final; their constructors are package-private.
      */
     @Test
     void infoResultTypesAreFinal() {
@@ -306,7 +306,7 @@ class TsApiConventionsUnitTests {
     }
 
     /**
-     * Scenario M04: the raw value-type implementations are not public; the interfaces and enums are.
+     * The raw value-type implementations are not public; the interfaces and enums are.
      */
     @Test
     void rawValueTypesAreNotPublic() throws ClassNotFoundException {

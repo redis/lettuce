@@ -57,8 +57,8 @@ public class RedisTimeSeriesReactiveIntegrationTests extends RedisTimeSeriesInte
     }
 
     /**
-     * Scenario L03 (MADD): the reactive {@code tsMAdd} emits {@code Value.empty()} for a rejected sample and
-     * {@code Value.just(ts)} for an accepted one, in input order.
+     * MADD: the reactive {@code tsMAdd} emits {@code Value.empty()} for a rejected sample and {@code Value.just(ts)} for an
+     * accepted one, in input order.
      */
     @Test
     void maddReactiveEmitsValueEmptyForRejectedSample() {
@@ -75,7 +75,7 @@ public class RedisTimeSeriesReactiveIntegrationTests extends RedisTimeSeriesInte
     }
 
     /**
-     * Scenario L03 (MADD): every sample accepted emits only {@code Value.just(ts)}.
+     * MADD: every sample accepted emits only {@code Value.just(ts)}.
      */
     @Test
     void maddReactiveAllAccepted() {
@@ -98,7 +98,7 @@ public class RedisTimeSeriesReactiveIntegrationTests extends RedisTimeSeriesInte
     }
 
     /**
-     * Scenario L03 (GET): {@code tsGet} on a series without samples completes empty; on F1 it emits (3000, 3.0).
+     * GET: {@code tsGet} on a series without samples completes empty; on F1 it emits (3000, 3.0).
      */
     @Test
     void getReactiveEmptySeriesCompletesEmpty() {
@@ -112,7 +112,7 @@ public class RedisTimeSeriesReactiveIntegrationTests extends RedisTimeSeriesInte
     }
 
     /**
-     * Scenario L03 (GET): {@code tsGet} on a missing key fails with the server error.
+     * GET: {@code tsGet} on a missing key fails with the server error.
      */
     @Test
     void getReactiveMissingKeyErrors() {
@@ -122,8 +122,8 @@ public class RedisTimeSeriesReactiveIntegrationTests extends RedisTimeSeriesInte
     }
 
     /**
-     * Scenario L03 (RANGE): {@code tsRange} emits one element per row, in order; {@code tsRevRange} in reverse order; an empty
-     * range completes without elements.
+     * RANGE: {@code tsRange} emits one element per row, in order; {@code tsRevRange} in reverse order; an empty range completes
+     * without elements.
      */
     @Test
     void rangeReactiveEmitsRows() {
@@ -138,7 +138,7 @@ public class RedisTimeSeriesReactiveIntegrationTests extends RedisTimeSeriesInte
     }
 
     /**
-     * Scenario L03 (RANGE): an aggregated range emits one bucket per element.
+     * RANGE: an aggregated range emits one bucket per element.
      */
     @Test
     void rangeReactiveEmitsBuckets() {

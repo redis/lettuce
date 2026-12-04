@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 class TsFilterUnitTests {
 
     /**
-     * Scenario A20: {@code equal("a","1")} → {@code a=1}.
+     * {@code equal("a","1")} → {@code a=1}.
      */
     @Test
     void equal() {
@@ -31,7 +31,7 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: {@code notEqual("a","1")} → {@code a!=1}.
+     * {@code notEqual("a","1")} → {@code a!=1}.
      */
     @Test
     void notEqual() {
@@ -39,7 +39,7 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: {@code exists("a")} → {@code a!=}.
+     * {@code exists("a")} → {@code a!=}.
      */
     @Test
     void exists() {
@@ -47,7 +47,7 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: {@code notExists("a")} → {@code a=}.
+     * {@code notExists("a")} → {@code a=}.
      */
     @Test
     void notExists() {
@@ -55,7 +55,7 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: {@code in("a","1","2")} → {@code a=(1,2)}; a single value → {@code a=(1)}.
+     * {@code in("a","1","2")} → {@code a=(1,2)}; a single value → {@code a=(1)}.
      */
     @Test
     void in() {
@@ -64,7 +64,7 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: {@code notIn("a","1","2")} → {@code a!=(1,2)}.
+     * {@code notIn("a","1","2")} → {@code a!=(1,2)}.
      */
     @Test
     void notIn() {
@@ -72,7 +72,7 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: {@code raw("x=y")} → {@code x=y}, sent exactly as given (quoted values included).
+     * {@code raw("x=y")} → {@code x=y}, sent exactly as given (quoted values included).
      */
     @Test
     void raw() {
@@ -83,7 +83,7 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: empty {@code in} / {@code notIn} values → {@link IllegalArgumentException}.
+     * Empty {@code in} / {@code notIn} values → {@link IllegalArgumentException}.
      */
     @Test
     void emptyValuesThrow() {
@@ -97,8 +97,8 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: an empty value in {@code in} / {@code notIn}, alone or among other values, →
-     * {@link IllegalArgumentException}, as for {@code equal}.
+     * An empty value in {@code in} / {@code notIn}, alone or among other values, → {@link IllegalArgumentException}, as for
+     * {@code equal}.
      */
     @Test
     void emptyValueInListThrows() {
@@ -110,8 +110,8 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A13 (filters): a {@code null} or empty label, value or expression → {@link IllegalArgumentException}, per the
-     * Javadoc of each factory.
+     * Filters: a {@code null} or empty label, value or expression → {@link IllegalArgumentException}, per the Javadoc of each
+     * factory.
      */
     @Test
     void nullOrEmptyArgumentsThrow() {
@@ -133,7 +133,7 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: label names and values without filter syntax are accepted as given.
+     * Label names and values without filter syntax are accepted as given.
      */
     @Test
     void namesAndValuesWithoutSyntaxAreAccepted() {
@@ -147,8 +147,8 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: every factory rejects a label name with whitespace, {@code =}, {@code !}, {@code (}, {@code )}, {@code ,}
-     * or a quote, and points to {@code raw(String)}.
+     * Every factory rejects a label name with whitespace, {@code =}, {@code !}, {@code (}, {@code )}, {@code ,} or a quote, and
+     * points to {@code raw(String)}.
      */
     @Test
     void labelWithFilterSyntaxIsRejected() {
@@ -165,8 +165,8 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: {@code equal}, {@code notEqual}, {@code in} and {@code notIn} reject a value with whitespace, {@code =},
-     * {@code !}, {@code (}, {@code )}, {@code ,} or a quote, and point to {@code raw(String)}.
+     * {@code equal}, {@code notEqual}, {@code in} and {@code notIn} reject a value with whitespace, {@code =}, {@code !},
+     * {@code (}, {@code )}, {@code ,} or a quote, and point to {@code raw(String)}.
      */
     @Test
     void valueWithFilterSyntaxIsRejected() {
@@ -181,7 +181,7 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: {@code raw(String)} still accepts any expression, including quotes, spaces and lists.
+     * {@code raw(String)} still accepts any expression, including quotes, spaces and lists.
      */
     @Test
     void rawAcceptsFilterSyntax() {
@@ -197,7 +197,7 @@ class TsFilterUnitTests {
     }
 
     /**
-     * Scenario A20: filters are values: equal expressions are equal, whichever factory built them.
+     * Filters are values: equal expressions are equal, whichever factory built them.
      */
     @Test
     void equality() {

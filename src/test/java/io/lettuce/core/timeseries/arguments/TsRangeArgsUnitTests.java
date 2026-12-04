@@ -30,7 +30,7 @@ import io.lettuce.core.timeseries.TsBucketTimestamp;
 class TsRangeArgsUnitTests {
 
     /**
-     * Scenario A08: no option set sends nothing.
+     * No option set sends nothing.
      */
     @Test
     void emptyArgsSendNothing() {
@@ -38,8 +38,8 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08: every option, set in reverse order, is sent in the documented order: LATEST, FILTER_BY_TS, FILTER_BY_VALUE,
-     * COUNT, ALIGN, AGGREGATION, BUCKETTIMESTAMP, EMPTY.
+     * Every option, set in reverse order, is sent in the documented order: LATEST, FILTER_BY_TS, FILTER_BY_VALUE, COUNT, ALIGN,
+     * AGGREGATION, BUCKETTIMESTAMP, EMPTY.
      */
     @Test
     void everyOptionInDocumentedOrder() {
@@ -53,7 +53,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08: the same options in setter order give the same tokens.
+     * The same options in setter order give the same tokens.
      */
     @Test
     void setterOrderDoesNotMatter() {
@@ -70,7 +70,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08: each option on its own.
+     * Each option on its own.
      */
     @Test
     void singleOptions() {
@@ -84,8 +84,8 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08: the ALIGN forms. {@code align(n)} sends the number, {@code alignStart()} and {@code alignEnd()} the bare
-     * words {@code start} and {@code end}; the last call wins.
+     * The ALIGN forms. {@code align(n)} sends the number, {@code alignStart()} and {@code alignEnd()} the bare words
+     * {@code start} and {@code end}; the last call wins.
      */
     @Test
     void alignForms() {
@@ -101,7 +101,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08 / C09: the BUCKETTIMESTAMP tokens {@code -}, {@code +}, {@code ~}.
+     * The BUCKETTIMESTAMP tokens {@code -}, {@code +}, {@code ~}.
      */
     @Test
     void bucketTimestampTokens() {
@@ -115,7 +115,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A07: several aggregations are one argument, joined by commas without spaces, followed by the bucket duration.
+     * Several aggregations are one argument, joined by commas without spaces, followed by the bucket duration.
      */
     @Test
     void severalAggregationsAreOneArgument() {
@@ -127,8 +127,8 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A07: the tokens ({@code STD.P}, {@code VAR.S}, {@code COUNTNAN}, {@code COUNTALL}, {@code TWA}), and a raw value
-     * from {@code TsAggregation.of} sent exactly as given.
+     * The tokens ({@code STD.P}, {@code VAR.S}, {@code COUNTNAN}, {@code COUNTALL}, {@code TWA}), and a raw value from
+     * {@code TsAggregation.of} sent exactly as given.
      */
     @Test
     void aggregationTokens() {
@@ -146,9 +146,9 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A07 / A17: the {@code Duration} overload sends whole milliseconds. The bucket duration must be positive:
-     * {@code Duration.ZERO}, a non-zero duration under one millisecond (counts as 0), a negative duration and {@code null}
-     * throw {@link IllegalArgumentException} (Javadoc of {@code aggregation(Duration, …)}).
+     * The {@code Duration} overload sends whole milliseconds. The bucket duration must be positive: {@code Duration.ZERO}, a
+     * non-zero duration under one millisecond (counts as 0), a negative duration and {@code null} throw
+     * {@link IllegalArgumentException} (Javadoc of {@code aggregation(Duration, …)}).
      */
     @Test
     void aggregationWithDuration() {
@@ -169,9 +169,9 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A17: the aggregation bucket duration must be positive. A {@code long} of 0 or less and a {@code Duration} of
-     * zero, under one millisecond (counts as 0) or negative throw {@link IllegalArgumentException} before anything is sent, on
-     * the setters and the {@code Builder} factories.
+     * The aggregation bucket duration must be positive. A {@code long} of 0 or less and a {@code Duration} of zero, under one
+     * millisecond (counts as 0) or negative throw {@link IllegalArgumentException} before anything is sent, on the setters and
+     * the {@code Builder} factories.
      */
     @Test
     void bucketDurationMustBePositive() {
@@ -192,7 +192,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A07: at least one aggregation and no {@code null} element.
+     * At least one aggregation and no {@code null} element.
      */
     @Test
     void aggregationValidation() {
@@ -206,7 +206,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A17: a rejected {@code aggregation(...)} leaves the previous aggregation unchanged.
+     * A rejected {@code aggregation(...)} leaves the previous aggregation unchanged.
      */
     @Test
     void rejectedAggregationKeepsPreviousOptions() {
@@ -219,7 +219,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A07: a second {@code aggregation} call replaces the first; AGGREGATION is sent once.
+     * A second {@code aggregation} call replaces the first; AGGREGATION is sent once.
      */
     @Test
     void aggregationLastCallWins() {
@@ -231,8 +231,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A15: ALIGN, BUCKETTIMESTAMP or EMPTY without AGGREGATION throws {@link IllegalArgumentException} when the
-     * arguments are built.
+     * ALIGN, BUCKETTIMESTAMP or EMPTY without AGGREGATION throws {@link IllegalArgumentException} when the arguments are built.
      */
     @Test
     void aggregationOnlyOptionsWithoutAggregation() {
@@ -249,7 +248,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A15: the aggregation may be set after the options that require it.
+     * The aggregation may be set after the options that require it.
      */
     @Test
     void aggregationSetAfterDependentOptions() {
@@ -262,7 +261,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08: the options that do not require an aggregation are sent without one.
+     * The options that do not require an aggregation are sent without one.
      */
     @Test
     void filtersAndCountWithoutAggregation() {
@@ -272,8 +271,8 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08: setter validation from the Javadoc: {@code filterByTimestamps} must not be {@code null} or empty,
-     * {@code bucketTimestamp} must not be {@code null}.
+     * Setter validation from the Javadoc: {@code filterByTimestamps} must not be {@code null} or empty, {@code bucketTimestamp}
+     * must not be {@code null}.
      */
     @Test
     void setterValidation() {
@@ -288,7 +287,7 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08: every builder factory gives the same tokens as the matching setter.
+     * Every builder factory gives the same tokens as the matching setter.
      */
     @Test
     void builderFactories() {
@@ -317,8 +316,8 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A08: {@code count} must be positive; 0 and negative values throw {@link IllegalArgumentException}, from the
-     * setter and from the builder factory.
+     * {@code count} must be positive; 0 and negative values throw {@link IllegalArgumentException}, from the setter and from
+     * the builder factory.
      */
     @Test
     void countMustBePositive() {
@@ -330,8 +329,8 @@ class TsRangeArgsUnitTests {
     }
 
     /**
-     * Scenario A17: a bucket {@code Duration} longer than {@code Long.MAX_VALUE} milliseconds throws
-     * {@link IllegalArgumentException}, not {@link ArithmeticException}.
+     * A bucket {@code Duration} longer than {@code Long.MAX_VALUE} milliseconds throws {@link IllegalArgumentException}, not
+     * {@link ArithmeticException}.
      */
     @Test
     void hugeBucketDurationIsRejected() {
