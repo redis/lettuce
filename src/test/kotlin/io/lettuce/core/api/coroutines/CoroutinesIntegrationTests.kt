@@ -8,6 +8,7 @@ import io.lettuce.core.RedisClient
 import io.lettuce.core.StreamDeletionPolicy
 import io.lettuce.core.TestSupport
 import io.lettuce.core.XGroupCreateArgs
+import io.lettuce.core.ZPopArgs
 import io.lettuce.core.XReadArgs.StreamOffset
 import io.lettuce.core.api.StatefulRedisConnection
 import io.lettuce.core.api.coroutines
@@ -272,22 +273,39 @@ class CoroutinesIntegrationTests : TestSupport() {
     }
 
     /**
+     * Popping from empty sorted sets yields an empty KeyValue, never null.
+     */
+    @Test
+    @EnabledOnCommand("ZMPOP")
+    @Inject
+    internal fun shouldReturnEmptyKeyValueForZmpopOnEmptySets(connection: StatefulRedisConnection<String, String>) {
+
+        runBlocking {
+
+            val api = connection.coroutines()
+            api.del(key)
+
+            assertThat(api.zmpop(ZPopArgs.Builder.min(), key).hasValue()).isFalse()
+            assertThat(api.zmpop(2, ZPopArgs.Builder.min(), key).hasValue()).isFalse()
+            assertThat(api.bzmpop(0.05, ZPopArgs.Builder.min(), key).hasValue()).isFalse()
+        }
+    }
+
+    /**
      * An unknown sentinel master yields null instead of throwing.
      */
     @Test
     @Inject
     internal fun shouldReturnNullForUnknownSentinelMaster(client: RedisClient) {
 
-        val connection = client.connectSentinel(SentinelTestSettings.SENTINEL_URI)
+        client.connectSentinel(SentinelTestSettings.SENTINEL_URI).use { connection ->
+            runBlocking {
 
-        runBlocking {
+                val api = connection.coroutines()
 
-            val api = connection.coroutines()
-
-            assertThat(api.getMasterAddrByName("nosuchmaster")).isNull()
-            assertThat(api.getMasterAddrByName(SentinelTestSettings.MASTER_ID)).isNotNull
+                assertThat(api.getMasterAddrByName("nosuchmaster")).isNull()
+                assertThat(api.getMasterAddrByName(SentinelTestSettings.MASTER_ID)).isNotNull
+            }
         }
-
-        connection.close()
     }
 }
