@@ -34,7 +34,8 @@ class StringReactiveCommandIntegrationTests extends StringCommandIntegrationTest
     }
 
     @Test
-    void mget() {
+    @Override
+    protected void mget() {
 
         redis.set(key, value);
         redis.set("key1", value);

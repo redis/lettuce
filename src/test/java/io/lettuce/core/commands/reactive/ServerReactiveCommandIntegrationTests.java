@@ -39,7 +39,8 @@ class ServerReactiveCommandIntegrationTests extends ServerCommandIntegrationTest
      * Luckily these commands do not destroy anything in contrast to sync/async.
      */
     @Test
-    void shutdown() {
+    @Override
+    protected void shutdown() {
         reactive.shutdown(true);
         assertThat(reactive.getStatefulConnection().isOpen()).isTrue();
     }
