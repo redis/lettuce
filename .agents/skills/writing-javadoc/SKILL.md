@@ -42,7 +42,9 @@ detail.
    the version from the build).
 7. **`@deprecated`** — keep the `@Deprecated` annotation and the tag in sync; house
    form: `@deprecated since <version>, use {@link Replacement} instead; scheduled for
-   removal in a future major release.`
+   removal in a future major release.` Deprecate every flavor in the same change, the
+   Kotlin coroutine interface included — see *Deprecating a method* in
+   [.agents/docs/api-consistency.md](../../../.agents/docs/api-consistency.md).
 8. **`@author`** on types only — the *maintainer's* name (an agent must not invent
    one); don't reorder existing authors.
 9. Use `{@code null}` for literals; `{@link}` only to types resolvable on the
