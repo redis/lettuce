@@ -45,7 +45,7 @@ internal class RedisStringCoroutinesCommandsImpl<K : Any, V : Any>(internal val 
 
     override suspend fun bitcount(key: K, start: Long, end: Long): Long? = ops.bitcount(key, start, end).awaitFirstOrNull()
 
-    override suspend fun bitfield(key: K, bitFieldArgs: BitFieldArgs): List<Long> = ops.bitfield(key, bitFieldArgs).map { it.value }.asFlow().toList()
+    override suspend fun bitfield(key: K, bitFieldArgs: BitFieldArgs): List<Long?> = ops.bitfield(key, bitFieldArgs).asFlow().toList().map { it.getValueOrElse(null) }
 
     override suspend fun bitpos(key: K, state: Boolean): Long? = ops.bitpos(key, state).awaitFirstOrNull()
 

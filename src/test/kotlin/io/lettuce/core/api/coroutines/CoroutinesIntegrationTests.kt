@@ -187,4 +187,71 @@ class CoroutinesIntegrationTests : TestSupport() {
             api.del("bitrangeintarray")
         }
     }
+
+    /**
+     * A member that does not exist yields a null element instead of throwing.
+     */
+    @Test
+    @Inject
+    internal fun shouldReturnNullElementsForGeopos(connection: StatefulRedisConnection<String, String>) {
+
+        runBlocking {
+
+            val api = connection.coroutines()
+            api.del(key)
+            api.geoadd(key, 13.361389, 38.115556, "Palermo")
+
+            val result = api.geopos(key, "Palermo", "nosuchmember")
+
+            assertThat(result).hasSize(2)
+            assertThat(result[0]).isNotNull
+            assertThat(result[1]).isNull()
+
+            api.del(key)
+        }
+    }
+
+    /**
+     * A failed overflow operation yields a null element instead of throwing.
+     */
+    @Test
+    @Inject
+    internal fun shouldReturnNullElementsForBitfield(connection: StatefulRedisConnection<String, String>) {
+
+        runBlocking {
+
+            val api = connection.coroutines()
+            api.del(key)
+
+            val args = BitFieldArgs.Builder.overflow(BitFieldArgs.OverflowType.FAIL)
+                .incrBy(BitFieldArgs.unsigned(2), 0, 5)
+                .incrBy(BitFieldArgs.unsigned(2), 0, 1)
+
+            assertThat(api.bitfield(key, args)).containsExactly(null, 1L)
+
+            api.del(key)
+        }
+    }
+
+    /**
+     * Empty slots yield null elements.
+     */
+    @Test
+    @EnabledOnCommand("ARMGET")
+    @Inject
+    internal fun shouldReturnNullElementsForArrayReads(connection: StatefulRedisConnection<String, String>) {
+
+        runBlocking {
+
+            val api = connection.coroutines()
+            api.del(key)
+            api.arset(key, 0, "a")
+            api.arset(key, 2, "c")
+
+            assertThat(api.armget(key, 0, 1, 2)).containsExactly("a", null, "c")
+            assertThat(api.argetrange(key, 0, 2)).containsExactly("a", null, "c")
+
+            api.del(key)
+        }
+    }
 }
