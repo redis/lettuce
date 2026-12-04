@@ -167,6 +167,9 @@ public class RedisClusterClient extends AbstractRedisClient {
             this::getClusterClientOptions, this::getPartitions, this::refreshPartitionsAsync, this::applyTopologyUpdate,
             getResources());
 
+    private final ClusterMaintenanceCoordinator maintenanceCoordinator = new ClusterMaintenanceCoordinator(
+            topologyRefreshScheduler::requestTopologyUpdate);
+
     private final Iterable<RedisURI> initialUris;
 
     private volatile Partitions partitions;
@@ -934,6 +937,9 @@ public class RedisClusterClient extends AbstractRedisClient {
         connectionBuilder.clientResources(getResources());
         connectionBuilder.endpoint(endpoint);
         connectionBuilder.maintenanceEventDispatcher(dispatcher);
+        if (dispatcher != null) {
+            dispatcher.addListener(maintenanceCoordinator);
+        }
         connectionBuilder.commandHandler(commandHandlerSupplier);
 
         connectionBuilder(socketAddressSupplier, connectionBuilder, connection.getConnectionEvents(), connectionSettings);
