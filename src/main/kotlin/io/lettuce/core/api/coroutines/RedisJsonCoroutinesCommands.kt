@@ -35,7 +35,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the resulting size of the arrays after the new data was appended, or null if the path does not exist.
      * @since 6.5
      */
-    suspend fun jsonArrappend(key: K, jsonPath: JsonPath, vararg values: JsonValue): List<Long>
+    suspend fun jsonArrappend(key: K, jsonPath: JsonPath, vararg values: JsonValue): List<Long?>
 
     /**
      * Append the JSON values into the array at the {@link JsonPath#ROOT_PATH} after the last element in a said array.
@@ -45,7 +45,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the resulting size of the arrays after the new data was appended, or null if the path does not exist.
      * @since 6.5
      */
-    suspend fun jsonArrappend(key: K, vararg values: JsonValue): List<Long>
+    suspend fun jsonArrappend(key: K, vararg values: JsonValue): List<Long?>
 
     /**
      * Append the JSON string values into the array at the {@link JsonPath#ROOT_PATH} after the last element in a said array.
@@ -55,7 +55,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the resulting size of the arrays after the new data was appended, or null if the path does not exist.
      * @since 6.8
      */
-    suspend fun jsonArrappend(key: K, vararg jsonStrings: String): List<Long>
+    suspend fun jsonArrappend(key: K, vararg jsonStrings: String): List<Long?>
 
     /**
      * Append the JSON string values into the array at a given [JsonPath] after the last element in a said array.
@@ -66,7 +66,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the resulting size of the arrays after the new data was appended, or null if the path does not exist.
      * @since 6.8
      */
-    suspend fun jsonArrappend(key: K, jsonPath: JsonPath, vararg jsonStrings: String): List<Long>
+    suspend fun jsonArrappend(key: K, jsonPath: JsonPath, vararg jsonStrings: String): List<Long?>
 
     /**
      * Search for the first occurrence of a [JsonValue] in an array at a given [JsonPath] and return its index.
@@ -78,7 +78,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the index hosting the searched element, -1 if not found or null if the specified path is not an array.
      * @since 6.5
      */
-    suspend fun jsonArrindex(key: K, jsonPath: JsonPath, value: JsonValue, range: JsonRangeArgs): List<Long>
+    suspend fun jsonArrindex(key: K, jsonPath: JsonPath, value: JsonValue, range: JsonRangeArgs): List<Long?>
 
     /**
      * Search for the first occurrence of a [JsonValue] in an array at a given [JsonPath] and return its index. This
@@ -91,7 +91,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the index hosting the searched element, -1 if not found or null if the specified path is not an array.
      * @since 6.5
      */
-    suspend fun jsonArrindex(key: K, jsonPath: JsonPath, value: JsonValue): List<Long>
+    suspend fun jsonArrindex(key: K, jsonPath: JsonPath, value: JsonValue): List<Long?>
 
     /**
      * Search for the first occurrence of a JSON string in an array at a given [JsonPath] and return its index. This
@@ -104,7 +104,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the index hosting the searched element, -1 if not found or null if the specified path is not an array.
      * @since 6.8
      */
-    suspend fun jsonArrindex(key: K, jsonPath: JsonPath, jsonString: String): List<Long>
+    suspend fun jsonArrindex(key: K, jsonPath: JsonPath, jsonString: String): List<Long?>
 
     /**
      * Search for the first occurrence of a JSON string in an array at a given [JsonPath] and return its index.
@@ -116,7 +116,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the index hosting the searched element, -1 if not found or null if the specified path is not an array.
      * @since 6.8
      */
-    suspend fun jsonArrindex(key: K, jsonPath: JsonPath, jsonString: String, range: JsonRangeArgs): List<Long>
+    suspend fun jsonArrindex(key: K, jsonPath: JsonPath, jsonString: String, range: JsonRangeArgs): List<Long?>
 
     /**
      * Insert the [JsonValue]s into the array at a given [JsonPath] before the provided index, shifting the existing
@@ -129,7 +129,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the resulting size of the arrays after the new data was inserted, or null if the path does not exist.
      * @since 6.5
      */
-    suspend fun jsonArrinsert(key: K, jsonPath: JsonPath, index: Int, vararg values: JsonValue): List<Long>
+    suspend fun jsonArrinsert(key: K, jsonPath: JsonPath, index: Int, vararg values: JsonValue): List<Long?>
 
     /**
      * Insert the JSON string values into the array at a given [JsonPath] before the provided index.
@@ -141,7 +141,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the resulting size of the arrays after the new data was inserted, or null if the path does not exist.
      * @since 6.8
      */
-    suspend fun jsonArrinsert(key: K, jsonPath: JsonPath, index: Int, vararg jsonStrings: String): List<Long>
+    suspend fun jsonArrinsert(key: K, jsonPath: JsonPath, index: Int, vararg jsonStrings: String): List<Long?>
 
     /**
      * Report the length of the JSON array at a given [JsonPath]
@@ -151,7 +151,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return the size of the arrays, or null if the path does not exist.
      * @since 6.5
      */
-    suspend fun jsonArrlen(key: K, jsonPath: JsonPath): List<Long>
+    suspend fun jsonArrlen(key: K, jsonPath: JsonPath): List<Long?>
 
     /**
      * Report the length of the JSON array at a the {@link JsonPath#ROOT_PATH}
@@ -162,7 +162,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return the size of the arrays, or null if the path does not exist.
      * @since 6.5
      */
-    suspend fun jsonArrlen(key: K): List<Long>
+    suspend fun jsonArrlen(key: K): List<Long?>
 
     /**
      * Remove and return [JsonValue] at a given index in the array at a given [JsonPath]
@@ -174,7 +174,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<JsonValue> the removed element, or null if the specified path is not an array.
      * @since 6.5
      */
-    suspend fun jsonArrpop(key: K, jsonPath: JsonPath, index: Int): List<JsonValue>
+    suspend fun jsonArrpop(key: K, jsonPath: JsonPath, index: Int): List<JsonValue?>
 
     /**
      * Remove and return the JSON value at a given index in the array at a given [JsonPath] as raw JSON strings.
@@ -189,7 +189,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<String> the removed element, or null if the specified path is not an array.
      * @since 7.0
      */
-    suspend fun jsonArrpopRaw(key: K, jsonPath: JsonPath, index: Int): List<String>
+    suspend fun jsonArrpopRaw(key: K, jsonPath: JsonPath, index: Int): List<String?>
 
     /**
      * Remove and return [JsonValue] at index -1 (last element) in the array at a given [JsonPath]
@@ -199,7 +199,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<JsonValue> the removed element, or null if the specified path is not an array.
      * @since 6.5
      */
-    suspend fun jsonArrpop(key: K, jsonPath: JsonPath): List<JsonValue>
+    suspend fun jsonArrpop(key: K, jsonPath: JsonPath): List<JsonValue?>
 
     /**
      * Remove and return the JSON value at index -1 (last element) in the array at a given [JsonPath] as raw JSON strings.
@@ -212,7 +212,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<String> the removed element, or null if the specified path is not an array.
      * @since 7.0
      */
-    suspend fun jsonArrpopRaw(key: K, jsonPath: JsonPath): List<String>
+    suspend fun jsonArrpopRaw(key: K, jsonPath: JsonPath): List<String?>
 
     /**
      * Remove and return [JsonValue] at index -1 (last element) in the array at the {@link JsonPath#ROOT_PATH}
@@ -221,7 +221,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<JsonValue> the removed element, or null if the specified path is not an array.
      * @since 6.5
      */
-    suspend fun jsonArrpop(key: K): List<JsonValue>
+    suspend fun jsonArrpop(key: K): List<JsonValue?>
 
     /**
      * Remove and return the JSON value at index -1 (last element) in the array at the {@link JsonPath#ROOT_PATH} as raw JSON strings.
@@ -232,7 +232,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<String> the removed element, or null if the specified path is not an array.
      * @since 7.0
      */
-    suspend fun jsonArrpopRaw(key: K): List<String>
+    suspend fun jsonArrpopRaw(key: K): List<String?>
 
     /**
      * Trim an array at a given [JsonPath] so that it contains only the specified inclusive range of elements. All
@@ -252,7 +252,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the resulting size of the arrays after the trimming, or null if the path does not exist.
      * @since 8.0
      */
-    suspend fun jsonArrtrim(key: K, jsonPath: JsonPath, start: Int, stop: Int): List<Long>
+    suspend fun jsonArrtrim(key: K, jsonPath: JsonPath, start: Int, stop: Int): List<Long?>
 
     /**
      * Trim an array at a given [JsonPath] so that it contains only the specified inclusive range of elements. All
@@ -276,7 +276,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
         "Use jsonArrtrim(key, jsonPath, start, stop) instead.",
         ReplaceWith("jsonArrtrim(key, jsonPath, start, stop)")
     )
-    suspend fun jsonArrtrim(key: K, jsonPath: JsonPath, range: JsonRangeArgs): List<Long>
+    suspend fun jsonArrtrim(key: K, jsonPath: JsonPath, range: JsonRangeArgs): List<Long?>
 
     /**
      * Clear container values (arrays/objects) and set numeric values to 0
@@ -423,7 +423,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<JsonValue> the values at path, or null if the path does not exist.
      * @since 6.5
      */
-    suspend fun jsonMGet(jsonPath: JsonPath, vararg keys: K): List<JsonValue>
+    suspend fun jsonMGet(jsonPath: JsonPath, vararg keys: K): List<JsonValue?>
 
     /**
      * Return the values at the specified path from multiple key arguments as raw JSON strings.
@@ -436,7 +436,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<String> the values at path, or null if the path does not exist.
      * @since 7.0
      */
-    suspend fun jsonMGetRaw(jsonPath: JsonPath, vararg keys: K): List<String>
+    suspend fun jsonMGetRaw(jsonPath: JsonPath, vararg keys: K): List<String?>
 
     /**
      * Set or update one or more JSON values according to the specified [JsonMsetArgs]
@@ -461,7 +461,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return a [List] of the new values after the increment.
      * @since 6.5
      */
-    suspend fun jsonNumincrby(key: K, jsonPath: JsonPath, number: Number): List<Number>
+    suspend fun jsonNumincrby(key: K, jsonPath: JsonPath, number: Number): List<Number?>
 
     /**
      * Return the keys in the JSON document that are referenced by the given [JsonPath]
@@ -471,7 +471,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<V> the keys in the JSON document that are referenced by the given [JsonPath].
      * @since 6.5
      */
-    suspend fun jsonObjkeys(key: K, jsonPath: JsonPath): List<V>
+    suspend fun jsonObjkeys(key: K, jsonPath: JsonPath): List<V?>
 
     /**
      * Return the keys in the JSON document that are referenced by the {@link JsonPath#ROOT_PATH}
@@ -482,7 +482,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<V> the keys in the JSON document that are referenced by the given [JsonPath].
      * @since 6.5
      */
-    suspend fun jsonObjkeys(key: K): List<V>
+    suspend fun jsonObjkeys(key: K): List<V?>
 
     /**
      * Report the number of keys in the JSON object at the specified [JsonPath] and for the provided key
@@ -492,7 +492,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the number of keys in the JSON object at the specified path, or null if the path does not exist.
      * @since 6.5
      */
-    suspend fun jsonObjlen(key: K, jsonPath: JsonPath): List<Long>
+    suspend fun jsonObjlen(key: K, jsonPath: JsonPath): List<Long?>
 
     /**
      * Report the number of keys in the JSON object at the {@link JsonPath#ROOT_PATH} and for the provided key
@@ -503,7 +503,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the number of keys in the JSON object at the specified path, or null if the path does not exist.
      * @since 6.5
      */
-    suspend fun jsonObjlen(key: K): List<Long>
+    suspend fun jsonObjlen(key: K): List<Long?>
 
     /**
      * Sets the JSON value at a given [JsonPath] in the JSON document.
@@ -576,7 +576,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the new length of the string, or null if the matching JSON value is not a string.
      * @since 6.5
      */
-    suspend fun jsonStrappend(key: K, jsonPath: JsonPath, value: JsonValue): List<Long>
+    suspend fun jsonStrappend(key: K, jsonPath: JsonPath, value: JsonValue): List<Long?>
 
     /**
      * Append the json-string values to the string at the {@link JsonPath#ROOT_PATH} in the JSON document.
@@ -586,7 +586,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the new length of the string, or null if the matching JSON value is not a string.
      * @since 6.5
      */
-    suspend fun jsonStrappend(key: K, value: JsonValue): List<Long>
+    suspend fun jsonStrappend(key: K, value: JsonValue): List<Long?>
 
     /**
      * Append the JSON string to the string at the {@link JsonPath#ROOT_PATH} in the JSON document.
@@ -596,7 +596,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the new length of the string, or null if the matching JSON value is not a string.
      * @since 6.8
      */
-    suspend fun jsonStrappend(key: K, jsonString: String): List<Long>
+    suspend fun jsonStrappend(key: K, jsonString: String): List<Long?>
 
     /**
      * Append the JSON string to the string at the provided [JsonPath] in the JSON document.
@@ -607,7 +607,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return Long the new length of the string, or null if the matching JSON value is not a string.
      * @since 6.8
      */
-    suspend fun jsonStrappend(key: K, jsonPath: JsonPath, jsonString: String): List<Long>
+    suspend fun jsonStrappend(key: K, jsonPath: JsonPath, jsonString: String): List<Long?>
 
     /**
      * Report the length of the JSON String at the provided [JsonPath] in the JSON document.
@@ -618,7 +618,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      *         ath the desired path is not a string.
      * @since 6.5
      */
-    suspend fun jsonStrlen(key: K, jsonPath: JsonPath): List<Long>
+    suspend fun jsonStrlen(key: K, jsonPath: JsonPath): List<Long?>
 
     /**
      * Report the length of the JSON String at the {@link JsonPath#ROOT_PATH} in the JSON document.
@@ -630,7 +630,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      *         ath the desired path is not a string.
      * @since 6.5
      */
-    suspend fun jsonStrlen(key: K): List<Long>
+    suspend fun jsonStrlen(key: K): List<Long?>
 
     /**
      * Toggle a Boolean value stored at the provided [JsonPath] in the JSON document.
@@ -640,7 +640,7 @@ interface RedisJsonCoroutinesCommands<K : Any, V : Any> {
      * @return List<Long> the new value after the toggle, 0 for false, 1 for true or null if the path does not exist.
      * @since 6.5
      */
-    suspend fun jsonToggle(key: K, jsonPath: JsonPath): List<Long>
+    suspend fun jsonToggle(key: K, jsonPath: JsonPath): List<Long?>
 
     /**
      * Report the type of JSON value at the provided [JsonPath] in the JSON document.
