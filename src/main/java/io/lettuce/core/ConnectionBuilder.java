@@ -27,8 +27,8 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-import io.lettuce.core.protocol.MaintenanceAwareComponent;
 import io.lettuce.core.protocol.MaintenanceAwareConnectionWatchdog;
+import io.lettuce.core.protocol.MaintenanceEventDispatcher;
 import io.lettuce.core.internal.LettuceAssert;
 import io.lettuce.core.protocol.CommandEncoder;
 import io.lettuce.core.protocol.CommandHandler;
@@ -75,6 +75,8 @@ public class ConnectionBuilder {
     private Supplier<CommandHandler> commandHandlerSupplier;
 
     private ChannelGroup channelGroup;
+
+    private MaintenanceEventDispatcher maintenanceEventDispatcher;
 
     private Bootstrap bootstrap;
 
@@ -156,10 +158,9 @@ public class ConnectionBuilder {
                     clientResources.reconnectDelay(), clientOptions, bootstrap, clientResources.timer(),
                     clientResources.eventExecutorGroup(), socketAddressSupplier, reconnectionListener,
                     clientResources.eventBus(), endpoint);
-            MaintenanceAwareComponent maintenanceAwareComponent = findMaintenanceAwareComponent(connection.getChannelWriter());
-            if (maintenanceAwareComponent != null) {
-                maintenanceAwareWatchdog.setMaintenanceEventListener(maintenanceAwareComponent);
-            }
+            LettuceAssert.assertState(maintenanceEventDispatcher != null,
+                    "MaintenanceEventDispatcher must be set for maintenance notifications");
+            maintenanceAwareWatchdog.setMaintenanceEventDispatcher(maintenanceEventDispatcher);
             watchdog = maintenanceAwareWatchdog;
         } else {
             watchdog = new ConnectionWatchdog(clientResources.reconnectDelay(), clientOptions, bootstrap,
@@ -174,25 +175,16 @@ public class ConnectionBuilder {
     }
 
     /**
-     * Find the first {@link MaintenanceAwareComponent} in a chain of delegating writers.
+     * Set the dispatcher for the maintenance notifications of the connection. Required if maintenance notifications are enabled
+     * and the connection reconnects automatically.
      *
-     * @param writer the outermost writer
-     * @return the component, or {@code null} if the chain contains none
+     * @param maintenanceEventDispatcher the dispatcher of the connection, may be {@code null}
+     * @return {@code this}
+     * @since 8.0
      */
-    static MaintenanceAwareComponent findMaintenanceAwareComponent(RedisChannelWriter writer) {
-
-        Object current = writer;
-
-        while (current != null) {
-
-            if (current instanceof MaintenanceAwareComponent) {
-                return (MaintenanceAwareComponent) current;
-            }
-
-            current = current instanceof Delegating ? ((Delegating<?>) current).getDelegate() : null;
-        }
-
-        return null;
+    public ConnectionBuilder maintenanceEventDispatcher(MaintenanceEventDispatcher maintenanceEventDispatcher) {
+        this.maintenanceEventDispatcher = maintenanceEventDispatcher;
+        return this;
     }
 
     public ChannelInitializer<Channel> build(SocketAddress socketAddress) {

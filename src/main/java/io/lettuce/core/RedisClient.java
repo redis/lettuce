@@ -46,6 +46,7 @@ import io.lettuce.core.masterreplica.MasterReplica;
 import io.lettuce.core.protocol.CommandExpiryWriter;
 import io.lettuce.core.protocol.CommandHandler;
 import io.lettuce.core.protocol.DefaultEndpoint;
+import io.lettuce.core.protocol.MaintenanceEventDispatcher;
 import io.lettuce.core.protocol.Endpoint;
 import io.lettuce.core.protocol.PushHandler;
 import io.lettuce.core.pubsub.PubSubCommandHandler;
@@ -276,10 +277,12 @@ public class RedisClient extends AbstractRedisClient {
         logger.debug("Trying to get a Redis connection for: {}", redisURI);
 
         DefaultEndpoint endpoint = createEndpoint();
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.create(getOptions(), endpoint);
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getOptions(), getResources());
+            MaintenanceEventDispatcher.addListener(dispatcher, writer);
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -290,7 +293,7 @@ public class RedisClient extends AbstractRedisClient {
 
         ClientOptions clientOptions = getOptions();
         ConnectionFuture<StatefulRedisConnection<K, V>> future = connectStatefulAsync(connection, endpoint, redisURI,
-                () -> new CommandHandler(clientOptions, getResources(), endpoint), false);
+                () -> new CommandHandler(clientOptions, getResources(), endpoint), false, dispatcher);
 
         future.whenComplete((channelHandler, throwable) -> {
 
@@ -304,7 +307,8 @@ public class RedisClient extends AbstractRedisClient {
 
     @SuppressWarnings("unchecked")
     private <K, V, S> ConnectionFuture<S> connectStatefulAsync(StatefulRedisConnectionImpl<K, V> connection, Endpoint endpoint,
-            RedisURI redisURI, Supplier<CommandHandler> commandHandlerSupplier, Boolean isPubSub) {
+            RedisURI redisURI, Supplier<CommandHandler> commandHandlerSupplier, Boolean isPubSub,
+            MaintenanceEventDispatcher dispatcher) {
 
         ConnectionBuilder connectionBuilder;
         if (redisURI.isSsl()) {
@@ -324,6 +328,7 @@ public class RedisClient extends AbstractRedisClient {
         connectionBuilder.clientOptions(getOptions());
         connectionBuilder.clientResources(getResources());
         connectionBuilder.commandHandler(commandHandlerSupplier).endpoint(endpoint);
+        connectionBuilder.maintenanceEventDispatcher(dispatcher);
 
         connectionBuilder(getSocketAddressSupplier(redisURI), connectionBuilder, connection.getConnectionEvents(), redisURI);
         connectionBuilder.connectionInitializer(createHandshake(state));
@@ -410,10 +415,12 @@ public class RedisClient extends AbstractRedisClient {
         checkValidRedisURI(redisURI);
 
         PubSubEndpoint<K, V> endpoint = createPubSubEndpoint();
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.create(getOptions(), endpoint);
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getOptions(), getResources());
+            MaintenanceEventDispatcher.addListener(dispatcher, writer);
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -424,7 +431,7 @@ public class RedisClient extends AbstractRedisClient {
 
         ClientOptions clientOptions = getOptions();
         ConnectionFuture<StatefulRedisPubSubConnection<K, V>> future = connectStatefulAsync(connection, endpoint, redisURI,
-                () -> new PubSubCommandHandler<>(clientOptions, getResources(), codec, endpoint), true);
+                () -> new PubSubCommandHandler<>(clientOptions, getResources(), codec, endpoint), true, dispatcher);
 
         return future.whenComplete((conn, throwable) -> {
 
@@ -572,10 +579,12 @@ public class RedisClient extends AbstractRedisClient {
         connectionBuilder.clientResources(getResources());
 
         DefaultEndpoint endpoint = createEndpoint();
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.create(getOptions(), endpoint);
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getOptions(), getResources());
+            MaintenanceEventDispatcher.addListener(dispatcher, writer);
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -595,6 +604,7 @@ public class RedisClient extends AbstractRedisClient {
         ClientOptions clientOptions = getOptions();
         connectionBuilder.endpoint(endpoint).commandHandler(() -> new CommandHandler(clientOptions, getResources(), endpoint))
                 .connection(connection);
+        connectionBuilder.maintenanceEventDispatcher(dispatcher);
         connectionBuilder(getSocketAddressSupplier(redisURI), connectionBuilder, connection.getConnectionEvents(), redisURI);
 
         ConnectionFuture<?> sync = initializeChannelAsync(connectionBuilder);

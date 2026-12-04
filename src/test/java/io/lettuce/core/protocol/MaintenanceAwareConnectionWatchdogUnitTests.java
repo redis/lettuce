@@ -123,6 +123,8 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
 
     private MaintenanceAwareConnectionWatchdog watchdog;
 
+    private MaintenanceEventDispatcher dispatcher;
+
     @BeforeEach
     void setUp() {
         // Create a real Bootstrap with minimal configuration to avoid mocking final classes
@@ -133,6 +135,8 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
 
         watchdog = new MaintenanceAwareConnectionWatchdog(reconnectDelay, clientOptions, realBootstrap, timer, reconnectWorkers,
                 socketAddressSupplier, reconnectionListener, eventBus, endpoint);
+        dispatcher = new MaintenanceEventDispatcher();
+        watchdog.setMaintenanceEventDispatcher(dispatcher);
 
         // Set up the reconnectionHandler field using ReflectionTestUtils
         setField(watchdog, "reconnectionHandler", reconnectionHandler);
@@ -142,39 +146,18 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
     }
 
     @Test
-    void testChannelActive() throws Exception {
+    void testChannelActiveDoesNotRegisterPushListener() throws Exception {
         // Given
         when(ctx.channel()).thenReturn(channel);
         when(ctx.pipeline()).thenReturn(pipeline);
         when(channel.pipeline()).thenReturn(pipeline);
-        when(pipeline.get(CommandHandler.class)).thenReturn(commandHandler);
-        when(commandHandler.getEndpoint()).thenReturn(endpoint);
-        when(endpoint.getPushListeners()).thenReturn(Collections.emptyList());
         when(channel.remoteAddress()).thenReturn(mock(SocketAddress.class));
 
         // When
         watchdog.channelActive(ctx);
 
-        // Then
-        verify(endpoint).addListener(watchdog);
-    }
-
-    @Test
-    void testChannelActiveWhenAlreadyRegistered() throws Exception {
-        // Given
-        when(ctx.channel()).thenReturn(channel);
-        when(ctx.pipeline()).thenReturn(pipeline);
-        when(channel.pipeline()).thenReturn(pipeline);
-        when(pipeline.get(CommandHandler.class)).thenReturn(commandHandler);
-        when(commandHandler.getEndpoint()).thenReturn(endpoint);
-        when(endpoint.getPushListeners()).thenReturn(Collections.singletonList(watchdog));
-        when(channel.remoteAddress()).thenReturn(mock(SocketAddress.class));
-
-        // When
-        watchdog.channelActive(ctx);
-
-        // Then
-        verify(endpoint, never()).addListener(watchdog);
+        // Then - the dispatcher is the push listener of the connection
+        verify(endpoint, never()).addListener(any());
     }
 
     @Test
@@ -187,7 +170,7 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(rebindAttribute.get()).thenReturn(RebindState.COMPLETED);
         when(channel.close()).thenReturn(mock(ChannelFuture.class));
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
         watchdog.channelReadComplete(ctx);
@@ -206,7 +189,7 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(channel.attr(MaintenanceAwareConnectionWatchdog.REBIND_ATTRIBUTE)).thenReturn(rebindAttribute);
         when(rebindAttribute.get()).thenReturn(RebindState.STARTED);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
         watchdog.channelReadComplete(ctx);
@@ -234,10 +217,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         // Set up channel field using ReflectionTestUtils
         setField(watchdog, "channel", channel);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(rebindAttribute).set(RebindState.STARTED);
@@ -267,10 +250,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         // Set up channel field using ReflectionTestUtils
         setField(watchdog, "channel", channel);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(rebindAttribute).set(RebindState.STARTED);
@@ -291,10 +274,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         // Set up channel field using ReflectionTestUtils
         setField(watchdog, "channel", channel);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(rebindAttribute, never()).set(any());
@@ -307,11 +290,11 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("MIGRATING");
         when(pushMessage.getContent()).thenReturn(migratingPushContent(1, 15, "[\"1\",\"2\",\"3\"]"));
 
-        watchdog.setMaintenanceEventListener(component1);
-        watchdog.setMaintenanceEventListener(component2);
+        dispatcher.addListener(component1);
+        dispatcher.addListener(component2);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(component1).onMigrateStarted(eq("[\"1\",\"2\",\"3\"]"));
@@ -324,11 +307,11 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("SMIGRATING");
         when(pushMessage.getContent()).thenReturn(Arrays.asList("SMIGRATING", 1L, StringCodec.UTF8.encodeKey("1,5-7")));
 
-        watchdog.setMaintenanceEventListener(component1);
-        watchdog.setMaintenanceEventListener(component2);
+        dispatcher.addListener(component1);
+        dispatcher.addListener(component2);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(component1).onSlotMigrateStarted("[1, 5-7]");
@@ -345,10 +328,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("SMIGRATED");
         when(pushMessage.getContent()).thenReturn(Arrays.asList("SMIGRATED", 1L, Arrays.asList(migration)));
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(component1).onSlotMigrateCompleted("[a:1 -> b:2: [1, 5-7]]");
@@ -362,10 +345,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("SMIGRATED");
         when(pushMessage.getContent()).thenReturn(Arrays.asList("SMIGRATED", 1L));
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then - relaxation still ends
         verify(component1).onSlotMigrateCompleted("[]");
@@ -377,11 +360,11 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("MIGRATED");
         when(pushMessage.getContent()).thenReturn(migratedPushContent(1, "[\"1\",\"2\",\"3\"]"));
 
-        watchdog.setMaintenanceEventListener(component1);
-        watchdog.setMaintenanceEventListener(component2);
+        dispatcher.addListener(component1);
+        dispatcher.addListener(component2);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(component1).onMigrateCompleted(eq("[\"1\",\"2\",\"3\"]"));
@@ -394,11 +377,11 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("FAILING_OVER");
         when(pushMessage.getContent()).thenReturn(failingoverPushContent(1, 15, "[\"1\",\"2\",\"3\"]"));
 
-        watchdog.setMaintenanceEventListener(component1);
-        watchdog.setMaintenanceEventListener(component2);
+        dispatcher.addListener(component1);
+        dispatcher.addListener(component2);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(component1).onFailoverStarted(eq("[\"1\",\"2\",\"3\"]"));
@@ -412,10 +395,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("FAILING_OVER");
         when(pushMessage.getContent()).thenReturn(content);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(component1).onFailoverStarted(null);
@@ -428,10 +411,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("FAILING_OVER");
         when(pushMessage.getContent()).thenReturn(content);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(component1).onFailoverStarted(null);
@@ -443,11 +426,11 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("FAILED_OVER");
         when(pushMessage.getContent()).thenReturn(failedoverPushContent(1, "4,5,6"));
 
-        watchdog.setMaintenanceEventListener(component1);
-        watchdog.setMaintenanceEventListener(component2);
+        dispatcher.addListener(component1);
+        dispatcher.addListener(component2);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(component1).onFailoverCompleted(eq("4,5,6"));
@@ -461,10 +444,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("FAILED_OVER");
         when(pushMessage.getContent()).thenReturn(content);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(component1).onFailoverCompleted(null);
@@ -477,10 +460,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         when(pushMessage.getType()).thenReturn("FAILED_OVER");
         when(pushMessage.getContent()).thenReturn(content);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(component1).onFailoverCompleted(null);
@@ -491,10 +474,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         // Given
         when(pushMessage.getType()).thenReturn("UNKNOWN_TYPE");
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then - no methods should be called for unknown message types
         verifyNoInteractions(component1);
@@ -511,10 +494,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         // Set up channel field using ReflectionTestUtils
         setField(watchdog, "channel", channel);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then - should not proceed with rebind due to invalid address
         verify(rebindAttribute, never()).set(any());
@@ -532,10 +515,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         // Set up channel field using ReflectionTestUtils
         setField(watchdog, "channel", channel);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then - should not proceed with rebind due to invalid address type
         verify(rebindAttribute, never()).set(any());
@@ -545,13 +528,13 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
     @Test
     void testSetMaintenanceEventListener() {
         // When
-        watchdog.setMaintenanceEventListener(component1);
-        watchdog.setMaintenanceEventListener(component2);
+        dispatcher.addListener(component1);
+        dispatcher.addListener(component2);
 
         // Then - verify components are stored (tested indirectly through notification methods)
         when(pushMessage.getType()).thenReturn("MIGRATING");
         when(pushMessage.getContent()).thenReturn(migratingPushContent(1, 15, "[\"1\",\"2\",\"3\"]"));
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         verify(component1).onMigrateStarted(eq("[\"1\",\"2\",\"3\"]"));
         verify(component2).onMigrateStarted(eq("[\"1\",\"2\",\"3\"]"));
@@ -687,10 +670,10 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         // Set up channel field using ReflectionTestUtils
         setField(watchdog, "channel", channel);
 
-        watchdog.setMaintenanceEventListener(component1);
+        dispatcher.addListener(component1);
 
         // When
-        watchdog.onPushMessage(pushMessage);
+        dispatcher.onPushMessage(pushMessage);
 
         // Then
         verify(eventLoop).schedule(any(Runnable.class), anyLong(), any());
