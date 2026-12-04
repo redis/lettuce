@@ -102,20 +102,15 @@ object KnownKotlinApiDeviations {
      * the *template* it reads (`RedisSentinelCommands`) — so those eight entries never matched during generation either, and
      * the committed sentinel interface declares those results nullable. The bare-name entries all took effect and are
      * reflected in the committed code.
+     *
+     * `zmpop` and `bzmpop` are listed because they never answer with `null`: when no key holds an element, or the blocking
+     * call times out, the reactive command completes with an empty `KeyValue`, and the coroutine method returns that.
      */
     val NON_NULLABLE_RESULT = setOf(
         "discard", "multi", "exec", "watch", "unwatch", "master", "failover", "monitor", "remove",
-        "reset", "pubsubNumsub", "pubsubShardNumsub", "pubsubNumpat", "echo", "ping", "readOnly", "readWrite"
+        "reset", "pubsubNumsub", "pubsubShardNumsub", "pubsubNumpat", "echo", "ping", "readOnly", "readWrite",
+        "zmpop", "bzmpop"
     )
-
-    /**
-     * Coroutine methods that declare a non-nullable result although the command may answer with nil, so that the
-     * implementation throws [java.util.NoSuchElementException] instead of returning `null`: `zmpop`/`bzmpop` use
-     * `awaitFirst()` where the sibling `zpopmin`/`zpopmax` correctly use `awaitFirstOrNull()`. ZMPOP answers nil when no key
-     * holds an element and BZMPOP answers nil on timeout, so these signatures are unsound. Fixing them widens the return type
-     * to `T?`, which is a source-breaking change for Kotlin callers and therefore scheduled for a major release.
-     */
-    val UNSOUND_NON_NULLABLE_RESULT = setOf("zmpop", "bzmpop")
 
     /**
      * Coroutine methods whose result is a nullable collection, although the regular rule returns a collection empty rather
@@ -158,7 +153,6 @@ object KnownKotlinApiDeviations {
         "FLOW" to FLOW,
         "OMITTED_DEPRECATED" to OMITTED_DEPRECATED,
         "NON_NULLABLE_RESULT" to NON_NULLABLE_RESULT,
-        "UNSOUND_NON_NULLABLE_RESULT" to UNSOUND_NON_NULLABLE_RESULT,
         "NULLABLE_COLLECTION_RESULT" to NULLABLE_COLLECTION_RESULT,
         "AGGREGATE_PENDING" to AGGREGATE_PENDING,
         "RESULT_OVERRIDES" to RESULT_OVERRIDES.keys
