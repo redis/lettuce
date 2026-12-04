@@ -63,7 +63,7 @@ public class TransactionCommandIntegrationTests extends TestSupport {
     }
 
     @Test
-    void discard() {
+    protected void discard() {
         assertThat(redis.multi()).isEqualTo("OK");
         redis.set(key, value);
         assertThat(redis.discard()).isEqualTo("OK");
@@ -133,7 +133,7 @@ public class TransactionCommandIntegrationTests extends TestSupport {
     }
 
     @Test
-    void errorInMulti() {
+    protected void errorInMulti() {
         redis.multi();
         redis.set(key, value);
         redis.lpop(key);

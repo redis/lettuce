@@ -37,7 +37,8 @@ class StringClusterCommandIntegrationTests extends StringCommandIntegrationTests
     }
 
     @Test
-    void msetnx() {
+    @Override
+    protected void msetnx() {
         redis.set("one", "1");
         Map<String, String> map = new LinkedHashMap<>();
         map.put("one", "1");
@@ -50,7 +51,8 @@ class StringClusterCommandIntegrationTests extends StringCommandIntegrationTests
     }
 
     @Test
-    void mgetStreaming() {
+    @Override
+    protected void mgetStreaming() {
         setupMget();
 
         KeyValueStreamingAdapter<String, String> streamingAdapter = new KeyValueStreamingAdapter<>();

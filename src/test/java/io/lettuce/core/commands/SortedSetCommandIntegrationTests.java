@@ -236,7 +236,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZDIFF") // Redis 6.2
-    void zdiff() {
+    protected void zdiff() {
         String zset1 = "zset1";
         String zset2 = "zset2";
 
@@ -252,7 +252,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZDIFFSTORE") // Redis 6.2
-    void zdiffstore() {
+    protected void zdiffstore() {
         String zset1 = "zset1";
         String zset2 = "zset2";
 
@@ -276,7 +276,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZINTERCARD")
-    void zintercard() {
+    protected void zintercard() {
         redis.zadd("zset1", 1.0, "a", 2.0, "b");
         redis.zadd("zset2", 2.0, "a", 1.0, "b");
         assertThat(redis.zintercard("zset1", "zset2")).isEqualTo(2);
@@ -285,7 +285,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @SuppressWarnings({ "unchecked" })
-    void zinterstore() {
+    protected void zinterstore() {
         redis.zadd("zset1", 1.0, "a", 2.0, "b");
         redis.zadd("zset2", 2.0, "a", 3.0, "b", 4.0, "c");
         assertThat(redis.zinterstore(key, "zset1", "zset2")).isEqualTo(2);
@@ -315,7 +315,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("BZMPOP")
-    void bzmpop() {
+    protected void bzmpop() {
 
         redis.zadd("zset", 2.0, "a1", 3.0, "b1");
         redis.zadd("other", 2.0, "a2", 3.0, "b2");
@@ -342,7 +342,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZMPOP")
-    void zmpop() {
+    protected void zmpop() {
 
         redis.zadd("zset", 2.0, "a1", 3.0, "b1");
         redis.zadd("other", 2.0, "a2", 3.0, "b2");
@@ -643,7 +643,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrangestore() {
+    protected void zrangestore() {
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
         assertThat(redis.zrangestore("key1", key, Range.create(2L, 3L))).isEqualTo(2);
         assertThat(redis.zrange("key1", 0, 2)).isEqualTo(list("c", "d"));
@@ -651,7 +651,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrangestorebylex() {
+    protected void zrangestorebylex() {
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
         assertThat(redis.zrangestorebylex("key1", key, Range.create("a", "b"), Limit.create(0, 4))).isEqualTo(2);
         assertThat(redis.zrange("key1", 0, 2)).isEqualTo(list("a", "b"));
@@ -659,7 +659,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrangestorebyscore() {
+    protected void zrangestorebyscore() {
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
         assertThat(redis.zrangestorebyscore("key1", key, Range.create(0, 2), Limit.create(0, 2))).isEqualTo(2);
         assertThat(redis.zrange("key1", 0, 2)).isEqualTo(list("a", "b"));
@@ -895,7 +895,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrevrangestore() {
+    protected void zrevrangestore() {
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
         assertThat(redis.zrevrangestore("key1", key, Range.create(2L, 3L))).isEqualTo(2);
         assertThat(redis.zrange("key1", 0, 2)).isEqualTo(list("a", "b"));
@@ -903,7 +903,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrevrangestorebylex() {
+    protected void zrevrangestorebylex() {
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
         assertThat(redis.zrevrangestorebylex("key1", key, Range.create("-", "c"), Limit.create(0, 4))).isEqualTo(3);
         assertThat(redis.zrange("key1", 0, 2)).isEqualTo(list("a", "b", "c"));
@@ -911,7 +911,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrevrangestorebyscore() {
+    protected void zrevrangestorebyscore() {
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
         assertThat(redis.zrevrangestorebyscore("key1", key, Range.from(Boundary.excluding(1), Boundary.including(2)),
                 Limit.create(0, 2))).isEqualTo(1);
@@ -927,7 +927,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @SuppressWarnings({ "unchecked" })
-    void zunionstore() {
+    protected void zunionstore() {
         redis.zadd("zset1", 1.0, "a", 2.0, "b");
         redis.zadd("zset2", 2.0, "a", 3.0, "b", 4.0, "c");
         assertThat(redis.zunionstore(key, "zset1", "zset2")).isEqualTo(3);
@@ -949,7 +949,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @SuppressWarnings({ "unchecked" })
-    void zStoreArgs() {
+    protected void zStoreArgs() {
         redis.zadd("zset1", 1.0, "a", 2.0, "b");
         redis.zadd("zset2", 2.0, "a", 3.0, "b", 4.0, "c");
 
@@ -1135,7 +1135,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZUNION") // Redis 6.2
-    void zunion() {
+    protected void zunion() {
         String zset1 = "zset1";
         String zset2 = "zset2";
 
@@ -1151,7 +1151,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("ZINTER") // Redis 6.2
-    void zinter() {
+    protected void zinter() {
         String zset1 = "zset1";
         String zset2 = "zset2";
 
@@ -1166,7 +1166,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
     }
 
     @Test
-    void zStoreArgsAggregateCount() {
+    protected void zStoreArgsAggregateCount() {
 
         assumeTrue(RedisConditions.of(redis).hasVersionGreaterOrEqualsTo("8.7.225"), "AGGREGATE COUNT requires Redis 8.8");
 
@@ -1192,7 +1192,7 @@ public class SortedSetCommandIntegrationTests extends TestSupport {
     }
 
     @Test
-    void zunionAggregateCount() {
+    protected void zunionAggregateCount() {
 
         assumeTrue(RedisConditions.of(redis).hasVersionGreaterOrEqualsTo("8.7.225"), "AGGREGATE COUNT requires Redis 8.8");
 
