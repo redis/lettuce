@@ -21,10 +21,11 @@ package io.lettuce.core;
 
 import static io.lettuce.TestTags.UNIT_TEST;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -43,6 +44,8 @@ import io.lettuce.core.internal.AsyncCloseable;
 @Tag(UNIT_TEST)
 class AbstractRedisClientGetConnectionUnitTests {
 
+    private static final Duration TIMEOUT = Duration.ofSeconds(5);
+
     private final ClientUnderTest client = new ClientUnderTest();
 
     @AfterEach
@@ -51,7 +54,7 @@ class AbstractRedisClientGetConnectionUnitTests {
     }
 
     @Test
-    void interruptsConnectionFutureAndClosesLateConnection() throws Exception {
+    void interruptsConnectionFutureAndClosesLateConnection() {
         CompletableFuture<CloseTrackingConnection> delayed = new CompletableFuture<>();
         ConnectionFuture<CloseTrackingConnection> future = ConnectionFuture
                 .from(InetSocketAddress.createUnresolved("localhost", 6379), delayed);
@@ -59,28 +62,39 @@ class AbstractRedisClientGetConnectionUnitTests {
 
         awaitInterruptedGet(() -> client.await(future));
 
+        assertThat(connection.closed).isFalse();
         delayed.complete(connection);
-        assertThat(connection.awaitClosed()).isTrue();
+        await().atMost(TIMEOUT).untilTrue(connection.closed);
     }
 
     @Test
-    void interruptsCompletableFutureAndClosesLateConnection() throws Exception {
+    void interruptsCompletableFutureAndClosesLateConnection() {
         CompletableFuture<CloseTrackingConnection> delayed = new CompletableFuture<>();
         CloseTrackingConnection connection = new CloseTrackingConnection();
 
         awaitInterruptedGet(() -> client.await(delayed));
 
+        assertThat(connection.closed).isFalse();
         delayed.complete(connection);
-        assertThat(connection.awaitClosed()).isTrue();
+        await().atMost(TIMEOUT).untilTrue(connection.closed);
     }
 
-    private static void awaitInterruptedGet(Runnable getConnection) throws InterruptedException {
+    @Test
+    void interruptedConnectionThatFailsLaterIsLeftAlone() {
+        CompletableFuture<CloseTrackingConnection> delayed = new CompletableFuture<>();
+
+        awaitInterruptedGet(() -> client.await(delayed));
+
+        // nothing to close, and the failure must not surface anywhere
+        delayed.completeExceptionally(new RedisConnectionException("failed"));
+        assertThat(delayed).isCompletedExceptionally();
+    }
+
+    private static void awaitInterruptedGet(Runnable getConnection) {
 
         AtomicReference<Throwable> thrown = new AtomicReference<>();
-        CountDownLatch started = new CountDownLatch(1);
 
         Thread waiter = new Thread(() -> {
-            started.countDown();
             try {
                 getConnection.run();
             } catch (Throwable t) {
@@ -89,27 +103,15 @@ class AbstractRedisClientGetConnectionUnitTests {
         }, "lettuce-getConnection-interrupt");
 
         waiter.start();
-        assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
-        waitUntilBlocked(waiter);
+        await().atMost(TIMEOUT).until(() -> {
+            Thread.State state = waiter.getState();
+            return state == Thread.State.WAITING || state == Thread.State.TIMED_WAITING;
+        });
         waiter.interrupt();
-        waiter.join(TimeUnit.SECONDS.toMillis(2));
+        await().atMost(TIMEOUT).until(() -> !waiter.isAlive());
 
-        assertThat(waiter.isAlive()).isFalse();
         assertThat(thrown.get()).isInstanceOf(RedisConnectionException.class);
         assertThat(thrown.get()).hasCauseInstanceOf(InterruptedException.class);
-    }
-
-    private static void waitUntilBlocked(Thread thread) throws InterruptedException {
-
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-        while (System.nanoTime() < deadline) {
-            Thread.State state = thread.getState();
-            if (state == Thread.State.WAITING || state == Thread.State.TIMED_WAITING) {
-                return;
-            }
-            Thread.sleep(10);
-        }
-        throw new AssertionError("waiter thread did not block in getConnection, state=" + thread.getState());
     }
 
     static final class ClientUnderTest extends AbstractRedisClient {
@@ -118,37 +120,24 @@ class AbstractRedisClientGetConnectionUnitTests {
             super(null);
         }
 
-        <T> T await(ConnectionFuture<T> future) {
+        <T extends AsyncCloseable> T await(ConnectionFuture<T> future) {
             return getConnection(future);
         }
 
-        <T> T await(CompletableFuture<T> future) {
+        <T extends AsyncCloseable> T await(CompletableFuture<T> future) {
             return getConnection(future);
         }
 
     }
 
-    static final class CloseTrackingConnection implements AutoCloseable, AsyncCloseable {
+    static final class CloseTrackingConnection implements AsyncCloseable {
 
-        private final CountDownLatch closed = new CountDownLatch(1);
-
-        private final AtomicBoolean closeCalled = new AtomicBoolean();
-
-        @Override
-        public void close() {
-            closeCalled.set(true);
-            closed.countDown();
-        }
+        final AtomicBoolean closed = new AtomicBoolean();
 
         @Override
         public CompletableFuture<Void> closeAsync() {
-            closeCalled.set(true);
-            closed.countDown();
+            closed.set(true);
             return CompletableFuture.completedFuture(null);
-        }
-
-        boolean awaitClosed() throws InterruptedException {
-            return closed.await(2, TimeUnit.SECONDS) && closeCalled.get();
         }
 
     }

@@ -10,6 +10,7 @@ import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisConnectionException;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.codec.RedisCodec;
+import io.lettuce.core.internal.AsyncCloseable;
 import io.lettuce.core.internal.Futures;
 import io.lettuce.core.internal.LettuceAssert;
 import io.lettuce.core.internal.LettuceLists;
@@ -226,12 +227,14 @@ public class MasterReplica {
      * @return the connection.
      * @throws RedisConnectionException in case of connection failures.
      */
-    private static <T> T getConnection(CompletableFuture<T> connectionFuture, Object context) {
+    static <T extends AsyncCloseable> T getConnection(CompletableFuture<T> connectionFuture, Object context) {
 
         try {
             return connectionFuture.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            // Do not cancel: a racy completion would drop the connection without a close hook.
+            Futures.closeWhenComplete(connectionFuture);
             throw RedisConnectionException.create(context.toString(), e);
         } catch (Exception e) {
 

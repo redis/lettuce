@@ -13,6 +13,8 @@ import io.lettuce.core.RedisFuture;
 import io.lettuce.core.resource.ClientResources;
 import io.netty.channel.ChannelFuture;
 import io.netty.util.Timeout;
+import io.netty.util.internal.logging.InternalLogger;
+import io.netty.util.internal.logging.InternalLoggerFactory;
 
 /**
  * Utility methods for {@link java.util.concurrent.Future} handling. This class is part of the internal API and may change
@@ -24,8 +26,31 @@ import io.netty.util.Timeout;
  */
 public abstract class Futures {
 
+    private static final InternalLogger logger = InternalLoggerFactory.getInstance(Futures.class);
+
     private Futures() {
         // no instances allowed
+    }
+
+    /**
+     * Close the result of {@code stage} once it completes, for a caller that stopped waiting for it (for example because its
+     * thread was interrupted). The stage is not cancelled, so a completion that races with the caller giving up still reaches
+     * the close hook. Does nothing when the stage completes exceptionally or without a value.
+     *
+     * @param stage the stage the caller no longer waits for, must not be {@code null}.
+     * @since 8.0
+     */
+    public static void closeWhenComplete(CompletionStage<? extends AsyncCloseable> stage) {
+
+        stage.whenComplete((closeable, ignored) -> {
+
+            if (closeable != null) {
+                closeable.closeAsync().exceptionally(e -> {
+                    logger.debug("Exception on Close: " + e.getMessage(), e);
+                    return null;
+                });
+            }
+        });
     }
 
     /**

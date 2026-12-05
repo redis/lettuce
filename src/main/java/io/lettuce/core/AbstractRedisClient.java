@@ -305,14 +305,14 @@ public abstract class AbstractRedisClient implements BaseRedisClient {
      * @throws RedisConnectionException in case of connection failures.
      * @since 4.4
      */
-    protected <T> T getConnection(ConnectionFuture<T> connectionFuture) {
+    protected <T extends AsyncCloseable> T getConnection(ConnectionFuture<T> connectionFuture) {
 
         try {
             return connectionFuture.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             // Do not cancel: a racy completion would drop the connection without a close hook.
-            closeWhenComplete(connectionFuture);
+            Futures.closeWhenComplete(connectionFuture);
             throw RedisConnectionException.create(connectionFuture.getRemoteAddress(), e);
         } catch (Exception e) {
             throw RedisConnectionException.create(connectionFuture.getRemoteAddress(), Exceptions.unwrap(e));
@@ -329,44 +329,17 @@ public abstract class AbstractRedisClient implements BaseRedisClient {
      * @throws RedisConnectionException in case of connection failures.
      * @since 5.0
      */
-    protected <T> T getConnection(CompletableFuture<T> connectionFuture) {
+    protected <T extends AsyncCloseable> T getConnection(CompletableFuture<T> connectionFuture) {
 
         try {
             return connectionFuture.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             // Do not cancel: a racy completion would drop the connection without a close hook.
-            closeWhenComplete(connectionFuture);
+            Futures.closeWhenComplete(connectionFuture);
             throw RedisConnectionException.create(e);
         } catch (Exception e) {
             throw RedisConnectionException.create(Exceptions.unwrap(e));
-        }
-    }
-
-    /**
-     * Close a connection that completes after the caller has already given up waiting (for example after
-     * {@link InterruptedException}). The future is not cancelled so a racy success still yields a closeable connection.
-     */
-    private static void closeWhenComplete(CompletionStage<?> connectionFuture) {
-        connectionFuture.whenComplete((connection, ignored) -> closeAbandonedConnection(connection));
-    }
-
-    private static void closeAbandonedConnection(Object connection) {
-
-        if (connection instanceof AsyncCloseable) {
-            ((AsyncCloseable) connection).closeAsync().exceptionally(e -> {
-                logger.debug("Exception on Close: " + e.getMessage(), e);
-                return null;
-            });
-            return;
-        }
-
-        if (connection instanceof AutoCloseable) {
-            try {
-                ((AutoCloseable) connection).close();
-            } catch (Exception e) {
-                logger.debug("Exception on Close: " + e.getMessage(), e);
-            }
         }
     }
 
