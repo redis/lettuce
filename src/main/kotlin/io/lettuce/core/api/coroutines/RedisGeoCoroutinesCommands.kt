@@ -127,7 +127,7 @@ interface RedisGeoCoroutinesCommands<K : Any, V : Any> {
      * @return a list of [GeoCoordinates]s representing the x,y position of each element specified in the arguments. For
      *         missing elements `null` is returned.
      */
-    suspend fun geopos(key: K, vararg members: V): List<GeoCoordinates>
+    suspend fun geopos(key: K, vararg members: V): List<GeoCoordinates?>
 
     /**
      * Retrieve members selected by distance with the center of `reference` the search `predicate`. Use
