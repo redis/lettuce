@@ -69,7 +69,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
     // re-implementation because keys have to be on the same slot
     @Test
     @EnabledOnCommand("ZDIFF") // Redis 6.2
-    void zdiff() {
+    @Override
+    protected void zdiff() {
         String zset1 = tagged("zset1");
         String zset2 = tagged("zset2");
 
@@ -85,7 +86,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZDIFFSTORE") // Redis 6.2
-    void zdiffstore() {
+    @Override
+    protected void zdiffstore() {
         String zset1 = tagged("zset1");
         String zset2 = tagged("zset2");
         String out = tagged("out");
@@ -102,7 +104,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZINTERCARD")
-    void zintercard() {
+    @Override
+    protected void zintercard() {
         String zset1 = tagged("zset1");
         String zset2 = tagged("zset2");
 
@@ -114,7 +117,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @SuppressWarnings({ "unchecked" })
-    void zinterstore() {
+    @Override
+    protected void zinterstore() {
         String zset1 = tagged("zset1");
         String zset2 = tagged("zset2");
 
@@ -127,7 +131,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("BZMPOP")
-    void bzmpop() {
+    @Override
+    protected void bzmpop() {
         String zset = tagged("zset");
         String other = tagged("other");
 
@@ -144,7 +149,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZMPOP")
-    void zmpop() {
+    @Override
+    protected void zmpop() {
         String zset = tagged("zset");
         String other = tagged("other");
 
@@ -161,7 +167,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrangestore() {
+    @Override
+    protected void zrangestore() {
         String key1 = tagged("key1");
 
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
@@ -171,7 +178,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrangestorebylex() {
+    @Override
+    protected void zrangestorebylex() {
         String key1 = tagged("key1");
 
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
@@ -181,7 +189,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrangestorebyscore() {
+    @Override
+    protected void zrangestorebyscore() {
         String key1 = tagged("key1");
 
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
@@ -191,7 +200,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrevrangestore() {
+    @Override
+    protected void zrevrangestore() {
         String key1 = tagged("key1");
 
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
@@ -201,7 +211,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrevrangestorebylex() {
+    @Override
+    protected void zrevrangestorebylex() {
         String key1 = tagged("key1");
 
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
@@ -211,7 +222,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZRANGESTORE") // Redis 6.2
-    void zrevrangestorebyscore() {
+    @Override
+    protected void zrevrangestorebyscore() {
         String key1 = tagged("key1");
 
         redis.zadd(key, 1.0, "a", 2.0, "b", 3.0, "c", 4.0, "d");
@@ -222,7 +234,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @SuppressWarnings({ "unchecked" })
-    void zunionstore() {
+    @Override
+    protected void zunionstore() {
         String zset1 = tagged("zset1");
         String zset2 = tagged("zset2");
 
@@ -247,7 +260,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @SuppressWarnings({ "unchecked" })
-    void zStoreArgs() {
+    @Override
+    protected void zStoreArgs() {
         String zset1 = tagged("zset1");
         String zset2 = tagged("zset2");
 
@@ -278,7 +292,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZUNION") // Redis 6.2
-    void zunion() {
+    @Override
+    protected void zunion() {
         String zset1 = tagged("zset1");
         String zset2 = tagged("zset2");
 
@@ -294,7 +309,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
 
     @Test
     @EnabledOnCommand("ZINTER") // Redis 6.2
-    void zinter() {
+    @Override
+    protected void zinter() {
         String zset1 = tagged("zset1");
         String zset2 = tagged("zset2");
 
@@ -309,7 +325,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
     }
 
     @Test
-    void zStoreArgsAggregateCount() {
+    @Override
+    protected void zStoreArgsAggregateCount() {
 
         assumeTrue(RedisConditions.of(redis).hasVersionGreaterOrEqualsTo("8.7.225"), "AGGREGATE COUNT requires Redis 8.8");
 
@@ -335,7 +352,8 @@ class SortedSetClusterCommandIntegrationTests extends SortedSetCommandIntegratio
     }
 
     @Test
-    void zunionAggregateCount() {
+    @Override
+    protected void zunionAggregateCount() {
 
         assumeTrue(RedisConditions.of(redis).hasVersionGreaterOrEqualsTo("8.7.225"), "AGGREGATE COUNT requires Redis 8.8");
 

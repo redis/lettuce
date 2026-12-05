@@ -16,6 +16,14 @@ public class DefaultRedisClient {
     private final RedisClient redisClient;
 
     private DefaultRedisClient() {
+        redisClient = RedisClient.create(redisUri());
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> FastShutdown.shutdown(redisClient)));
+    }
+
+    /**
+     * @return the {@link RedisURI} of the default test server, the same one the default client connects to.
+     */
+    public static RedisURI redisUri() {
         RedisURI.Builder builder = RedisURI.Builder.redis(TestSettings.host(), TestSettings.port());
         if (TestSettings.tls()) {
             builder.withSsl(true).withVerifyPeer(false);
@@ -24,8 +32,7 @@ public class DefaultRedisClient {
         if (endpoint != null && endpoint.getPassword() != null && !endpoint.getPassword().isEmpty()) {
             builder.withAuthentication(TestSettings.username(), endpoint.getPassword());
         }
-        redisClient = RedisClient.create(builder.build());
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> FastShutdown.shutdown(redisClient)));
+        return builder.build();
     }
 
     /**

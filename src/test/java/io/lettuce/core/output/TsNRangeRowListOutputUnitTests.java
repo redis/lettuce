@@ -115,8 +115,7 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05: raw pivot on RESP2: one row per timestamp in reply order, values in key order, NaN where a key has no
-     * sample.
+     * Raw pivot on RESP2: one row per timestamp in reply order, values in key order, NaN where a key has no sample.
      */
     @Test
     void rawRowsResp2() {
@@ -129,7 +128,7 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05: the same rows from the RESP3 reply ({@code ,nan} doubles), equal to the RESP2 rows.
+     * The same rows from the RESP3 reply ({@code ,nan} doubles), equal to the RESP2 rows.
      */
     @Test
     void rawRowsResp3() {
@@ -138,8 +137,8 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05 / E04: the flow case with column counts {@code [1, 2]} (raw key, then {@code sum,count}):
-     * {@code getValues(1)} of row 2 = [50, 1], on both protocols.
+     * The flow case with column counts {@code [1, 2]} (raw key, then {@code sum,count}): {@code getValues(1)} of row 2 = [50,
+     * 1], on both protocols.
      */
     @Test
     void flowCaseSlicesByColumnCounts() {
@@ -156,7 +155,7 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05 / E07: EMPTY with two aggregations per key: the empty bucket has one NaN per requested slot.
+     * EMPTY with two aggregations per key: the empty bucket has one NaN per requested slot.
      */
     @Test
     void emptyBucketsWithSeveralAggregations() {
@@ -172,8 +171,8 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05: RESP2 spells infinities {@code Infinity} / {@code -Infinity}, RESP3 sends {@code inf} / {@code -inf}; both
-     * decode to the Java infinities.
+     * RESP2 spells infinities {@code Infinity} / {@code -Infinity}, RESP3 sends {@code inf} / {@code -inf}; both decode to the
+     * Java infinities.
      */
     @Test
     void infinities() {
@@ -186,7 +185,7 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05: one key, one column.
+     * One key, one column.
      */
     @Test
     void singleKey() {
@@ -197,8 +196,7 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05: an empty reply ({@code *0}, observed for a range without samples on 8.10.0) → an empty list, not
-     * {@code null}.
+     * An empty reply ({@code *0}, observed for a range without samples on 8.10.0) → an empty list, not {@code null}.
      */
     @Test
     void emptyReply() {
@@ -207,8 +205,8 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05: rows are streamed to a subscriber one by one, each as soon as it is complete. The reply is fed in two
-     * parts; after the first part, the subscriber has seen exactly the first row.
+     * Rows are streamed to a subscriber one by one, each as soon as it is complete. The reply is fed in two parts; after the
+     * first part, the subscriber has seen exactly the first row.
      */
     @Test
     void rowsStreamedOneByOne() {
@@ -240,7 +238,7 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05: the default subscriber collects the rows into {@code get()}.
+     * The default subscriber collects the rows into {@code get()}.
      */
     @Test
     void defaultSubscriberIsSet() {
@@ -248,8 +246,8 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05: an NRANGE reply followed by the reply of the next command: each output gets its own reply, so the
-     * connection stays in sync.
+     * An NRANGE reply followed by the reply of the next command: each output gets its own reply, so the connection stays in
+     * sync.
      */
     @Test
     void nextReplyNotAffected() {
@@ -271,7 +269,7 @@ class TsNRangeRowListOutputUnitTests {
     }
 
     /**
-     * Scenario U05: the column counts must not be {@code null} or empty (constructor Javadoc).
+     * The column counts must not be {@code null} or empty (constructor Javadoc).
      */
     @Test
     void constructorValidation() {

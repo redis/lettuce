@@ -36,7 +36,8 @@ class BitReactiveCommandIntegrationTests extends BitCommandIntegrationTests {
     }
 
     @Test
-    void bitfield() {
+    @Override
+    protected void bitfield() {
 
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.set(signed(8), 0, 1).set(5, 1).incrBy(2, 3).get().get(2);
 
@@ -47,7 +48,8 @@ class BitReactiveCommandIntegrationTests extends BitCommandIntegrationTests {
     }
 
     @Test
-    void bitfieldGetWithOffset() {
+    @Override
+    protected void bitfieldGetWithOffset() {
 
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.set(signed(8), 0, 1).get(signed(2), typeWidthBasedOffset(1));
 
@@ -57,7 +59,8 @@ class BitReactiveCommandIntegrationTests extends BitCommandIntegrationTests {
     }
 
     @Test
-    void bitfieldGetWithUnsignedOffset() {
+    @Override
+    protected void bitfieldGetWithUnsignedOffset() {
 
         long unsignedIntMax = (1L << 32) - 1;
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.set(signed(8), 0, 1).get(signed(1), (int) unsignedIntMax);
@@ -66,7 +69,8 @@ class BitReactiveCommandIntegrationTests extends BitCommandIntegrationTests {
     }
 
     @Test
-    void bitfieldSet() {
+    @Override
+    protected void bitfieldSet() {
 
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.set(signed(8), 0, 5).set(5);
 
@@ -76,7 +80,8 @@ class BitReactiveCommandIntegrationTests extends BitCommandIntegrationTests {
     }
 
     @Test
-    void bitfieldWithOffsetSet() {
+    @Override
+    protected void bitfieldWithOffsetSet() {
 
         StepVerifier.create(reactive.bitfield(key, BitFieldArgs.Builder.set(signed(8), typeWidthBasedOffset(2), 5)))
                 .expectNextCount(1).verifyComplete();
@@ -90,7 +95,8 @@ class BitReactiveCommandIntegrationTests extends BitCommandIntegrationTests {
     }
 
     @Test
-    void bitfieldIncrBy() {
+    @Override
+    protected void bitfieldIncrBy() {
 
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.set(signed(8), 0, 5).incrBy(1);
 
@@ -100,7 +106,8 @@ class BitReactiveCommandIntegrationTests extends BitCommandIntegrationTests {
     }
 
     @Test
-    void bitfieldOverflow() {
+    @Override
+    protected void bitfieldOverflow() {
 
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.overflow(FAIL).set(signed(8), 9, 5).incrBy(signed(8),
                 Integer.MAX_VALUE);

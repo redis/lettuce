@@ -170,10 +170,10 @@ class TsInfoValueParserUnitTests {
         return labels;
     }
 
-    // --- U11 ---------------------------------------------------------------------------------------------------------
+    // --- decoding ----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario U11: RESP2 flat list, a series with default options.
+     * RESP2 flat list, a series with default options.
      */
     @Test
     void resp2Defaults() {
@@ -181,7 +181,7 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11: RESP3 map, a series with default options.
+     * RESP3 map, a series with default options.
      */
     @Test
     void resp3Defaults() {
@@ -209,8 +209,8 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11: every option round-trips, with DEBUG chunks (RESP2 flat chunk arrays, {@code ignoreMaxValDiff} as bulk
-     * string; RESP3 chunk maps, {@code ignoreMaxValDiff} as double).
+     * Every option round-trips, with DEBUG chunks (RESP2 flat chunk arrays, {@code ignoreMaxValDiff} as bulk string; RESP3
+     * chunk maps, {@code ignoreMaxValDiff} as double).
      */
     @Test
     void optionsWithDebugBothProtocols() {
@@ -239,7 +239,7 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11: rules as list of 4-arrays (RESP2) and as map dest → 3-array (RESP3); DEBUG chunks under {@code Chunks}.
+     * Rules as list of 4-arrays (RESP2) and as map dest → 3-array (RESP3); DEBUG chunks under {@code Chunks}.
      */
     @Test
     void rulesAndChunksBothProtocols() {
@@ -272,7 +272,7 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11: a compaction destination reports its source key (bulk string on both protocols).
+     * A compaction destination reports its source key (bulk string on both protocols).
      */
     @Test
     void sourceKeyBothProtocols() {
@@ -282,7 +282,7 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11: a nil duplicate policy (older servers) gives {@code null}.
+     * A nil duplicate policy (older servers) gives {@code null}.
      */
     @Test
     void nilDuplicatePolicyIsNull() {
@@ -292,7 +292,7 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11: nil labels give an empty map, never {@code null}.
+     * Nil labels give an empty map, never {@code null}.
      */
     @Test
     void nilLabelsAreEmpty() {
@@ -305,7 +305,7 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11: the ignore fields are {@code null} when the server omits them.
+     * The ignore fields are {@code null} when the server omits them.
      */
     @Test
     void missingIgnoreFieldsAreNull() {
@@ -324,8 +324,8 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11: the TS.INFO page documents {@code bytesPerSample} as {@code "inf"} for a chunk with no samples; RESP3 sends
-     * it as a double.
+     * The TS.INFO page documents {@code bytesPerSample} as {@code "inf"} for a chunk with no samples; RESP3 sends it as a
+     * double.
      */
     @Test
     void bytesPerSampleInfinity() {
@@ -337,10 +337,10 @@ class TsInfoValueParserUnitTests {
         assertThat(parse(resp3).getChunks().get(0).getBytesPerSample()).isEqualTo(Double.POSITIVE_INFINITY);
     }
 
-    // --- U11b --------------------------------------------------------------------------------------------------------
+    // --- unknown values and raw info ---------------------------------------------------------------------------------
 
     /**
-     * Scenario U11b: unknown value-type names become raw values that keep the server's name.
+     * Unknown value-type names become raw values that keep the server's name.
      */
     @Test
     void unknownValuesBecomeRawValues() {
@@ -362,7 +362,7 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11b: a server name with a comma or a space doesn't fail decoding; it becomes a raw value kept as given.
+     * A server name with a comma or a space doesn't fail decoding; it becomes a raw value kept as given.
      */
     @Test
     void serverNamesWithCommaOrSpaceAreKept() {
@@ -380,7 +380,7 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11b: an unknown top-level field is ignored by the getters and present in {@code getRawInfo()}.
+     * An unknown top-level field is ignored by the getters and present in {@code getRawInfo()}.
      */
     @Test
     void unknownFieldOnlyInRawInfo() {
@@ -397,7 +397,7 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U11b / G07: {@code getRawInfo()} holds every field the server sent, under the server's names.
+     * {@code getRawInfo()} holds every field the server sent, under the server's names.
      */
     @Test
     void rawInfoHasEveryField() {
@@ -415,10 +415,10 @@ class TsInfoValueParserUnitTests {
         assertThat(parse(RESP2_DEFAULT).getRawInfo().get("totalSamples")).isEqualTo(0L);
     }
 
-    // --- U12 ---------------------------------------------------------------------------------------------------------
+    // --- RESP2 and RESP3 give equal models ---------------------------------------------------------------------------
 
     /**
-     * Scenario U12 (INFO): every RESP2/RESP3 pair produces equal models.
+     * INFO: every RESP2/RESP3 pair produces equal models.
      */
     @Test
     void resp2AndResp3AreEqual() {
@@ -435,7 +435,7 @@ class TsInfoValueParserUnitTests {
     }
 
     /**
-     * Scenario U12: different series are not equal.
+     * Different series are not equal.
      */
     @Test
     void differentSeriesAreNotEqual() {
