@@ -79,6 +79,7 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
  * @author Jongyeol Choi
  * @author Poorva Gokhale
  * @author Tihomir Mateev
+ * @author yuzhou
  * @since 3.0
  * @see ClientResources
  * @see DefaultClientResources
@@ -304,12 +305,14 @@ public abstract class AbstractRedisClient implements BaseRedisClient {
      * @throws RedisConnectionException in case of connection failures.
      * @since 4.4
      */
-    protected <T> T getConnection(ConnectionFuture<T> connectionFuture) {
+    protected <T extends AsyncCloseable> T getConnection(ConnectionFuture<T> connectionFuture) {
 
         try {
             return connectionFuture.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            // Do not cancel: a racy completion would drop the connection without a close hook.
+            Futures.closeWhenComplete(connectionFuture);
             throw RedisConnectionException.create(connectionFuture.getRemoteAddress(), e);
         } catch (Exception e) {
             throw RedisConnectionException.create(connectionFuture.getRemoteAddress(), Exceptions.unwrap(e));
@@ -326,12 +329,14 @@ public abstract class AbstractRedisClient implements BaseRedisClient {
      * @throws RedisConnectionException in case of connection failures.
      * @since 5.0
      */
-    protected <T> T getConnection(CompletableFuture<T> connectionFuture) {
+    protected <T extends AsyncCloseable> T getConnection(CompletableFuture<T> connectionFuture) {
 
         try {
             return connectionFuture.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            // Do not cancel: a racy completion would drop the connection without a close hook.
+            Futures.closeWhenComplete(connectionFuture);
             throw RedisConnectionException.create(e);
         } catch (Exception e) {
             throw RedisConnectionException.create(Exceptions.unwrap(e));
