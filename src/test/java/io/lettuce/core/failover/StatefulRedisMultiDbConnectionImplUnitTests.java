@@ -12,6 +12,8 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -761,6 +763,34 @@ class StatefulRedisMultiDbConnectionImplUnitTests {
             assertThat(connection.getEndpoints()).contains(newUri);
             verify(healthStatusManager).registerListener(eq(newUri), any());
             verify(newCircuitBreaker).addListener(any());
+        }
+
+        @Test
+        @DisplayName("Should close the added database when the connection is closed while it is being connected")
+        void shouldCloseAddedDatabaseWhenConnectionClosedWhileConnecting() throws Exception {
+            RedisURI newUri = RedisURI.create("redis://localhost:6382");
+            DatabaseConfig newConfig = DatabaseConfig.builder(newUri).weight(0.1f).build();
+            RedisDatabaseImpl<StatefulRedisConnection<String, String>> newDb = new RedisDatabaseImpl<>(newConfig, newConnection,
+                    newEndpoint, newCircuitBreaker, newHealthCheck);
+            when(newConnection.closeAsync()).thenReturn(CompletableFuture.completedFuture(null));
+
+            CompletableFuture<RedisDatabaseImpl<StatefulRedisConnection<String, String>>> pendingDatabase = new CompletableFuture<>();
+            CountDownLatch connecting = new CountDownLatch(1);
+            when(connectionFactory.createDatabaseAsync(eq(newConfig), eq(healthStatusManager))).thenAnswer(invocation -> {
+                connecting.countDown();
+                return pendingDatabase;
+            });
+
+            CompletableFuture<Void> addition = CompletableFuture.runAsync(() -> connection.addDatabase(newConfig));
+            assertThat(connecting.await(5, TimeUnit.SECONDS)).isTrue();
+
+            connection.close();
+            pendingDatabase.complete(newDb);
+
+            assertThatThrownBy(() -> addition.get(5, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
+                    .hasCauseInstanceOf(IllegalStateException.class).hasMessageContaining("connection is closed");
+            verify(newConnection).closeAsync();
+            assertThat(connection.getEndpoints()).doesNotContain(newUri);
         }
 
         @Test

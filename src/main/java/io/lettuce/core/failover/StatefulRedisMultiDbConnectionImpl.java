@@ -1064,19 +1064,31 @@ class StatefulRedisMultiDbConnectionImpl<C extends StatefulRedisConnection<K, V>
             // Create new database connection using the factory
             CompletableFuture<RedisDatabaseImpl<C>> databaseFuture = connectionFactory.createDatabaseAsync(databaseConfig,
                     healthStatusManager);
+            RedisDatabaseImpl<C> database;
             try {
-                RedisDatabaseImpl<C> database = databaseFuture.get();
-                databases.put(redisURI, database);
-
-                // Add listeners to the new connection if it's the current one
-                // (though it won't be current initially since we're just adding it)
-                database.getCircuitBreaker().addListener(circuitBreakerStateListener);
+                database = databaseFuture.get();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw RedisConnectionException.create(e);
             } catch (Exception e) {
                 throw RedisConnectionException.create(Exceptions.unwrap(e));
             }
+
+            databases.put(redisURI, database);
+            // closeAsync() does not take this lock, so it may have run while the database was connecting and missed it.
+            // closeAsync() writes closed before reading databases, and this thread writes databases before reading closed,
+            // so at least one side sees the other and the new database is always closed.
+            if (closed) {
+                databases.remove(redisURI);
+                healthStatusManager.unregisterListener(redisURI, healthStatusListener);
+                healthStatusManager.remove(redisURI);
+                database.closeAsync();
+                assertNotClosed("add");
+            }
+
+            // Add listeners to the new connection if it's the current one
+            // (though it won't be current initially since we're just adding it)
+            database.getCircuitBreaker().addListener(circuitBreakerStateListener);
         });
 
     }
