@@ -28,7 +28,6 @@ import io.lettuce.core.protocol.RedisCommand
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.reactive.asFlow
-import kotlinx.coroutines.reactive.awaitFirst
 import kotlinx.coroutines.reactive.awaitFirstOrElse
 import kotlinx.coroutines.reactive.awaitFirstOrNull
 
@@ -67,8 +66,8 @@ internal class RedisAclCoroutinesCommandsImpl<K : Any, V : Any>(internal val ops
     override suspend fun aclGenpass(bits: Int): String? =
         ops.aclGenpass(bits).awaitFirstOrNull()
 
-    override suspend fun aclGetuser(username: String): List<Any> =
-        ops.aclGetuser(username).awaitFirst()
+    override suspend fun aclGetuser(username: String): List<Any>? =
+        ops.aclGetuser(username).awaitFirstOrNull()?.takeUnless { it.size == 1 && it[0] == null }
 
     override fun aclList(): Flow<String> = ops.aclList().asFlow()
 

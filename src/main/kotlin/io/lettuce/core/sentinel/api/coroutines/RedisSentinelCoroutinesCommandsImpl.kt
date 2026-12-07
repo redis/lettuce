@@ -43,8 +43,8 @@ import java.net.SocketAddress
  */
 internal class RedisSentinelCoroutinesCommandsImpl<K : Any, V : Any>(internal val ops: RedisSentinelReactiveCommands<K, V>) : RedisSentinelCoroutinesCommands<K, V> {
 
-    override suspend fun getMasterAddrByName(key: K): SocketAddress =
-        ops.getMasterAddrByName(key).awaitLast()
+    override suspend fun getMasterAddrByName(key: K): SocketAddress? =
+        ops.getMasterAddrByName(key).awaitFirstOrNull()
 
     override suspend fun masters(): List<Map<K, V>> = ops.masters().asFlow().toList()
 

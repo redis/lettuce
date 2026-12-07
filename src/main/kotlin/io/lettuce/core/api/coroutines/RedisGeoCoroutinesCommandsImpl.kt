@@ -70,8 +70,8 @@ internal class RedisGeoCoroutinesCommandsImpl<K : Any, V : Any>(internal val ops
         vararg values: GeoValue<V>
     ): Long? = ops.geoadd(key, args, *values).awaitFirstOrNull()
 
-    override suspend fun geopos(key: K, vararg members: V): List<GeoCoordinates> =
-        ops.geopos(key, *members).map { it.value }.asFlow().toList()
+    override suspend fun geopos(key: K, vararg members: V): List<GeoCoordinates?> =
+        ops.geopos(key, *members).asFlow().toList().map { it.getValueOrElse(null) }
 
     override suspend fun geodist(key: K, from: V, to: V, unit: GeoArgs.Unit): Double? =
         ops.geodist(key, from, to, unit).awaitFirstOrNull()

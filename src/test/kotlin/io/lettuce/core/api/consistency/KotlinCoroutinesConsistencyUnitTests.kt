@@ -258,8 +258,7 @@ class KotlinCoroutinesConsistencyUnitTests {
         if (syncReturn == "Void" || syncReturn.startsWith("List<") || syncReturn.startsWith("Set<")) {
             return false
         }
-        return !KnownApiDeviations.contains(KnownKotlinApiDeviations.NON_NULLABLE_RESULT, syncMethod, syncGroup) &&
-            !KnownApiDeviations.contains(KnownKotlinApiDeviations.UNSOUND_NON_NULLABLE_RESULT, syncMethod, syncGroup)
+        return !KnownApiDeviations.contains(KnownKotlinApiDeviations.NON_NULLABLE_RESULT, syncMethod, syncGroup)
     }
 
     /**

@@ -39,26 +39,26 @@ internal class RedisBloomFilterCoroutinesCommandsImpl<K : Any, V : Any>(
     override suspend fun bfInfo(key: K): BfInfoValue? =
         ops.bfInfo(key).awaitFirstOrNull()
 
-    override suspend fun bfInsert(key: K, value: V): List<Boolean> =
+    override suspend fun bfInsert(key: K, value: V): List<Boolean?> =
         ops.bfInsert(key, value).asFlow().toList().map { it.getValueOrElse(null) }
 
-    override suspend fun bfInsert(key: K, insertArgs: BfInsertArgs, value: V): List<Boolean> =
+    override suspend fun bfInsert(key: K, insertArgs: BfInsertArgs, value: V): List<Boolean?> =
         ops.bfInsert(key, insertArgs, value).asFlow().toList().map { it.getValueOrElse(null) }
 
-    override suspend fun bfInsert(key: K, vararg values: V): List<Boolean> =
+    override suspend fun bfInsert(key: K, vararg values: V): List<Boolean?> =
         ops.bfInsert(key, *values).asFlow().toList().map { it.getValueOrElse(null) }
 
     override suspend fun bfInsert(
         key: K,
         insertArgs: BfInsertArgs,
         vararg values: V
-    ): List<Boolean> =
+    ): List<Boolean?> =
         ops.bfInsert(key, insertArgs, *values).asFlow().toList().map { it.getValueOrElse(null) }
 
     override suspend fun bfLoadChunk(key: K, iterator: Long, data: ByteArray): String? =
         ops.bfLoadChunk(key, iterator, data).awaitFirstOrNull()
 
-    override suspend fun bfMAdd(key: K, vararg values: V): List<Boolean> =
+    override suspend fun bfMAdd(key: K, vararg values: V): List<Boolean?> =
         ops.bfMAdd(key, *values).asFlow().toList().map { it.getValueOrElse(null) }
 
     override suspend fun bfMExists(key: K, vararg values: V): List<Boolean> =

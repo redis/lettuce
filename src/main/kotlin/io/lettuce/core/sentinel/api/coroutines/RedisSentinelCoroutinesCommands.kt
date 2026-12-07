@@ -42,9 +42,9 @@ interface RedisSentinelCoroutinesCommands<K : Any, V : Any> {
      * Return the ip and port number of the master with that name.
      *
      * @param key the key.
-     * @return SocketAddress.
+     * @return SocketAddress, or `null` if the master is not known to Sentinel.
      */
-    suspend fun getMasterAddrByName(key: K): SocketAddress
+    suspend fun getMasterAddrByName(key: K): SocketAddress?
 
     /**
      * Enumerates all the monitored masters and their states.
