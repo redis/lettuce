@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.MaintNotificationsConfig;
-import io.lettuce.core.RedisChannelWriter;
 import io.lettuce.core.api.push.PushListener;
 import io.lettuce.core.api.push.PushMessage;
 import io.lettuce.core.codec.StringCodec;
@@ -47,37 +46,20 @@ class MaintenanceEventDispatcherUnitTests {
     private final MaintenanceAwareComponent second = mock(MaintenanceAwareComponent.class);
 
     @Test
-    void shouldRegisterWithPushHandlerWhenEnabled() {
+    void shouldBeSupportedWhenMaintenanceNotificationsAreEnabled() {
+
+        assertThat(MaintenanceEventDispatcher.isSupported(options(MaintNotificationsConfig.enabled()))).isTrue();
+        assertThat(MaintenanceEventDispatcher.isSupported(options(MaintNotificationsConfig.disabled()))).isFalse();
+    }
+
+    @Test
+    void shouldRegisterWithPushHandler() {
 
         PushHandler pushHandler = pushHandler();
 
-        MaintenanceEventDispatcher created = MaintenanceEventDispatcher.create(options(MaintNotificationsConfig.enabled()),
-                pushHandler);
+        MaintenanceEventDispatcher created = MaintenanceEventDispatcher.create(pushHandler);
 
         assertThat(pushHandler.getPushListeners()).containsExactly(created);
-    }
-
-    @Test
-    void shouldNotCreateDispatcherWhenDisabled() {
-
-        PushHandler pushHandler = pushHandler();
-
-        assertThat(MaintenanceEventDispatcher.create(options(MaintNotificationsConfig.disabled()), pushHandler)).isNull();
-        assertThat(pushHandler.getPushListeners()).isEmpty();
-    }
-
-    @Test
-    void shouldAddMaintenanceAwareWriterOnly() {
-
-        MaintenanceAwareExpiryWriter aware = mock(MaintenanceAwareExpiryWriter.class);
-
-        MaintenanceEventDispatcher.addListener(dispatcher, mock(RedisChannelWriter.class));
-        MaintenanceEventDispatcher.addListener(dispatcher, aware);
-        MaintenanceEventDispatcher.addListener(null, aware);
-
-        dispatcher.onPushMessage(push("MIGRATED", 1L, bytes("1")));
-
-        verify(aware).onMigrateCompleted("1");
     }
 
     @Test

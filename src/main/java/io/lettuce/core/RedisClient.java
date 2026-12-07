@@ -46,6 +46,7 @@ import io.lettuce.core.masterreplica.MasterReplica;
 import io.lettuce.core.protocol.CommandExpiryWriter;
 import io.lettuce.core.protocol.CommandHandler;
 import io.lettuce.core.protocol.DefaultEndpoint;
+import io.lettuce.core.protocol.MaintenanceAwareComponent;
 import io.lettuce.core.protocol.MaintenanceEventDispatcher;
 import io.lettuce.core.protocol.Endpoint;
 import io.lettuce.core.protocol.PushHandler;
@@ -277,12 +278,16 @@ public class RedisClient extends AbstractRedisClient {
         logger.debug("Trying to get a Redis connection for: {}", redisURI);
 
         DefaultEndpoint endpoint = createEndpoint();
-        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.create(getOptions(), endpoint);
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getOptions(), getResources());
-            MaintenanceEventDispatcher.addListener(dispatcher, writer);
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -415,12 +420,16 @@ public class RedisClient extends AbstractRedisClient {
         checkValidRedisURI(redisURI);
 
         PubSubEndpoint<K, V> endpoint = createPubSubEndpoint();
-        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.create(getOptions(), endpoint);
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getOptions(), getResources());
-            MaintenanceEventDispatcher.addListener(dispatcher, writer);
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -579,12 +588,16 @@ public class RedisClient extends AbstractRedisClient {
         connectionBuilder.clientResources(getResources());
 
         DefaultEndpoint endpoint = createEndpoint();
-        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.create(getOptions(), endpoint);
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getOptions(), getResources());
-            MaintenanceEventDispatcher.addListener(dispatcher, writer);
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {

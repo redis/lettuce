@@ -12,7 +12,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 import io.lettuce.core.ClientOptions;
-import io.lettuce.core.RedisChannelWriter;
 import io.lettuce.core.api.push.PushListener;
 import io.lettuce.core.api.push.PushMessage;
 import io.lettuce.core.protocol.MaintenanceNotification.Moving;
@@ -43,34 +42,26 @@ public class MaintenanceEventDispatcher implements PushListener {
     private final CopyOnWriteArrayList<MaintenanceAwareComponent> listeners = new CopyOnWriteArrayList<>();
 
     /**
-     * Create the dispatcher of a connection and register it with the connection's endpoint.
+     * Check whether {@link ClientOptions} is configured to receive maintenance notifications.
      *
      * @param clientOptions the client options
-     * @param pushHandler the endpoint of the connection
-     * @return the dispatcher, or {@code null} if maintenance notifications are disabled
+     * @return {@code true} if maintenance notifications are enabled
      */
-    public static MaintenanceEventDispatcher create(ClientOptions clientOptions, PushHandler pushHandler) {
+    public static boolean isSupported(ClientOptions clientOptions) {
+        return clientOptions.getMaintNotificationsConfig().maintNotificationsEnabled();
+    }
 
-        if (!clientOptions.getMaintNotificationsConfig().maintNotificationsEnabled()) {
-            return null;
-        }
+    /**
+     * Create the dispatcher of a connection and register it with the connection's endpoint.
+     *
+     * @param pushHandler the endpoint of the connection
+     * @return the dispatcher
+     */
+    public static MaintenanceEventDispatcher create(PushHandler pushHandler) {
 
         MaintenanceEventDispatcher dispatcher = new MaintenanceEventDispatcher();
         pushHandler.addListener(dispatcher);
         return dispatcher;
-    }
-
-    /**
-     * Add a channel writer as listener if it is a {@link MaintenanceAwareComponent}.
-     *
-     * @param dispatcher the dispatcher of the connection, may be {@code null}
-     * @param writer the writer of the connection
-     */
-    public static void addListener(MaintenanceEventDispatcher dispatcher, RedisChannelWriter writer) {
-
-        if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
-            dispatcher.addListener((MaintenanceAwareComponent) writer);
-        }
     }
 
     /**

@@ -64,6 +64,7 @@ import io.lettuce.core.output.KeyValueStreamingChannel;
 import io.lettuce.core.protocol.CommandExpiryWriter;
 import io.lettuce.core.protocol.CommandHandler;
 import io.lettuce.core.protocol.DefaultEndpoint;
+import io.lettuce.core.protocol.MaintenanceAwareComponent;
 import io.lettuce.core.protocol.MaintenanceEventDispatcher;
 import io.lettuce.core.protocol.PushHandler;
 import io.lettuce.core.pubsub.PubSubCommandHandler;
@@ -545,12 +546,16 @@ public class RedisClusterClient extends AbstractRedisClient {
 
         ClusterNodeEndpoint endpoint = new ClusterNodeEndpoint(getClusterClientOptions(), getResources(), clusterWriter);
 
-        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.create(getClusterClientOptions(), endpoint);
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getClusterClientOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getClusterClientOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getClusterClientOptions(), getResources());
-            MaintenanceEventDispatcher.addListener(dispatcher, writer);
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -633,12 +638,16 @@ public class RedisClusterClient extends AbstractRedisClient {
 
         PubSubEndpoint<K, V> endpoint = new PubSubEndpoint<>(getClusterClientOptions(), getResources());
 
-        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.create(getClusterClientOptions(), endpoint);
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getClusterClientOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getClusterClientOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getClusterClientOptions(), getResources());
-            MaintenanceEventDispatcher.addListener(dispatcher, writer);
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -681,12 +690,16 @@ public class RedisClusterClient extends AbstractRedisClient {
         logger.debug("connectCluster(" + initialUris + ")");
 
         DefaultEndpoint endpoint = new DefaultEndpoint(getClusterClientOptions(), getResources());
-        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.create(getClusterClientOptions(), endpoint);
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getClusterClientOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getClusterClientOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getClusterClientOptions(), getResources());
-            MaintenanceEventDispatcher.addListener(dispatcher, writer);
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -809,12 +822,16 @@ public class RedisClusterClient extends AbstractRedisClient {
         logger.debug("connectClusterPubSub(" + initialUris + ")");
 
         PubSubClusterEndpoint<K, V> endpoint = new PubSubClusterEndpoint<>(getClusterClientOptions(), getResources());
-        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.create(getClusterClientOptions(), endpoint);
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getClusterClientOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getClusterClientOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getClusterClientOptions(), getResources());
-            MaintenanceEventDispatcher.addListener(dispatcher, writer);
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
