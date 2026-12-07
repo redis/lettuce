@@ -204,6 +204,48 @@ class RedisURIUnitTests {
     }
 
     @Test
+    void ipv6HostToStringAndToUri() {
+
+        RedisURI redisURI = RedisURI.create("redis://[::1]:6380/1");
+
+        assertThat(redisURI).hasToString("redis://[::1]:6380/1");
+
+        RedisURI parsed = RedisURI.create(redisURI.toURI());
+        assertThat(parsed.getHost()).isEqualTo("[::1]");
+        assertThat(parsed.getPort()).isEqualTo(6380);
+        assertThat(parsed.getDatabase()).isEqualTo(1);
+    }
+
+    @Test
+    void ipv6HostWithoutBracketsToStringAndToUri() {
+
+        RedisURI redisURI = RedisURI.Builder.redis("2001:db8::1", 6380).build();
+
+        assertThat(redisURI).hasToString("redis://[2001:db8::1]:6380");
+
+        RedisURI parsed = RedisURI.create(redisURI.toURI());
+        assertThat(parsed.getHost()).isEqualTo("[2001:db8::1]");
+        assertThat(parsed.getPort()).isEqualTo(6380);
+    }
+
+    @Test
+    void ipv6HostWithZoneIdToUri() {
+
+        RedisURI redisURI = RedisURI.Builder.redis("fe80::1%eth0", 6380).build();
+
+        assertThat(redisURI).hasToString("redis://[fe80::1%25eth0]:6380");
+        assertThat(RedisURI.create(redisURI.toURI()).getPort()).isEqualTo(6380);
+    }
+
+    @Test
+    void ipv6SentinelHostToString() {
+
+        RedisURI redisURI = RedisURI.Builder.sentinel("::1", 26380, "mymaster").build();
+
+        assertThat(redisURI).hasToString("redis-sentinel://[::1]:26380?sentinelMasterId=mymaster");
+    }
+
+    @Test
     void sentinelEqualsTest() {
 
         RedisURI redisURI1 = RedisURI.create("redis-sentinel://auth@h1:222,h2,h3:1234/5?sentinelMasterId=masterId");

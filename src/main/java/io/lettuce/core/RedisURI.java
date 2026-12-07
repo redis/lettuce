@@ -981,7 +981,7 @@ public class RedisURI implements Serializable, ConnectionPoint {
             if (host.contains(",")) {
                 authority = host;
             } else {
-                authority = urlEncode(host) + getPortPart(port, scheme);
+                authority = renderHost(host) + getPortPart(port, scheme);
             }
         }
 
@@ -992,7 +992,7 @@ public class RedisURI implements Serializable, ConnectionPoint {
                     return String.format("[Socket %s]", redisURI.getSocket());
                 }
 
-                return urlEncode(redisURI.getHost()) + getPortPart(redisURI.getPort(), scheme);
+                return renderHost(redisURI.getHost()) + getPortPart(redisURI.getPort(), scheme);
             }).collect(Collectors.joining(","));
         }
 
@@ -1114,6 +1114,23 @@ public class RedisURI implements Serializable, ConnectionPoint {
             }
         }
         return scheme;
+    }
+
+    /**
+     * Render a host for the authority part of a URI. IPv6 literals are enclosed in square brackets and not URL-encoded, so that
+     * the rendered URI can be parsed back with the same host and port.
+     */
+    private static String renderHost(String host) {
+
+        if (host.indexOf(':') == -1) {
+            return urlEncode(host);
+        }
+
+        if (host.startsWith("[")) {
+            return host;
+        }
+
+        return "[" + host.replace("%", "%25") + "]";
     }
 
     /**
