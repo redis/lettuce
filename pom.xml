@@ -832,11 +832,6 @@
                     <jvmTarget>1.8</jvmTarget>
                     <languageVersion>2.2</languageVersion>
                     <apiVersion>2.2</apiVersion>
-                    <args>
-                        <arg>-Xopt-in=kotlin.RequiresOptIn</arg>
-                        <arg>-Xopt-in=io.lettuce.core.ExperimentalLettuceCoroutinesApi
-                        </arg>
-                    </args>
                 </configuration>
                 <executions>
                     <execution>

@@ -25,9 +25,10 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 
 /**
- * Verify that the Kotlin coroutine command interfaces mirror the sync interfaces: every sync method (except deprecated,
- * streaming-channel and explicitly skipped methods) must exist as a `suspend fun`, or as a plain function when it is
- * non-suspendable or returns a [Flow], with the sync parameter and result types translated to their Kotlin counterparts.
+ * Verify that the Kotlin coroutine command interfaces mirror the sync interfaces: every sync method (except streaming-channel
+ * methods, explicitly skipped methods and the deprecated methods in [KnownKotlinApiDeviations.OMITTED_DEPRECATED]) must exist
+ * as a `suspend fun`, or as a plain function when it is non-suspendable or returns a [Flow], with the sync parameter and
+ * result types translated to their Kotlin counterparts, and must be `@Deprecated` exactly when the sync method is.
  *
  * Comparison is textual over a canonical rendering ([canonical]) that folds the differences the two languages express
  * differently — boxing (`Long` / `long`), arrays (`Array<out K>` / `K[]`), variance (`out K` / `? extends K`) and
@@ -39,7 +40,6 @@ import org.junit.jupiter.params.provider.EnumSource
  * [KnownKotlinApiDeviations] has gone stale — the coroutine counterparts of `AggregateInterfaceConsistencyUnitTests` and
  * `DeviationTableStalenessUnitTests`, kept here so the Java test sources stay free of compile-time references to Kotlin types.
  */
-@OptIn(io.lettuce.core.ExperimentalLettuceCoroutinesApi::class)
 @Tag(UNIT_TEST)
 class KotlinCoroutinesConsistencyUnitTests {
 
@@ -204,6 +204,9 @@ class KotlinCoroutinesConsistencyUnitTests {
         softly.assertThat(parameterSignature(function)).describedAs("parameter types of %s", description)
             .isEqualTo(parameterSignature(syncMethod))
 
+        softly.assertThat(isDeprecated(function)).describedAs("@Deprecated on %s", description)
+            .isEqualTo(syncMethod.isAnnotationPresent(java.lang.Deprecated::class.java))
+
         if (expectFlow) {
             softly.assertThat(function.returnType.classifier).describedAs("return type of %s", description)
                 .isEqualTo(Flow::class)
@@ -279,6 +282,10 @@ class KotlinCoroutinesConsistencyUnitTests {
         return canonical(element)
     }
 
+    private fun isDeprecated(function: KFunction<*>): Boolean =
+        function.annotations.any { it is Deprecated } ||
+            function.javaMethod?.isAnnotationPresent(java.lang.Deprecated::class.java) == true
+
     private fun isSkippedOnCoroutinesApi(syncMethod: Method, syncGroup: Class<*>): Boolean {
 
         if (KnownApiDeviations.contains(KnownKotlinApiDeviations.SKIP, syncMethod, syncGroup)) {
@@ -288,7 +295,7 @@ class KotlinCoroutinesConsistencyUnitTests {
             return true
         }
         return syncMethod.isAnnotationPresent(java.lang.Deprecated::class.java) &&
-            !KnownApiDeviations.contains(KnownKotlinApiDeviations.KEEP_DEPRECATED, syncMethod, syncGroup)
+            KnownApiDeviations.contains(KnownKotlinApiDeviations.OMITTED_DEPRECATED, syncMethod, syncGroup)
     }
 
     /**
