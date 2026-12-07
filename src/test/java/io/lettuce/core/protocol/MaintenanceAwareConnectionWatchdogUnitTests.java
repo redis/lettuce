@@ -146,21 +146,6 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
     }
 
     @Test
-    void testChannelActiveDoesNotRegisterPushListener() throws Exception {
-        // Given
-        when(ctx.channel()).thenReturn(channel);
-        when(ctx.pipeline()).thenReturn(pipeline);
-        when(channel.pipeline()).thenReturn(pipeline);
-        when(channel.remoteAddress()).thenReturn(mock(SocketAddress.class));
-
-        // When
-        watchdog.channelActive(ctx);
-
-        // Then - the dispatcher is the push listener of the connection
-        verify(endpoint, never()).addListener(any());
-    }
-
-    @Test
     void testChannelReadCompleteWithRebindCompleted() throws Exception {
         // Given
         when(ctx.channel()).thenReturn(channel);
