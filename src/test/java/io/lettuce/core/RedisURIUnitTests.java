@@ -231,10 +231,26 @@ class RedisURIUnitTests {
     @Test
     void ipv6HostWithZoneIdToUri() {
 
+        RedisURI redisURI = RedisURI.create("redis://[fe80::1%eth0]:6380");
+
+        assertThat(redisURI).hasToString("redis://[fe80::1%eth0]:6380");
+
+        RedisURI parsed = RedisURI.create(redisURI.toURI());
+        assertThat(parsed.getHost()).isEqualTo(redisURI.getHost()).isEqualTo("[fe80::1%eth0]");
+        assertThat(parsed.getPort()).isEqualTo(6380);
+    }
+
+    @Test
+    void ipv6HostWithZoneIdWithoutBracketsToUri() {
+
         RedisURI redisURI = RedisURI.Builder.redis("fe80::1%eth0", 6380).build();
 
-        assertThat(redisURI).hasToString("redis://[fe80::1%25eth0]:6380");
-        assertThat(RedisURI.create(redisURI.toURI()).getPort()).isEqualTo(6380);
+        RedisURI parsed = RedisURI.create(redisURI.toURI());
+        assertThat(parsed.getHost()).isEqualTo("[fe80::1%eth0]");
+        assertThat(parsed.getPort()).isEqualTo(6380);
+
+        redisURI = RedisURI.Builder.redis("fe80::1%1").build();
+        assertThat(RedisURI.create(redisURI.toURI()).getHost()).isEqualTo("[fe80::1%1]");
     }
 
     @Test
@@ -243,6 +259,41 @@ class RedisURIUnitTests {
         RedisURI redisURI = RedisURI.Builder.sentinel("::1", 26380, "mymaster").build();
 
         assertThat(redisURI).hasToString("redis-sentinel://[::1]:26380?sentinelMasterId=mymaster");
+    }
+
+    @Test
+    void ipv6MultipleSentinelHostsToUri() {
+
+        RedisURI redisURI = RedisURI.Builder.sentinel("::1", "mymaster").withSentinel("::2").build();
+
+        RedisURI parsed = RedisURI.create(redisURI.toURI());
+        assertThat(parsed.getSentinels()).extracting(RedisURI::getHost).containsExactly("::1", "::2");
+        assertThat(parsed.getSentinels()).extracting(RedisURI::getPort).containsExactly(26379, 26379);
+
+        parsed = RedisURI.create(redisURI.toString());
+        assertThat(parsed.getSentinels()).extracting(RedisURI::getHost).containsExactly("::1", "::2");
+    }
+
+    @Test
+    void ipv6MultipleSentinelHostsWithPortsToUri() {
+
+        RedisURI redisURI = RedisURI.Builder.sentinel("[::1]", 26380, "mymaster").withSentinel("::2", 26381).build();
+
+        RedisURI parsed = RedisURI.create(redisURI.toURI());
+        assertThat(parsed.getSentinels()).extracting(RedisURI::getHost).containsExactly("::1", "::2");
+        assertThat(parsed.getSentinels()).extracting(RedisURI::getPort).containsExactly(26380, 26381);
+    }
+
+    @Test
+    void mixedIpv4AndIpv6SentinelHostsToUri() {
+
+        RedisURI redisURI = RedisURI.Builder.sentinel("10.0.0.1", 26380, "mymaster").withSentinel("::2")
+                .withSentinel("host3", 26382).withSentinel("fe80::1%eth0", 26383).build();
+
+        RedisURI parsed = RedisURI.create(redisURI.toURI());
+        assertThat(parsed.getSentinels()).extracting(RedisURI::getHost).containsExactly("10.0.0.1", "::2", "host3",
+                "fe80::1%eth0");
+        assertThat(parsed.getSentinels()).extracting(RedisURI::getPort).containsExactly(26380, 26379, 26382, 26383);
     }
 
     @Test

@@ -981,18 +981,20 @@ public class RedisURI implements Serializable, ConnectionPoint {
             if (host.contains(",")) {
                 authority = host;
             } else {
-                authority = renderHost(host) + getPortPart(port, scheme);
+                authority = renderHost(host, false) + getPortPart(port, scheme);
             }
         }
 
         if (!sentinels.isEmpty()) {
+
+            boolean multiNode = sentinels.size() > 1;
 
             authority = sentinels.stream().map(redisURI -> {
                 if (LettuceStrings.isNotEmpty(redisURI.getSocket())) {
                     return String.format("[Socket %s]", redisURI.getSocket());
                 }
 
-                return renderHost(redisURI.getHost()) + getPortPart(redisURI.getPort(), scheme);
+                return renderHost(redisURI.getHost(), multiNode) + getPortPart(redisURI.getPort(), scheme);
             }).collect(Collectors.joining(","));
         }
 
@@ -1119,18 +1121,27 @@ public class RedisURI implements Serializable, ConnectionPoint {
     /**
      * Render a host for the authority part of a URI. IPv6 literals are enclosed in square brackets and not URL-encoded, so that
      * the rendered URI can be parsed back with the same host and port.
+     * <p>
+     * An authority with multiple comma-separated nodes is not a valid server-based authority, so {@link URI} parses it as a
+     * registry-based authority. There, the brackets of an IPv6 literal must be escaped, and a zone ID's {@code %} as well. The
+     * escapes are decoded again by {@link URI#getAuthority()}.
+     *
+     * @param host the host to render.
+     * @param multiNode whether the authority consists of multiple nodes.
      */
-    private static String renderHost(String host) {
+    private static String renderHost(String host, boolean multiNode) {
 
         if (host.indexOf(':') == -1) {
             return urlEncode(host);
         }
 
-        if (host.startsWith("[")) {
-            return host;
+        String literal = host.startsWith("[") && host.endsWith("]") ? host : "[" + host + "]";
+
+        if (!multiNode) {
+            return literal;
         }
 
-        return "[" + host.replace("%", "%25") + "]";
+        return "%5B" + literal.substring(1, literal.length() - 1).replace("%", "%25") + "%5D";
     }
 
     /**
