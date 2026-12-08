@@ -95,6 +95,8 @@ internal class RedisStreamCoroutinesCommandsImpl<K : Any, V : Any>(internal val 
 
     override suspend fun xgroupSetid(streamOffset: StreamOffset<K>, group: K): String? = ops.xgroupSetid(streamOffset, group).awaitFirstOrNull()
 
+    override suspend fun xgroupSetid(streamOffset: StreamOffset<K>, group: K, entriesRead: Long): String? = ops.xgroupSetid(streamOffset, group, entriesRead).awaitFirstOrNull()
+
     override suspend fun xinfoStream(key: K): List<Any> = ops.xinfoStream(key).asFlow().toList()
 
     override suspend fun xinfoGroups(key: K): List<Any> = ops.xinfoGroups(key).asFlow().toList()
