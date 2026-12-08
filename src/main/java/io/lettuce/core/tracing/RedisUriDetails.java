@@ -8,11 +8,7 @@ package io.lettuce.core.tracing;
 
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.util.concurrent.CompletableFuture;
 
-import io.lettuce.core.CredentialsProvider;
-import io.lettuce.core.RedisCredentials;
-import io.lettuce.core.RedisCredentialsProvider;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.internal.LettuceStrings;
 
@@ -36,30 +32,22 @@ final class RedisUriDetails {
     }
 
     /**
-     * Create {@link RedisUriDetails} from a {@link RedisURI}.
-     *
-     * @param redisURI the {@link RedisURI}, can be {@code null}.
-     * @return the {@link RedisUriDetails} or {@code null} if {@code redisURI} is {@code null}.
-     */
-    static RedisUriDetails from(RedisURI redisURI) {
-        return from(redisURI, null);
-    }
-
-    /**
-     * Create {@link RedisUriDetails} from a {@link RedisURI} and the remote address of the connection. If the remote address is
-     * an {@link InetSocketAddress}, the URI is rendered with its host and port.
+     * Create {@link RedisUriDetails} from a {@link RedisURI}, the remote address of the connection and the username used to
+     * authenticate the connection. If the remote address is an {@link InetSocketAddress}, the URI is rendered with its host and
+     * port. The credentials provider of the {@link RedisURI} is not used.
      *
      * @param redisURI the {@link RedisURI}, can be {@code null}.
      * @param remoteAddress the remote address of the connection, can be {@code null}.
+     * @param username the username used to authenticate the connection, can be {@code null}.
      * @return the {@link RedisUriDetails} or {@code null} if {@code redisURI} is {@code null}.
      */
-    static RedisUriDetails from(RedisURI redisURI, SocketAddress remoteAddress) {
+    static RedisUriDetails from(RedisURI redisURI, SocketAddress remoteAddress, String username) {
 
         if (redisURI == null) {
             return null;
         }
 
-        return new RedisUriDetails(Integer.toString(redisURI.getDatabase()), getUsername(redisURI),
+        return new RedisUriDetails(Integer.toString(redisURI.getDatabase()), LettuceStrings.isEmpty(username) ? null : username,
                 getUrl(redisURI, remoteAddress));
     }
 
@@ -71,7 +59,7 @@ final class RedisUriDetails {
     }
 
     /**
-     * @return the username or {@code null} if the username is not available without waiting for the credentials provider.
+     * @return the username used to authenticate the connection or {@code null}.
      */
     String getUsername() {
         return username;
@@ -82,43 +70,6 @@ final class RedisUriDetails {
      */
     String getUrl() {
         return url;
-    }
-
-    private static String getUsername(RedisURI redisURI) {
-
-        CredentialsProvider credentialsProvider = redisURI.getCredentialsProviderAsync();
-
-        RedisCredentials credentials;
-
-        try {
-            if (credentialsProvider instanceof RedisCredentialsProvider.ImmediateRedisCredentialsProvider) {
-                credentials = ((RedisCredentialsProvider.ImmediateRedisCredentialsProvider) credentialsProvider)
-                        .resolveCredentialsNow();
-            } else if (credentialsProvider instanceof CredentialsProvider.ImmediateCredentialsProvider) {
-                credentials = ((CredentialsProvider.ImmediateCredentialsProvider) credentialsProvider).resolveCredentialsNow();
-            } else if (credentialsProvider == null || credentialsProvider instanceof RedisCredentialsProvider) {
-                // resolving a reactive provider subscribes to its Mono, which can block the event loop
-                return null;
-            } else {
-                // only use credentials that are available right away, don't wait for asynchronous providers
-                CompletableFuture<RedisCredentials> future = credentialsProvider.resolveCredentialsAsync()
-                        .toCompletableFuture();
-
-                if (!future.isDone() || future.isCompletedExceptionally()) {
-                    return null;
-                }
-
-                credentials = future.getNow(null);
-            }
-        } catch (RuntimeException e) {
-            return null;
-        }
-
-        if (credentials == null || !credentials.hasUsername() || LettuceStrings.isEmpty(credentials.getUsername())) {
-            return null;
-        }
-
-        return credentials.getUsername();
     }
 
     private static String getUrl(RedisURI redisURI, SocketAddress remoteAddress) {

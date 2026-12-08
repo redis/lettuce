@@ -516,7 +516,12 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
             RedisURI redisURI = channel.attr(ConnectionBuilder.REDIS_URI_INSTANCE).get();
 
             if (redisURI != null) {
-                return tracing.createEndpoint(channel.remoteAddress(), redisURI);
+
+                String username = channel.hasAttr(ConnectionBuilder.HANDSHAKE_USERNAME)
+                        ? channel.attr(ConnectionBuilder.HANDSHAKE_USERNAME).get()
+                        : null;
+
+                return tracing.createEndpoint(channel.remoteAddress(), redisURI, username);
             }
         }
 

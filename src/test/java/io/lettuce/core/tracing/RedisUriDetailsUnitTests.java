@@ -32,7 +32,7 @@ class RedisUriDetailsUnitTests {
 
     @Test
     void shouldReturnNullWithoutRedisUri() {
-        assertThat(RedisUriDetails.from(null)).isNull();
+        assertThat(RedisUriDetails.from(null, null, null)).isNull();
     }
 
     @Test
@@ -41,7 +41,7 @@ class RedisUriDetailsUnitTests {
         RedisURI redisURI = RedisURI.Builder.socket("/tmp/redis.sock").withDatabase(2).withAuthentication("alice", "secret")
                 .build();
 
-        RedisUriDetails details = RedisUriDetails.from(redisURI);
+        RedisUriDetails details = RedisUriDetails.from(redisURI, null, "alice");
 
         assertThat(details.getDatabase()).isEqualTo("2");
         assertThat(details.getUsername()).isEqualTo("alice");
@@ -54,7 +54,7 @@ class RedisUriDetailsUnitTests {
         RedisURI redisURI = RedisURI.Builder.sentinel("host1", 26379, "mymaster").withSentinel("host2", 26380)
                 .withPassword("secret".toCharArray()).withDatabase(1).build();
 
-        RedisUriDetails details = RedisUriDetails.from(redisURI);
+        RedisUriDetails details = RedisUriDetails.from(redisURI, null, null);
 
         assertThat(details.getDatabase()).isEqualTo("1");
         assertThat(details.getUsername()).isNull();
@@ -62,58 +62,53 @@ class RedisUriDetailsUnitTests {
     }
 
     @Test
-    void shouldIgnoreFailingCredentialsProvider() {
+    void shouldIgnoreEmptyUsername() {
 
-        CredentialsProvider failed = () -> {
-            CompletableFuture<RedisCredentials> future = new CompletableFuture<>();
-            future.completeExceptionally(new IllegalStateException("no credentials"));
-            return future;
-        };
-        CredentialsProvider throwing = () -> {
-            throw new IllegalStateException("no credentials");
-        };
+        RedisURI redisURI = RedisURI.create("redis://localhost");
 
-        assertThat(
-                RedisUriDetails.from(RedisURI.builder().withHost("localhost").withAuthentication(failed).build()).getUsername())
-                        .isNull();
-        assertThat(RedisUriDetails.from(RedisURI.builder().withHost("localhost").withAuthentication(throwing).build())
-                .getUsername()).isNull();
-    }
-
-    @Test
-    void shouldUseImmediateCredentialsProviderWithoutFuture() {
-
-        CredentialsProvider.ImmediateCredentialsProvider provider = new CredentialsProvider.ImmediateCredentialsProvider() {
-
-            @Override
-            public RedisCredentials resolveCredentialsNow() {
-                return RedisCredentials.just("alice", "secret");
-            }
-
-            @Override
-            public CompletionStage<RedisCredentials> resolveCredentialsAsync() {
-                throw new AssertionError("resolveCredentialsAsync must not be called");
-            }
-
-        };
-
-        assertThat(RedisUriDetails.from(RedisURI.builder().withHost("localhost").withAuthentication(provider).build())
-                .getUsername()).isEqualTo("alice");
+        assertThat(RedisUriDetails.from(redisURI, null, null).getUsername()).isNull();
+        assertThat(RedisUriDetails.from(redisURI, null, "").getUsername()).isNull();
     }
 
     @Test
     @SuppressWarnings("deprecation")
-    void shouldNotSubscribeToReactiveCredentialsProvider() {
+    void shouldNotResolveCredentials() {
 
-        AtomicInteger subscriptions = new AtomicInteger();
-        RedisCredentialsProvider provider = () -> Mono.fromCallable(() -> {
-            subscriptions.incrementAndGet();
-            return RedisCredentials.just("alice", "secret");
+        AtomicInteger calls = new AtomicInteger();
+
+        CredentialsProvider.ImmediateCredentialsProvider immediate = new CredentialsProvider.ImmediateCredentialsProvider() {
+
+            @Override
+            public RedisCredentials resolveCredentialsNow() {
+                calls.incrementAndGet();
+                return RedisCredentials.just("bob", "secret");
+            }
+
+            @Override
+            public CompletionStage<RedisCredentials> resolveCredentialsAsync() {
+                calls.incrementAndGet();
+                return CompletableFuture.completedFuture(RedisCredentials.just("bob", "secret"));
+            }
+
+        };
+        CredentialsProvider async = () -> {
+            calls.incrementAndGet();
+            return CompletableFuture.completedFuture(RedisCredentials.just("bob", "secret"));
+        };
+        RedisCredentialsProvider reactive = () -> Mono.fromCallable(() -> {
+            calls.incrementAndGet();
+            return RedisCredentials.just("bob", "secret");
         });
 
-        assertThat(RedisUriDetails.from(RedisURI.builder().withHost("localhost").withAuthentication(provider).build())
+        assertThat(RedisUriDetails
+                .from(RedisURI.builder().withHost("localhost").withAuthentication(immediate).build(), null, "alice")
+                .getUsername()).isEqualTo("alice");
+        assertThat(RedisUriDetails.from(RedisURI.builder().withHost("localhost").withAuthentication(async).build(), null, null)
                 .getUsername()).isNull();
-        assertThat(subscriptions).hasValue(0);
+        assertThat(RedisUriDetails
+                .from(RedisURI.builder().withHost("localhost").withAuthentication(reactive).build(), null, null).getUsername())
+                        .isNull();
+        assertThat(calls).hasValue(0);
     }
 
     @Test
@@ -122,7 +117,7 @@ class RedisUriDetailsUnitTests {
         RedisURI seed = RedisURI.Builder.redis("seed", 7000).withSsl(true).withAuthentication("alice", "secret")
                 .withClientName("my-client").build();
 
-        RedisUriDetails details = RedisUriDetails.from(seed, InetSocketAddress.createUnresolved("10.0.0.5", 7002));
+        RedisUriDetails details = RedisUriDetails.from(seed, InetSocketAddress.createUnresolved("10.0.0.5", 7002), "alice");
 
         assertThat(details.getUsername()).isEqualTo("alice");
         assertThat(details.getUrl()).isEqualTo("rediss://10.0.0.5:7002?clientName=my-client");
@@ -133,9 +128,9 @@ class RedisUriDetailsUnitTests {
 
         RedisURI redisURI = RedisURI.Builder.socket("/tmp/redis.sock").withDatabase(2).build();
 
-        assertThat(RedisUriDetails.from(redisURI, InetSocketAddress.createUnresolved("10.0.0.5", 6379)).getUrl())
+        assertThat(RedisUriDetails.from(redisURI, InetSocketAddress.createUnresolved("10.0.0.5", 6379), null).getUrl())
                 .isEqualTo("redis://10.0.0.5/2");
-        assertThat(RedisUriDetails.from(redisURI, new DomainSocketAddress("/tmp/redis.sock")).getUrl())
+        assertThat(RedisUriDetails.from(redisURI, new DomainSocketAddress("/tmp/redis.sock"), null).getUrl())
                 .isEqualTo("redis-socket:///tmp/redis.sock?database=2");
     }
 
@@ -145,7 +140,7 @@ class RedisUriDetailsUnitTests {
         RedisURI redisURI = RedisURI.Builder.sentinel("host1", 26379, "mymaster").withSentinel("host2", 26380).withDatabase(1)
                 .build();
 
-        assertThat(RedisUriDetails.from(redisURI, InetSocketAddress.createUnresolved("10.0.0.5", 6380)).getUrl())
+        assertThat(RedisUriDetails.from(redisURI, InetSocketAddress.createUnresolved("10.0.0.5", 6380), null).getUrl())
                 .isEqualTo("redis://10.0.0.5:6380/1");
     }
 
@@ -154,9 +149,9 @@ class RedisUriDetailsUnitTests {
 
         RedisURI redisURI = RedisURI.Builder.redis("localhost").withAuthentication("alice", "secret").build();
 
-        assertThat(RedisUriDetails.from(redisURI, InetSocketAddress.createUnresolved("::1", 7000)).getUrl())
+        assertThat(RedisUriDetails.from(redisURI, InetSocketAddress.createUnresolved("::1", 7000), null).getUrl())
                 .isEqualTo("redis://[::1]:7000");
-        assertThat(RedisUriDetails.from(redisURI, InetSocketAddress.createUnresolved("fe80::1%eth0", 7000)).getUrl())
+        assertThat(RedisUriDetails.from(redisURI, InetSocketAddress.createUnresolved("fe80::1%eth0", 7000), null).getUrl())
                 .isEqualTo("redis://[fe80::1%25eth0]:7000");
     }
 

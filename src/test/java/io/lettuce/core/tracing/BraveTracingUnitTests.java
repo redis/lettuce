@@ -123,7 +123,7 @@ class BraveTracingUnitTests extends TestSupport {
         RedisURI redisURI = RedisURI.builder().withHost("localhost").withPort(6379).withDatabase(3)
                 .withAuthentication("alice", "secret").build();
         BraveTracing.BraveEndpoint endpoint = (BraveTracing.BraveEndpoint) tracing
-                .createEndpoint(new InetSocketAddress("127.0.0.1", 6379), redisURI);
+                .createEndpoint(new InetSocketAddress("127.0.0.1", 6379), redisURI, "alice");
 
         BraveTracing.BraveSpan span = (BraveTracing.BraveSpan) tracing.getTracerProvider().getTracer().nextSpan();
         span.remoteEndpoint(endpoint);

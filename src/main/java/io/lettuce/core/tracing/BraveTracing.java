@@ -260,8 +260,8 @@ public class BraveTracing implements Tracing {
     }
 
     @Override
-    public Endpoint createEndpoint(SocketAddress socketAddress, RedisURI redisURI) {
-        return new BraveEndpoint(createZipkinEndpoint(socketAddress), RedisUriDetails.from(redisURI, socketAddress));
+    public Endpoint createEndpoint(SocketAddress socketAddress, RedisURI redisURI, String username) {
+        return new BraveEndpoint(createZipkinEndpoint(socketAddress), RedisUriDetails.from(redisURI, socketAddress, username));
     }
 
     private zipkin2.Endpoint createZipkinEndpoint(SocketAddress socketAddress) {

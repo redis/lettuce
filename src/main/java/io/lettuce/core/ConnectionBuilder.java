@@ -69,6 +69,14 @@ public class ConnectionBuilder {
      */
     public static final AttributeKey<RedisURI> REDIS_URI_INSTANCE = AttributeKey.valueOf("RedisURIInstance");
 
+    /**
+     * The username used to authenticate the connection during the handshake, {@code null} if the connection was not
+     * authenticated with a username.
+     *
+     * @since 8.0
+     */
+    public static final AttributeKey<String> HANDSHAKE_USERNAME = AttributeKey.valueOf("ConnectionBuilder.HANDSHAKE_USERNAME");
+
     public static final AttributeKey<Throwable> INIT_FAILURE = AttributeKey.valueOf("ConnectionBuilder.INIT_FAILURE");
 
     private Supplier<CompletionStage<SocketAddress>> socketAddressSupplier;

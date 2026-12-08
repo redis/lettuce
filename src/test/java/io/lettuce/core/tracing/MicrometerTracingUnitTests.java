@@ -12,11 +12,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import io.lettuce.core.CredentialsProvider;
+import io.lettuce.core.RedisCredentials;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.protocol.Command;
 import io.lettuce.core.protocol.CommandType;
@@ -41,7 +43,7 @@ class MicrometerTracingUnitTests {
                 .withAuthentication("alice", "secret").build();
 
         LettuceObservationContext context = createContext(
-                tracing.createEndpoint(new InetSocketAddress("127.0.0.1", 6379), redisURI));
+                tracing.createEndpoint(new InetSocketAddress("127.0.0.1", 6379), redisURI, "alice"));
 
         assertThat(convention.getLowCardinalityKeyValues(context)).contains(KeyValue.of("db.redis.database_index", "3"));
         assertThat(convention.getHighCardinalityKeyValues(context)).contains(KeyValue.of("db.user", "alice"),
@@ -49,13 +51,19 @@ class MicrometerTracingUnitTests {
     }
 
     @Test
-    void shouldNotReportUsernameForPendingCredentials() {
+    void shouldNotReportUsernameFromCredentialsProvider() {
 
-        CredentialsProvider pending = CompletableFuture::new;
-        RedisURI redisURI = RedisURI.builder().withHost("localhost").withPort(6379).withAuthentication(pending).build();
+        AtomicInteger calls = new AtomicInteger();
+        CredentialsProvider provider = () -> {
+            calls.incrementAndGet();
+            return CompletableFuture.completedFuture(RedisCredentials.just("alice", "secret"));
+        };
+        RedisURI redisURI = RedisURI.builder().withHost("localhost").withPort(6379).withAuthentication(provider).build();
 
         LettuceObservationContext context = createContext(
-                tracing.createEndpoint(new InetSocketAddress("127.0.0.1", 6379), redisURI));
+                tracing.createEndpoint(new InetSocketAddress("127.0.0.1", 6379), redisURI, null));
+
+        assertThat(calls).hasValue(0);
 
         assertThat(convention.getLowCardinalityKeyValues(context)).contains(KeyValue.of("db.redis.database_index", "0"));
         assertThat(keys(convention.getHighCardinalityKeyValues(context))).doesNotContain("db.user");
@@ -70,7 +78,7 @@ class MicrometerTracingUnitTests {
                 .withClientName("my-client").build();
 
         LettuceObservationContext context = createContext(
-                tracing.createEndpoint(new InetSocketAddress("127.0.0.1", 6380), redisURI));
+                tracing.createEndpoint(new InetSocketAddress("127.0.0.1", 6380), redisURI, null));
 
         assertThat(keys(convention.getHighCardinalityKeyValues(context))).doesNotContain("db.user");
         assertThat(convention.getHighCardinalityKeyValues(context))
@@ -100,7 +108,7 @@ class MicrometerTracingUnitTests {
 
         };
 
-        assertThat(tracing.createEndpoint(new InetSocketAddress("127.0.0.1", 6379), RedisURI.create("redis://localhost")))
+        assertThat(tracing.createEndpoint(new InetSocketAddress("127.0.0.1", 6379), RedisURI.create("redis://localhost"), null))
                 .isSameAs(custom);
     }
 

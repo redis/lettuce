@@ -210,12 +210,10 @@ connection:
 - `db.redis.database_index`: the database number configured in the
   `RedisURI`. A database changed later with `SELECT` is not reflected.
 
-- `db.user`: the username, if the credentials provider has the
-  credentials available without waiting (for example static
-  credentials). Lettuce asks the credentials provider once per
-  connection for this and does not wait for the result. A deprecated
-  `RedisCredentialsProvider` is not asked, unless it is an
-  `ImmediateRedisCredentialsProvider`.
+- `db.user`: the username used to authenticate the connection
+  (`AUTH` or `HELLO`) during the connection handshake. Lettuce does not
+  ask the credentials provider again for this. Re-authentication after
+  the handshake is not reflected.
 
 - `db.connection_string`: the `RedisURI` without credentials. For a
   TCP connection, the host and port are those of the connected server.

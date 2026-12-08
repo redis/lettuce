@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Tag;
@@ -250,6 +251,71 @@ class RedisHandshakeUnitTests {
         AsyncCommand<String, String, String> auth = channel.readOutbound();
         assertThat(auth.getType().toString()).isEqualTo("AUTH");
         assertThat(auth.getArgs().toCommandString()).contains("foo", "bar");
+    }
+
+    @Test
+    void handshakeResp3ShouldRecordUsernameOfHello() {
+
+        EmbeddedChannel channel = new EmbeddedChannel(true, false);
+
+        AtomicInteger calls = new AtomicInteger();
+        CredentialsProvider.ImmediateCredentialsProvider cp = () -> RedisCredentials
+                .just(calls.incrementAndGet() == 1 ? "alice" : "bob", "secret".toCharArray());
+
+        ConnectionState state = new ConnectionState();
+        state.setCredentialsProvider(cp);
+        RedisHandshake handshake = new RedisHandshake(ProtocolVersion.RESP3, false, state, null);
+        handshake.initialize(channel);
+
+        AsyncCommand<String, String, Map<String, String>> hello = channel.readOutbound();
+        assertThat(hello.getArgs().toCommandString()).contains("AUTH", "alice");
+        assertThat(channel.attr(ConnectionBuilder.HANDSHAKE_USERNAME).get()).isEqualTo("alice");
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    void handshakeResp2ShouldRecordUsernameOfAuth() {
+
+        EmbeddedChannel channel = new EmbeddedChannel(true, false);
+
+        ConnectionState state = new ConnectionState();
+        state.setCredentialsProvider(new StaticCredentialsProvider("foo", "bar".toCharArray()));
+        RedisHandshake handshake = new RedisHandshake(ProtocolVersion.RESP2, false, state, null);
+        handshake.initialize(channel);
+
+        AsyncCommand<String, String, String> auth = channel.readOutbound();
+        assertThat(auth.getArgs().toCommandString()).contains("foo");
+        assertThat(channel.attr(ConnectionBuilder.HANDSHAKE_USERNAME).get()).isEqualTo("foo");
+    }
+
+    @Test
+    void handshakeWithoutUsernameShouldNotRecordUsername() {
+
+        EmbeddedChannel channel = new EmbeddedChannel(true, false);
+
+        ConnectionState state = new ConnectionState();
+        state.setCredentialsProvider(new StaticCredentialsProvider(null, "bar".toCharArray()));
+        RedisHandshake handshake = new RedisHandshake(ProtocolVersion.RESP3, false, state, null);
+        handshake.initialize(channel);
+
+        AsyncCommand<String, String, Map<String, String>> hello = channel.readOutbound();
+        assertThat(hello.getArgs().toCommandString()).contains("AUTH", "default");
+        assertThat(channel.attr(ConnectionBuilder.HANDSHAKE_USERNAME).get()).isNull();
+    }
+
+    @Test
+    void handshakeResp3WithoutPasswordShouldNotRecordUsername() {
+
+        EmbeddedChannel channel = new EmbeddedChannel(true, false);
+
+        ConnectionState state = new ConnectionState();
+        state.setCredentialsProvider(new StaticCredentialsProvider("alice", null));
+        RedisHandshake handshake = new RedisHandshake(ProtocolVersion.RESP3, false, state, null);
+        handshake.initialize(channel);
+
+        AsyncCommand<String, String, Map<String, String>> hello = channel.readOutbound();
+        assertThat(hello.getArgs().toCommandString()).doesNotContain("AUTH", "alice");
+        assertThat(channel.attr(ConnectionBuilder.HANDSHAKE_USERNAME).get()).isNull();
     }
 
     @Test

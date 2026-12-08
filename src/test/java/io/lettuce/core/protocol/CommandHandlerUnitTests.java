@@ -210,8 +210,32 @@ class CommandHandlerUnitTests {
         CommandHandler commandHandler = new CommandHandler(ClientOptions.create(), clientResources, endpoint);
         commandHandler.channelActive(context);
 
-        verify(tracing).createEndpoint(channel.remoteAddress(), redisURI);
+        verify(tracing).createEndpoint(channel.remoteAddress(), redisURI, null);
         verify(tracing, never()).createEndpoint(channel.remoteAddress());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldCreateTracingEndpointWithHandshakeUsername() throws Exception {
+
+        RedisURI redisURI = RedisURI.create("redis://localhost/3");
+        Attribute<RedisURI> uriAttribute = mock(Attribute.class);
+        when(uriAttribute.get()).thenReturn(redisURI);
+        when(channel.hasAttr(ConnectionBuilder.REDIS_URI_INSTANCE)).thenReturn(true);
+        when(channel.attr(ConnectionBuilder.REDIS_URI_INSTANCE)).thenReturn(uriAttribute);
+
+        Attribute<String> usernameAttribute = mock(Attribute.class);
+        when(usernameAttribute.get()).thenReturn("alice");
+        when(channel.hasAttr(ConnectionBuilder.HANDSHAKE_USERNAME)).thenReturn(true);
+        when(channel.attr(ConnectionBuilder.HANDSHAKE_USERNAME)).thenReturn(usernameAttribute);
+
+        Tracing tracing = mock(Tracing.class);
+        when(clientResources.tracing()).thenReturn(tracing);
+
+        CommandHandler commandHandler = new CommandHandler(ClientOptions.create(), clientResources, endpoint);
+        commandHandler.channelActive(context);
+
+        verify(tracing).createEndpoint(channel.remoteAddress(), redisURI, "alice");
     }
 
     @Test
@@ -232,7 +256,7 @@ class CommandHandlerUnitTests {
         when(tracing.getTracerProvider()).thenReturn(tracerProvider);
         when(tracerProvider.getTracer()).thenReturn(tracer);
         when(tracer.nextSpan(any())).thenReturn(mock(Tracer.Span.class, RETURNS_SELF));
-        when(tracing.createEndpoint(channel.remoteAddress(), redisURI)).thenReturn(mock(Tracing.Endpoint.class));
+        when(tracing.createEndpoint(channel.remoteAddress(), redisURI, null)).thenReturn(mock(Tracing.Endpoint.class));
         when(clientResources.tracing()).thenReturn(tracing);
         when(promise.isVoid()).thenReturn(true);
 
@@ -241,7 +265,7 @@ class CommandHandlerUnitTests {
         commandHandler.write(context, new AsyncCommand<>(new Command<>(CommandType.CLIENT, null)), promise);
         commandHandler.channelActive(context);
 
-        verify(tracing, times(1)).createEndpoint(channel.remoteAddress(), redisURI);
+        verify(tracing, times(1)).createEndpoint(channel.remoteAddress(), redisURI, null);
     }
 
     @Test
