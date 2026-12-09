@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
@@ -33,6 +32,7 @@ import io.lettuce.core.resource.DefaultClientResources;
 import io.lettuce.test.MaintenanceNotificationRecorder;
 import io.lettuce.test.resource.FastShutdown;
 import io.lettuce.test.server.mock.MockRedisCluster;
+import io.lettuce.test.server.mock.ReplyGate;
 import io.lettuce.test.server.mock.Resp;
 import io.netty.util.HashedWheelTimer;
 import io.netty.util.concurrent.DefaultThreadFactory;
@@ -147,12 +147,12 @@ class ClusterMaintenanceNotificationsMockServerUnitTests {
      */
     private void assertGetTimesOut(StatefulRedisClusterConnection<String, String> connection, int node) {
 
-        CompletableFuture<Void> timedOut = new CompletableFuture<>();
-        cluster.node(node).when("GET").once().delayUntil(timedOut).reply(Resp.bulk(VALUES[node]));
+        ReplyGate timedOut = new ReplyGate();
+        cluster.node(node).when("GET").once().waitFor(timedOut).reply(Resp.bulk(VALUES[node]));
 
         assertThatThrownBy(() -> get(connection, node).get(2, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(RedisCommandTimeoutException.class);
-        timedOut.complete(null);
+        timedOut.open();
     }
 
     private String slotsMigrating() {

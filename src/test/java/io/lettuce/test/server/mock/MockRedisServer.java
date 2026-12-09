@@ -12,7 +12,6 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -47,7 +46,7 @@ import io.netty.util.concurrent.DefaultThreadFactory;
  * {@code
  * server.when("CLIENT", "MAINT_NOTIFICATIONS").reply(Resp.OK).push(migrating);
  * server.when("GET").once().delay(Duration.ofMillis(200)).reply(Resp.bulk("value"));
- * server.when("GET").once().delayUntil(released).reply(Resp.bulk("value"));
+ * server.when("GET").once().waitFor(gate).reply(Resp.bulk("value"));
  * }
  * </pre>
  *
@@ -231,10 +230,10 @@ public class MockRedisServer implements AutoCloseable {
         }
 
         /**
-         * Wait before the next step until the stage completes.
+         * Wait before the next step until the test opens the gate.
          */
-        public Stubbing delayUntil(CompletionStage<?> released) {
-            steps.add(client -> client.pause(released));
+        public Stubbing waitFor(ReplyGate gate) {
+            steps.add(client -> client.pause(gate));
             return this;
         }
 
@@ -305,9 +304,9 @@ public class MockRedisServer implements AutoCloseable {
             channel.eventLoop().schedule(this::resume, delay.toMillis(), TimeUnit.MILLISECONDS);
         }
 
-        private void pause(CompletionStage<?> released) {
+        private void pause(ReplyGate gate) {
             paused = true;
-            released.whenComplete((result, failure) -> channel.eventLoop().execute(this::resume));
+            gate.whenOpen(() -> channel.eventLoop().execute(this::resume));
         }
 
         private void resume() {

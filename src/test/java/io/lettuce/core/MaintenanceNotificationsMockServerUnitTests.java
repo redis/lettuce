@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
@@ -28,6 +27,7 @@ import io.lettuce.core.resource.DefaultClientResources;
 import io.lettuce.test.MaintenanceNotificationRecorder;
 import io.lettuce.test.resource.FastShutdown;
 import io.lettuce.test.server.mock.MockRedisServer;
+import io.lettuce.test.server.mock.ReplyGate;
 import io.lettuce.test.server.mock.Resp;
 import io.netty.util.HashedWheelTimer;
 import io.netty.util.concurrent.DefaultThreadFactory;
@@ -130,12 +130,12 @@ class MaintenanceNotificationsMockServerUnitTests {
      */
     private void assertGetTimesOut(StatefulRedisConnection<String, String> connection) {
 
-        CompletableFuture<Void> timedOut = new CompletableFuture<>();
-        server.when("GET").once().delayUntil(timedOut).reply(Resp.bulk("from-server"));
+        ReplyGate timedOut = new ReplyGate();
+        server.when("GET").once().waitFor(timedOut).reply(Resp.bulk("from-server"));
 
         assertThatThrownBy(() -> connection.async().get("key").get(2, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(RedisCommandTimeoutException.class);
-        timedOut.complete(null);
+        timedOut.open();
     }
 
 }
