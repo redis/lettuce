@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import io.lettuce.core.MaintNotificationsConfig.EndpointType;
 import io.lettuce.core.api.StatefulRedisConnection;
+import io.lettuce.core.internal.ExceptionFactory;
 import io.lettuce.core.protocol.ProtocolVersion;
 import io.lettuce.core.resource.ClientResources;
 import io.lettuce.core.resource.DefaultClientResources;
@@ -49,6 +50,9 @@ class MaintenanceNotificationsMockServerUnitTests {
 
     // timeouts stay relaxed this long after the maintenance completed
     private static final Duration GRACE_PERIOD = RELAXED_TIMEOUT;
+
+    // end of the failure message when the normal, not the relaxed, timeout expired the command
+    private static final String NORMAL_TIMEOUT_EXPIRED = ExceptionFactory.createTimeoutException(TIMEOUT).getMessage();
 
     // the default timer ticks every 100 ms, too coarse for the timeouts above
     private static final Duration TIMER_TICK = Duration.ofMillis(10);
@@ -126,7 +130,7 @@ class MaintenanceNotificationsMockServerUnitTests {
     }
 
     /**
-     * Run a {@code GET} whose reply the server holds back until the command timed out.
+     * Run a {@code GET} whose reply the server holds back and expect the normal timeout, not the relaxed one, to expire it.
      */
     private void assertGetTimesOut(StatefulRedisConnection<String, String> connection) {
 
@@ -134,7 +138,8 @@ class MaintenanceNotificationsMockServerUnitTests {
         server.when("GET").once().waitFor(timedOut).reply(Resp.bulk("from-server"));
 
         assertThatThrownBy(() -> connection.async().get("key").get(2, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
-                .hasCauseInstanceOf(RedisCommandTimeoutException.class);
+                .satisfies(failure -> assertThat(failure.getCause()).isInstanceOf(RedisCommandTimeoutException.class)
+                        .hasMessageEndingWith(NORMAL_TIMEOUT_EXPIRED));
         timedOut.open();
     }
 

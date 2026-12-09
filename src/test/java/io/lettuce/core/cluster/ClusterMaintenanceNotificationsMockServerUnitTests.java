@@ -26,6 +26,7 @@ import io.lettuce.core.RedisFuture;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.TimeoutOptions;
 import io.lettuce.core.cluster.api.StatefulRedisClusterConnection;
+import io.lettuce.core.internal.ExceptionFactory;
 import io.lettuce.core.protocol.ProtocolVersion;
 import io.lettuce.core.resource.ClientResources;
 import io.lettuce.core.resource.DefaultClientResources;
@@ -54,6 +55,9 @@ class ClusterMaintenanceNotificationsMockServerUnitTests {
 
     // timeouts stay relaxed this long after the maintenance completed
     private static final Duration GRACE_PERIOD = RELAXED_TIMEOUT;
+
+    // end of the failure message when the normal, not the relaxed, timeout expired the command
+    private static final String NORMAL_TIMEOUT_EXPIRED = ExceptionFactory.createTimeoutException(TIMEOUT).getMessage();
 
     // the default timer ticks every 100 ms, too coarse for the timeouts above
     private static final Duration TIMER_TICK = Duration.ofMillis(10);
@@ -143,7 +147,7 @@ class ClusterMaintenanceNotificationsMockServerUnitTests {
     }
 
     /**
-     * Run a {@code GET} on a node that holds the reply back until the command timed out.
+     * Run a {@code GET} on a node that holds the reply back and expect the normal timeout, not the relaxed one, to expire it.
      */
     private void assertGetTimesOut(StatefulRedisClusterConnection<String, String> connection, int node) {
 
@@ -151,7 +155,8 @@ class ClusterMaintenanceNotificationsMockServerUnitTests {
         cluster.node(node).when("GET").once().waitFor(timedOut).reply(Resp.bulk(VALUES[node]));
 
         assertThatThrownBy(() -> get(connection, node).get(2, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
-                .hasCauseInstanceOf(RedisCommandTimeoutException.class);
+                .satisfies(failure -> assertThat(failure.getCause()).isInstanceOf(RedisCommandTimeoutException.class)
+                        .hasMessageEndingWith(NORMAL_TIMEOUT_EXPIRED));
         timedOut.open();
     }
 
