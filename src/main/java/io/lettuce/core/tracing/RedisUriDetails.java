@@ -13,7 +13,8 @@ import io.lettuce.core.RedisURI;
 import io.lettuce.core.internal.LettuceStrings;
 
 /**
- * Connection details derived from a {@link RedisURI} to be attached to traces. Instances are created once per connection.
+ * Connection details derived from a {@link RedisURI} to be attached to traces. Instances are created with the tracing endpoint
+ * of a connection.
  *
  * @since 8.0
  */

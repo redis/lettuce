@@ -204,8 +204,8 @@ mandatory tracing library dependencies. Lettuce ships integrations with
 through [client resources](client-resources.md).
 
 Both integrations attach connection details taken from the `RedisURI`
-that was used to open the connection. The details are computed once per
-connection:
+that was used to open the connection. The details are computed when the
+connection is established:
 
 - `db.redis.database_index`: the database number configured in the
   `RedisURI`. A database changed later with `SELECT` is not reflected.

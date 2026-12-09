@@ -277,7 +277,8 @@ class RedisHandshake implements ConnectionInitializer {
 
     /**
      * Record the username for tracing. The tracing endpoint is created when the first traced command (such as {@code AUTH} or
-     * {@code HELLO}) is written, so tracing does not need to resolve the credentials provider again.
+     * {@code HELLO}) is written, so tracing does not need to resolve the credentials provider again. If the RESP2 fallback
+     * authenticates with another username, the endpoint is created again.
      */
     private static void rememberUsername(Channel channel, RedisCredentials credentials) {
 

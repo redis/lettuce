@@ -72,8 +72,9 @@ public interface Tracing {
      * Create an {@link Endpoint} given {@link SocketAddress}, the {@link RedisURI} that was used to create the connection and
      * the username used to authenticate the connection. Implementations can use these to report connection details such as the
      * database number, the username and the URI itself. Implementations should not resolve credentials from the
-     * {@link RedisURI}. The endpoint is created once per connection and should not perform blocking calls. The default
-     * implementation delegates to {@link #createEndpoint(SocketAddress)}.
+     * {@link RedisURI}. The endpoint is created when the connection is established, and again if the RESP2 fallback of the
+     * handshake authenticates with another username. It should not perform blocking calls. The default implementation delegates
+     * to {@link #createEndpoint(SocketAddress)}.
      *
      * @param socketAddress the remote address.
      * @param redisURI the {@link RedisURI} used to create the connection, must not be {@code null}.

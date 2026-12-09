@@ -269,6 +269,49 @@ class CommandHandlerUnitTests {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void shouldRecreateTracingEndpointWhenHandshakeUsernameChanges() throws Exception {
+
+        RedisURI redisURI = RedisURI.create("redis://localhost/3");
+        Attribute<RedisURI> uriAttribute = mock(Attribute.class);
+        when(uriAttribute.get()).thenReturn(redisURI);
+        when(channel.hasAttr(ConnectionBuilder.REDIS_URI_INSTANCE)).thenReturn(true);
+        when(channel.attr(ConnectionBuilder.REDIS_URI_INSTANCE)).thenReturn(uriAttribute);
+
+        // HELLO is rejected and the RESP2 fallback authenticates with another username
+        Attribute<String> usernameAttribute = mock(Attribute.class);
+        when(usernameAttribute.get()).thenReturn("alice", "bob");
+        when(channel.hasAttr(ConnectionBuilder.HANDSHAKE_USERNAME)).thenReturn(true);
+        when(channel.attr(ConnectionBuilder.HANDSHAKE_USERNAME)).thenReturn(usernameAttribute);
+
+        Tracing tracing = mock(Tracing.class);
+        TracerProvider tracerProvider = mock(TracerProvider.class);
+        Tracer tracer = mock(Tracer.class);
+        Tracer.Span span = mock(Tracer.Span.class, RETURNS_SELF);
+        Tracing.Endpoint alice = mock(Tracing.Endpoint.class);
+        Tracing.Endpoint bob = mock(Tracing.Endpoint.class);
+        when(tracing.isEnabled()).thenReturn(true);
+        when(tracing.initialTraceContextProvider()).thenReturn(mock(TraceContextProvider.class));
+        when(tracing.getTracerProvider()).thenReturn(tracerProvider);
+        when(tracerProvider.getTracer()).thenReturn(tracer);
+        when(tracer.nextSpan(any())).thenReturn(span);
+        when(tracing.createEndpoint(channel.remoteAddress(), redisURI, "alice")).thenReturn(alice);
+        when(tracing.createEndpoint(channel.remoteAddress(), redisURI, "bob")).thenReturn(bob);
+        when(clientResources.tracing()).thenReturn(tracing);
+        when(promise.isVoid()).thenReturn(true);
+
+        CommandHandler commandHandler = new CommandHandler(ClientOptions.create(), clientResources, endpoint);
+        commandHandler.write(context, new AsyncCommand<>(new Command<>(CommandType.HELLO, null)), promise);
+        commandHandler.write(context, new AsyncCommand<>(new Command<>(CommandType.AUTH, null)), promise);
+        commandHandler.channelActive(context);
+
+        verify(tracing, times(1)).createEndpoint(channel.remoteAddress(), redisURI, "alice");
+        verify(tracing, times(1)).createEndpoint(channel.remoteAddress(), redisURI, "bob");
+        verify(span).remoteEndpoint(alice);
+        verify(span).remoteEndpoint(bob);
+    }
+
+    @Test
     void testExceptionChannelInactive() throws Exception {
         sut.setState(CommandHandler.LifecycleState.DISCONNECTED);
         sut.exceptionCaught(context, new Exception());
