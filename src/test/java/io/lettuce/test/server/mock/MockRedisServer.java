@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -46,6 +47,7 @@ import io.netty.util.concurrent.DefaultThreadFactory;
  * {@code
  * server.when("CLIENT", "MAINT_NOTIFICATIONS").reply(Resp.OK).push(migrating);
  * server.when("GET").once().delay(Duration.ofMillis(200)).reply(Resp.bulk("value"));
+ * server.when("GET").once().delayUntil(released).reply(Resp.bulk("value"));
  * }
  * </pre>
  *
@@ -229,6 +231,14 @@ public class MockRedisServer implements AutoCloseable {
         }
 
         /**
+         * Wait before the next step until the stage completes.
+         */
+        public Stubbing delayUntil(CompletionStage<?> released) {
+            steps.add(client -> client.pause(released));
+            return this;
+        }
+
+        /**
          * Apply the rule to the next match only; after that the rules defined before it apply again.
          */
         public Stubbing once() {
@@ -293,6 +303,11 @@ public class MockRedisServer implements AutoCloseable {
         private void pause(Duration delay) {
             paused = true;
             channel.eventLoop().schedule(this::resume, delay.toMillis(), TimeUnit.MILLISECONDS);
+        }
+
+        private void pause(CompletionStage<?> released) {
+            paused = true;
+            released.whenComplete((result, failure) -> channel.eventLoop().execute(this::resume));
         }
 
         private void resume() {

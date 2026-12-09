@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
@@ -114,7 +115,7 @@ class ClusterMaintenanceNotificationsMockServerUnitTests {
         // the client subscribed on each node; no slot migration yet, so the normal timeout applies
         assertThat(cluster.node(SOURCE).received("CLIENT", "MAINT_NOTIFICATIONS")).isPositive();
         assertThat(cluster.node(MIGRATING).received("CLIENT", "MAINT_NOTIFICATIONS")).isPositive();
-        assertSlowGetTimesOut(connection, MIGRATING);
+        assertGetTimesOut(connection, MIGRATING);
 
         // slot migration started: timeouts are relaxed
         cluster.node(MIGRATING).push(slotsMigrating());
@@ -125,7 +126,7 @@ class ClusterMaintenanceNotificationsMockServerUnitTests {
         cluster.node(MIGRATING).push(slotsMigrated());
         notifications.await("SMIGRATED");
         Thread.sleep(GRACE_PERIOD.toMillis());
-        assertSlowGetTimesOut(connection, MIGRATING);
+        assertGetTimesOut(connection, MIGRATING);
     }
 
     private RedisFuture<String> get(StatefulRedisClusterConnection<String, String> connection, int node) {
@@ -142,13 +143,16 @@ class ClusterMaintenanceNotificationsMockServerUnitTests {
     }
 
     /**
-     * Run a {@code GET} with a slow reply on a node and expect the command timeout. Returns once the node sent the late reply.
+     * Run a {@code GET} on a node that holds the reply back until the command timed out.
      */
-    private void assertSlowGetTimesOut(StatefulRedisClusterConnection<String, String> connection, int node) throws Exception {
+    private void assertGetTimesOut(StatefulRedisClusterConnection<String, String> connection, int node) {
 
-        assertThatThrownBy(() -> slowGet(connection, node)).isInstanceOf(ExecutionException.class)
+        CompletableFuture<Void> timedOut = new CompletableFuture<>();
+        cluster.node(node).when("GET").once().delayUntil(timedOut).reply(Resp.bulk(VALUES[node]));
+
+        assertThatThrownBy(() -> get(connection, node).get(2, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(RedisCommandTimeoutException.class);
-        Thread.sleep(SLOW_REPLY.minus(TIMEOUT).toMillis());
+        timedOut.complete(null);
     }
 
     private String slotsMigrating() {

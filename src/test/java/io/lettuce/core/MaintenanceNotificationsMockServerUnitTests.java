@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
@@ -101,7 +102,7 @@ class MaintenanceNotificationsMockServerUnitTests {
 
         // the client subscribed during the handshake; no maintenance yet, so the normal timeout applies
         assertThat(server.received("CLIENT", "MAINT_NOTIFICATIONS")).isEqualTo(1);
-        assertSlowGetTimesOut(connection);
+        assertGetTimesOut(connection);
 
         // maintenance started: timeouts are relaxed
         server.push(MIGRATING);
@@ -112,7 +113,7 @@ class MaintenanceNotificationsMockServerUnitTests {
         server.push(MIGRATED);
         notifications.await("MIGRATED");
         Thread.sleep(GRACE_PERIOD.toMillis());
-        assertSlowGetTimesOut(connection);
+        assertGetTimesOut(connection);
     }
 
     /**
@@ -125,13 +126,16 @@ class MaintenanceNotificationsMockServerUnitTests {
     }
 
     /**
-     * Run a {@code GET} with a slow reply and expect the command timeout. Returns once the server sent the late reply.
+     * Run a {@code GET} whose reply the server holds back until the command timed out.
      */
-    private void assertSlowGetTimesOut(StatefulRedisConnection<String, String> connection) throws Exception {
+    private void assertGetTimesOut(StatefulRedisConnection<String, String> connection) {
 
-        assertThatThrownBy(() -> slowGet(connection)).isInstanceOf(ExecutionException.class)
+        CompletableFuture<Void> timedOut = new CompletableFuture<>();
+        server.when("GET").once().delayUntil(timedOut).reply(Resp.bulk("from-server"));
+
+        assertThatThrownBy(() -> connection.async().get("key").get(2, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(RedisCommandTimeoutException.class);
-        Thread.sleep(SLOW_REPLY.minus(TIMEOUT).toMillis());
+        timedOut.complete(null);
     }
 
 }
