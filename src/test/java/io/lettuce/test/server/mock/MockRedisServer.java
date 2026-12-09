@@ -15,6 +15,7 @@ import java.util.Queue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import io.lettuce.core.codec.StringCodec;
 import io.lettuce.core.output.StringListOutput;
@@ -201,7 +202,14 @@ public class MockRedisServer implements AutoCloseable {
          * Send RESP3 text as the reply.
          */
         public Stubbing reply(String resp) {
-            steps.add(client -> client.write(resp));
+            return reply(() -> resp);
+        }
+
+        /**
+         * Send RESP3 text as the reply. The text is asked for when the reply is due.
+         */
+        public Stubbing reply(Supplier<String> resp) {
+            steps.add(client -> client.write(resp.get()));
             return this;
         }
 
