@@ -30,6 +30,10 @@ public class MockRedisCluster implements AutoCloseable {
 
         for (int i = 0; i < size; i++) {
             nodes.add(MockRedisServer.start());
+        }
+
+        // the slot ranges depend on the number of nodes
+        for (int i = 0; i < size; i++) {
             Arrays.fill(owners, firstSlot(i), lastSlot(i) + 1, i);
         }
 
