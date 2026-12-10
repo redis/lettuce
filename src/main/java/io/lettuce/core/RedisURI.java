@@ -1066,7 +1066,7 @@ public class RedisURI implements Serializable, ConnectionPoint {
             queryPairs.add(PARAMETER_NAME_SENTINEL_MASTER_ID + "=" + urlEncode(sentinelMasterId));
         }
 
-        if (timeout.getSeconds() != DEFAULT_TIMEOUT) {
+        if (!timeout.equals(DEFAULT_TIMEOUT_DURATION)) {
 
             if (timeout.getNano() == 0) {
                 queryPairs.add(PARAMETER_NAME_TIMEOUT + "=" + timeout.getSeconds() + "s");

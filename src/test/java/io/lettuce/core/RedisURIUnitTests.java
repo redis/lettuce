@@ -35,6 +35,8 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.lettuce.core.failover.api.ImmutableRedisURI;
 import io.lettuce.core.internal.LettuceSets;
@@ -322,6 +324,26 @@ class RedisURIUnitTests {
                 .hasToString("redis://****@localhost:1234/5?timeout=5s");
         assertThat(RedisURI.create("redis://auth@localhost:1234/5?timeout=123ms"))
                 .hasToString("redis://****@localhost:1234/5?timeout=123000000ns");
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = { 0, 59999999999L, 60000000000L, 60000000001L, 60500000000L, 60999999999L, 61000000000L })
+    void timeoutShouldRoundTrip(long timeoutNanos) {
+
+        Duration timeout = Duration.ofNanos(timeoutNanos);
+        RedisURI redisURI = RedisURI.Builder.redis("localhost").withTimeout(timeout).build();
+
+        assertThat(RedisURI.create(redisURI.toURI()).getTimeout()).isEqualTo(timeout);
+        assertThat(RedisURI.create(redisURI.toString()).getTimeout()).isEqualTo(timeout);
+    }
+
+    @Test
+    void defaultTimeoutShouldBeOmittedFromUri() {
+
+        RedisURI redisURI = RedisURI.Builder.redis("localhost").withTimeout(RedisURI.DEFAULT_TIMEOUT_DURATION).build();
+
+        assertThat(redisURI.toURI().getQuery()).isNull();
+        assertThat(redisURI.toString()).doesNotContain("timeout=");
     }
 
     @Test

@@ -77,6 +77,11 @@ You can provide the database, password and timeouts within the
 
 - `ns` Nanoseconds
 
+The default timeout is 60 seconds. When rendering a `RedisURI` with `toURI()`
+or `toString()`, only this exact default is omitted. Other timeouts retain
+their nanosecond precision; for example, 60.5 seconds is rendered as
+`timeout=60500000000ns`.
+
 Hint: The database parameter within the query part has higher precedence
 than the database in the path.
 
