@@ -281,6 +281,17 @@ public interface NodeSelectionStreamCommands<K, V> {
     Executions<String> xgroupSetid(StreamOffset<K> streamOffset, K group);
 
     /**
+     * Set the current {@code group} id.
+     *
+     * @param streamOffset name of the stream containing the offset to set.
+     * @param group name of the consumer group.
+     * @param entriesRead number of read entries for lag tracking.
+     * @return simple-reply OK.
+     * @since 8.0
+     */
+    Executions<String> xgroupSetid(StreamOffset<K> streamOffset, K group, long entriesRead);
+
+    /**
      * Retrieve information about the stream at {@code key}.
      *
      * @param key the stream key.

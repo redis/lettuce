@@ -936,48 +936,43 @@ public abstract class AbstractRedisAsyncCommands<K, V> implements RedisAclAsyncC
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public <T> RedisFuture<T> eval(String script, ScriptOutputType type, K... keys) {
         return eval(encodeScript(script), type, keys);
     }
 
     @Override
     public <T> RedisFuture<T> eval(byte[] script, ScriptOutputType type, K... keys) {
-        return (RedisFuture<T>) dispatch(commandBuilder.eval(script, type, keys));
+        return dispatch(commandBuilder.eval(script, type, keys));
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public <T> RedisFuture<T> eval(String script, ScriptOutputType type, K[] keys, V... values) {
         return eval(encodeScript(script), type, keys, values);
     }
 
     @Override
     public <T> RedisFuture<T> eval(byte[] script, ScriptOutputType type, K[] keys, V... values) {
-        return (RedisFuture<T>) dispatch(commandBuilder.eval(script, type, keys, values));
+        return dispatch(commandBuilder.eval(script, type, keys, values));
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public <T> RedisFuture<T> evalReadOnly(String script, ScriptOutputType type, K[] keys, V... values) {
         return evalReadOnly(encodeScript(script), type, keys, values);
     }
 
     @Override
     public <T> RedisFuture<T> evalReadOnly(byte[] script, ScriptOutputType type, K[] keys, V... values) {
-        return (RedisFuture<T>) dispatch(commandBuilder.eval(script, type, true, keys, values));
+        return dispatch(commandBuilder.eval(script, type, true, keys, values));
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public <T> RedisFuture<T> evalsha(String digest, ScriptOutputType type, K... keys) {
-        return (RedisFuture<T>) dispatch(commandBuilder.evalsha(digest, type, keys));
+        return dispatch(commandBuilder.evalsha(digest, type, keys));
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public <T> RedisFuture<T> evalsha(String digest, ScriptOutputType type, K[] keys, V... values) {
-        return (RedisFuture<T>) dispatch(commandBuilder.evalsha(digest, type, keys, values));
+        return dispatch(commandBuilder.evalsha(digest, type, keys, values));
     }
 
     @Override
@@ -3448,6 +3443,11 @@ public abstract class AbstractRedisAsyncCommands<K, V> implements RedisAclAsyncC
     @Override
     public RedisFuture<String> xgroupSetid(XReadArgs.StreamOffset<K> offset, K group) {
         return dispatch(commandBuilder.xgroupSetid(offset, group));
+    }
+
+    @Override
+    public RedisFuture<String> xgroupSetid(XReadArgs.StreamOffset<K> streamOffset, K group, long entriesRead) {
+        return dispatch(commandBuilder.xgroupSetid(streamOffset, group, entriesRead));
     }
 
     @Override
