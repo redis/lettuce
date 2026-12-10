@@ -33,7 +33,6 @@ import java.util.stream.IntStream;
 
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.CommandListenerWriter;
-import io.lettuce.core.Delegating;
 import io.lettuce.core.ReadFrom;
 import io.lettuce.core.RedisChannelHandler;
 import io.lettuce.core.RedisChannelWriter;
@@ -70,7 +69,7 @@ import io.lettuce.core.resource.ClientResources;
  * @author Vaibhav Vashisht
  * @since 3.0
  */
-class ClusterDistributionChannelWriter implements RedisChannelWriter, Delegating<RedisChannelWriter> {
+class ClusterDistributionChannelWriter implements RedisChannelWriter {
 
     private final RedisChannelWriter defaultWriter;
 
@@ -459,14 +458,6 @@ class ClusterDistributionChannelWriter implements RedisChannelWriter, Delegating
         }
 
         return Futures.allOf(futures);
-    }
-
-    /**
-     * @return the writer of the default connection
-     */
-    @Override
-    public RedisChannelWriter getDelegate() {
-        return defaultWriter;
     }
 
     public void disconnectDefaultEndpoint() {

@@ -64,6 +64,8 @@ import io.lettuce.core.output.KeyValueStreamingChannel;
 import io.lettuce.core.protocol.CommandExpiryWriter;
 import io.lettuce.core.protocol.CommandHandler;
 import io.lettuce.core.protocol.DefaultEndpoint;
+import io.lettuce.core.protocol.MaintenanceAwareComponent;
+import io.lettuce.core.protocol.MaintenanceEventDispatcher;
 import io.lettuce.core.protocol.PushHandler;
 import io.lettuce.core.pubsub.PubSubCommandHandler;
 import io.lettuce.core.pubsub.PubSubEndpoint;
@@ -544,10 +546,16 @@ public class RedisClusterClient extends AbstractRedisClient {
 
         ClusterNodeEndpoint endpoint = new ClusterNodeEndpoint(getClusterClientOptions(), getResources(), clusterWriter);
 
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getClusterClientOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getClusterClientOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getClusterClientOptions(), getResources());
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -562,7 +570,7 @@ public class RedisClusterClient extends AbstractRedisClient {
 
         ConnectionFuture<StatefulRedisConnection<K, V>> connectionFuture = connectStatefulAsync(connection, endpoint,
                 getFirstUri(), socketAddressSupplier,
-                () -> new CommandHandler(getClusterClientOptions(), getResources(), endpoint));
+                () -> new CommandHandler(getClusterClientOptions(), getResources(), endpoint), dispatcher);
 
         return connectionFuture.whenComplete((conn, throwable) -> {
             if (throwable != null) {
@@ -630,10 +638,16 @@ public class RedisClusterClient extends AbstractRedisClient {
 
         PubSubEndpoint<K, V> endpoint = new PubSubEndpoint<>(getClusterClientOptions(), getResources());
 
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getClusterClientOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getClusterClientOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getClusterClientOptions(), getResources());
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -647,7 +661,7 @@ public class RedisClusterClient extends AbstractRedisClient {
 
         ConnectionFuture<StatefulRedisPubSubConnection<K, V>> connectionFuture = connectStatefulAsync(connection, endpoint,
                 getFirstUri(), socketAddressSupplier,
-                () -> new PubSubCommandHandler<>(getClusterClientOptions(), getResources(), codec, endpoint));
+                () -> new PubSubCommandHandler<>(getClusterClientOptions(), getResources(), codec, endpoint), dispatcher);
 
         return connectionFuture.whenComplete((conn, throwable) -> {
             if (throwable != null) {
@@ -676,10 +690,16 @@ public class RedisClusterClient extends AbstractRedisClient {
         logger.debug("connectCluster(" + initialUris + ")");
 
         DefaultEndpoint endpoint = new DefaultEndpoint(getClusterClientOptions(), getResources());
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getClusterClientOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getClusterClientOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getClusterClientOptions(), getResources());
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -704,7 +724,7 @@ public class RedisClusterClient extends AbstractRedisClient {
         Supplier<CompletionStage<SocketAddress>> socketAddressSupplier = getSocketAddressSupplier(connection::getPartitions,
                 TopologyComparators::sortByClientCount);
         Supplier<CompletionStage<StatefulRedisClusterConnectionImpl<K, V>>> connectSupplier = () -> connect(
-                socketAddressSupplier, endpoint, connection, commandHandlerSupplier);
+                socketAddressSupplier, endpoint, connection, commandHandlerSupplier, dispatcher);
 
         CompletableFuture<StatefulRedisClusterConnectionImpl<K, V>> connectionFuture = Futures.withFallback(
                 Collections.nCopies(getConnectionAttempts(), connectSupplier), errors -> errors.get(errors.size() - 1));
@@ -755,10 +775,10 @@ public class RedisClusterClient extends AbstractRedisClient {
 
     private <T, K, V> CompletionStage<T> connect(Supplier<CompletionStage<SocketAddress>> socketAddressSupplier,
             DefaultEndpoint endpoint, StatefulRedisClusterConnectionImpl<K, V> connection,
-            Supplier<CommandHandler> commandHandlerSupplier) {
+            Supplier<CommandHandler> commandHandlerSupplier, MaintenanceEventDispatcher dispatcher) {
 
         ConnectionFuture<T> future = connectStatefulAsync(connection, endpoint, getFirstUri(), socketAddressSupplier,
-                commandHandlerSupplier);
+                commandHandlerSupplier, dispatcher);
 
         return Futures.unwrapExceptions(future.whenComplete((c, t) -> {
             if (t != null) {
@@ -769,10 +789,10 @@ public class RedisClusterClient extends AbstractRedisClient {
 
     private <T, K, V> CompletionStage<T> connect(Supplier<CompletionStage<SocketAddress>> socketAddressSupplier,
             DefaultEndpoint endpoint, StatefulRedisConnectionImpl<K, V> connection,
-            Supplier<CommandHandler> commandHandlerSupplier) {
+            Supplier<CommandHandler> commandHandlerSupplier, MaintenanceEventDispatcher dispatcher) {
 
         ConnectionFuture<T> future = connectStatefulAsync(connection, endpoint, getFirstUri(), socketAddressSupplier,
-                commandHandlerSupplier);
+                commandHandlerSupplier, dispatcher);
 
         return Futures.unwrapExceptions(future.whenComplete((c, t) -> {
             if (t != null) {
@@ -802,10 +822,16 @@ public class RedisClusterClient extends AbstractRedisClient {
         logger.debug("connectClusterPubSub(" + initialUris + ")");
 
         PubSubClusterEndpoint<K, V> endpoint = new PubSubClusterEndpoint<>(getClusterClientOptions(), getResources());
+        MaintenanceEventDispatcher dispatcher = MaintenanceEventDispatcher.isSupported(getClusterClientOptions())
+                ? MaintenanceEventDispatcher.create(endpoint)
+                : null;
         RedisChannelWriter writer = endpoint;
 
         if (CommandExpiryWriter.isSupported(getClusterClientOptions())) {
             writer = CommandExpiryWriter.buildCommandExpiryWriter(writer, getClusterClientOptions(), getResources());
+            if (dispatcher != null && writer instanceof MaintenanceAwareComponent) {
+                dispatcher.addListener((MaintenanceAwareComponent) writer);
+            }
         }
 
         if (CommandListenerWriter.isSupported(getCommandListeners())) {
@@ -831,7 +857,7 @@ public class RedisClusterClient extends AbstractRedisClient {
         Supplier<CompletionStage<SocketAddress>> socketAddressSupplier = getSocketAddressSupplier(connection::getPartitions,
                 TopologyComparators::sortByClientCount);
         Supplier<CompletionStage<StatefulRedisClusterPubSubConnectionImpl<K, V>>> connectSupplier = () -> connect(
-                socketAddressSupplier, endpoint, connection, commandHandlerSupplier);
+                socketAddressSupplier, endpoint, connection, commandHandlerSupplier, dispatcher);
 
         CompletableFuture<StatefulRedisClusterPubSubConnectionImpl<K, V>> connectionFuture = Futures.withFallback(
                 Collections.nCopies(getConnectionAttempts(), connectSupplier), errors -> errors.get(errors.size() - 1));
@@ -853,10 +879,11 @@ public class RedisClusterClient extends AbstractRedisClient {
     @SuppressWarnings("unchecked")
     private <K, V, T extends StatefulRedisClusterConnectionImpl<K, V>, S> ConnectionFuture<S> connectStatefulAsync(T connection,
             DefaultEndpoint endpoint, RedisURI connectionSettings,
-            Supplier<CompletionStage<SocketAddress>> socketAddressSupplier, Supplier<CommandHandler> commandHandlerSupplier) {
+            Supplier<CompletionStage<SocketAddress>> socketAddressSupplier, Supplier<CommandHandler> commandHandlerSupplier,
+            MaintenanceEventDispatcher dispatcher) {
 
         ConnectionBuilder connectionBuilder = createConnectionBuilder(connection, connection.getConnectionState(), endpoint,
-                connectionSettings, socketAddressSupplier, commandHandlerSupplier);
+                connectionSettings, socketAddressSupplier, commandHandlerSupplier, dispatcher);
 
         ConnectionFuture<RedisChannelHandler<K, V>> future = initializeChannelAsync(connectionBuilder);
 
@@ -870,10 +897,11 @@ public class RedisClusterClient extends AbstractRedisClient {
     @SuppressWarnings("unchecked")
     private <K, V, T extends StatefulRedisConnectionImpl<K, V>, S> ConnectionFuture<S> connectStatefulAsync(T connection,
             DefaultEndpoint endpoint, RedisURI connectionSettings,
-            Supplier<CompletionStage<SocketAddress>> socketAddressSupplier, Supplier<CommandHandler> commandHandlerSupplier) {
+            Supplier<CompletionStage<SocketAddress>> socketAddressSupplier, Supplier<CommandHandler> commandHandlerSupplier,
+            MaintenanceEventDispatcher dispatcher) {
 
         ConnectionBuilder connectionBuilder = createConnectionBuilder(connection, connection.getConnectionState(), endpoint,
-                connectionSettings, socketAddressSupplier, commandHandlerSupplier);
+                connectionSettings, socketAddressSupplier, commandHandlerSupplier, dispatcher);
 
         ConnectionFuture<RedisChannelHandler<K, V>> future = initializeChannelAsync(connectionBuilder);
 
@@ -882,7 +910,8 @@ public class RedisClusterClient extends AbstractRedisClient {
 
     private <K, V> ConnectionBuilder createConnectionBuilder(RedisChannelHandler<K, V> connection, ConnectionState state,
             DefaultEndpoint endpoint, RedisURI connectionSettings,
-            Supplier<CompletionStage<SocketAddress>> socketAddressSupplier, Supplier<CommandHandler> commandHandlerSupplier) {
+            Supplier<CompletionStage<SocketAddress>> socketAddressSupplier, Supplier<CommandHandler> commandHandlerSupplier,
+            MaintenanceEventDispatcher dispatcher) {
 
         ConnectionBuilder connectionBuilder;
         if (connectionSettings.isSsl()) {
@@ -902,6 +931,7 @@ public class RedisClusterClient extends AbstractRedisClient {
         connectionBuilder.connection(connection);
         connectionBuilder.clientResources(getResources());
         connectionBuilder.endpoint(endpoint);
+        connectionBuilder.maintenanceEventDispatcher(dispatcher);
         connectionBuilder.commandHandler(commandHandlerSupplier);
 
         connectionBuilder(socketAddressSupplier, connectionBuilder, connection.getConnectionEvents(), connectionSettings);
