@@ -6,12 +6,9 @@
  */
 package io.lettuce.core.cluster;
 
-import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.BiPredicate;
 
 import io.lettuce.core.protocol.MaintenanceAwareComponent;
-import io.lettuce.core.protocol.MaintenanceNotification.SlotMigration;
 import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrated;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
@@ -29,16 +26,12 @@ class ClusterMaintenanceCoordinator implements MaintenanceAwareComponent {
 
     private static final InternalLogger logger = InternalLoggerFactory.getInstance(ClusterMaintenanceCoordinator.class);
 
-    private final BiPredicate<Long, List<SlotMigration>> updateRequest;
+    private final ClusterTopologyRefreshScheduler scheduler;
 
     private final AtomicLong lastSeqId = new AtomicLong(Long.MIN_VALUE);
 
-    /**
-     * @param updateRequest requests a topology update for the migrations of a sequence id, returns {@code true} if the request
-     *        was accepted
-     */
-    ClusterMaintenanceCoordinator(BiPredicate<Long, List<SlotMigration>> updateRequest) {
-        this.updateRequest = updateRequest;
+    ClusterMaintenanceCoordinator(ClusterTopologyRefreshScheduler scheduler) {
+        this.scheduler = scheduler;
     }
 
     @Override
@@ -57,7 +50,7 @@ class ClusterMaintenanceCoordinator implements MaintenanceAwareComponent {
             return;
         }
 
-        boolean accepted = updateRequest.test(seqId, notification.getMigrations());
+        boolean accepted = scheduler.requestTopologyUpdate(seqId, notification.getMigrations());
         logger.debug("Topology update for SMIGRATED {} {}", seqId, accepted ? "requested" : "not accepted");
     }
 

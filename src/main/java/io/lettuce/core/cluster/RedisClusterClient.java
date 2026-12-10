@@ -168,7 +168,7 @@ public class RedisClusterClient extends AbstractRedisClient {
             getResources());
 
     private final ClusterMaintenanceCoordinator maintenanceCoordinator = new ClusterMaintenanceCoordinator(
-            topologyRefreshScheduler::requestTopologyUpdate);
+            topologyRefreshScheduler);
 
     private final Iterable<RedisURI> initialUris;
 

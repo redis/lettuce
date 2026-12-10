@@ -8,6 +8,10 @@ package io.lettuce.core.cluster;
 
 import static io.lettuce.TestTags.UNIT_TEST;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -18,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -39,12 +44,20 @@ class ClusterMaintenanceCoordinatorUnitTests {
 
     private final List<List<SlotMigration>> requested = new CopyOnWriteArrayList<>();
 
-    private final ClusterMaintenanceCoordinator sut = new ClusterMaintenanceCoordinator((seqId, migrations) -> {
-        updateRequests.incrementAndGet();
-        requestedSeqIds.add(seqId);
-        requested.add(migrations);
-        return accept.get();
-    });
+    private final ClusterTopologyRefreshScheduler scheduler = mock(ClusterTopologyRefreshScheduler.class);
+
+    private final ClusterMaintenanceCoordinator sut = new ClusterMaintenanceCoordinator(scheduler);
+
+    @BeforeEach
+    void setUp() {
+
+        when(scheduler.requestTopologyUpdate(anyLong(), anyList())).thenAnswer(invocation -> {
+            updateRequests.incrementAndGet();
+            requestedSeqIds.add(invocation.getArgument(0));
+            requested.add(invocation.getArgument(1));
+            return accept.get();
+        });
+    }
 
     @Test
     void shouldRequestUpdateWithTheMigrationsOfTheNotification() {
