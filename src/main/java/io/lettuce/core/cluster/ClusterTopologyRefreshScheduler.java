@@ -22,7 +22,9 @@ package io.lettuce.core.cluster;
 import static io.lettuce.core.event.cluster.AdaptiveRefreshTriggeredEvent.*;
 
 import java.time.Duration;
+import java.util.Set;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -71,7 +73,7 @@ class ClusterTopologyRefreshScheduler implements Runnable, ClusterEventListener 
         this.partitions = partitions;
         this.clientResources = clientResources;
         this.genericWorkerPool = this.clientResources.eventExecutorGroup();
-        this.clusterTopologyRefreshTask = new ClusterTopologyRefreshTask(refreshTopology);
+        this.clusterTopologyRefreshTask = new ClusterTopologyRefreshTask(refreshTopology, this::schedulePendingTopologyUpdates);
     }
 
     protected void activateTopologyRefreshIfNeeded() {
@@ -221,6 +223,35 @@ class ClusterTopologyRefreshScheduler implements Runnable, ClusterEventListener 
         return scheduleRefresh();
     }
 
+    /**
+     * Run the topology update. It never runs at the same time as a topology refresh or another update: it runs right away if
+     * neither is running, otherwise right after the one in progress. A pending update is not added twice.
+     *
+     * @param update the update to run, returns a stage that completes when the update has ended
+     * @return {@code false} if the client is shutting down
+     */
+    boolean requestTopologyUpdate(Supplier<CompletionStage<?>> update) {
+
+        if (!isEventLoopActive()) {
+            logger.debug("ClusterTopologyRefresh is disabled");
+            return false;
+        }
+
+        clusterTopologyRefreshTask.addPendingTopologyUpdate(update);
+        return schedulePendingTopologyUpdates();
+    }
+
+    private boolean schedulePendingTopologyUpdates() {
+
+        if (isEventLoopActive()) {
+            clientResources.eventExecutorGroup().submit(clusterTopologyRefreshTask.pendingTopologyUpdateRun);
+            return true;
+        }
+
+        logger.debug("ClusterTopologyRefresh is disabled");
+        return false;
+    }
+
     private boolean scheduleRefresh() {
 
         if (isEventLoopActive()) {
@@ -317,14 +348,37 @@ class ClusterTopologyRefreshScheduler implements Runnable, ClusterEventListener 
 
         private final Supplier<CompletionStage<?>> reloadTopologyAsync;
 
-        ClusterTopologyRefreshTask(Supplier<CompletionStage<?>> reloadTopologyAsync) {
+        private final Runnable schedulePendingTopologyUpdates;
+
+        final Runnable pendingTopologyUpdateRun = this::runPendingTopologyUpdate;
+
+        // topology updates requested and not yet run, in request order
+        private final Set<Supplier<CompletionStage<?>>> pendingTopologyUpdates = new CopyOnWriteArraySet<>();
+
+        ClusterTopologyRefreshTask(Supplier<CompletionStage<?>> reloadTopologyAsync, Runnable schedulePendingTopologyUpdates) {
             this.reloadTopologyAsync = reloadTopologyAsync;
+            this.schedulePendingTopologyUpdates = schedulePendingTopologyUpdates;
+        }
+
+        void addPendingTopologyUpdate(Supplier<CompletionStage<?>> update) {
+            pendingTopologyUpdates.add(update);
+        }
+
+        private Supplier<CompletionStage<?>> takePendingTopologyUpdate() {
+
+            for (Supplier<CompletionStage<?>> update : pendingTopologyUpdates) {
+                if (pendingTopologyUpdates.remove(update)) {
+                    return update;
+                }
+            }
+
+            return null;
         }
 
         public void run() {
 
             if (compareAndSet(false, true)) {
-                doRun();
+                doRun(reloadTopologyAsync);
                 return;
             }
 
@@ -333,23 +387,49 @@ class ClusterTopologyRefreshScheduler implements Runnable, ClusterEventListener 
             }
         }
 
-        void doRun() {
+        private void runPendingTopologyUpdate() {
+
+            if (!compareAndSet(false, true)) {
+                // scheduled again once the run in progress completes
+                return;
+            }
+
+            Supplier<CompletionStage<?>> update = takePendingTopologyUpdate();
+
+            if (update == null) {
+                complete();
+                return;
+            }
+
+            doRun(update);
+        }
+
+        void doRun(Supplier<CompletionStage<?>> topologyUpdate) {
 
             if (logger.isDebugEnabled()) {
                 logger.debug("ClusterTopologyRefreshTask requesting partitions");
             }
             try {
-                reloadTopologyAsync.get().whenComplete((ignore, throwable) -> {
+                topologyUpdate.get().whenComplete((ignore, throwable) -> {
 
                     if (throwable != null) {
                         logger.warn("Cannot refresh Redis Cluster topology", throwable);
                     }
 
-                    set(false);
+                    complete();
                 });
             } catch (Exception e) {
                 logger.warn("Cannot refresh Redis Cluster topology", e);
-                set(false);
+                complete();
+            }
+        }
+
+        private void complete() {
+
+            set(false);
+
+            if (!pendingTopologyUpdates.isEmpty()) {
+                schedulePendingTopologyUpdates.run();
             }
         }
 

@@ -19,6 +19,9 @@ import static org.mockito.Mockito.*;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisChannelWriter;
 import io.lettuce.core.TimeoutOptions;
+import io.lettuce.core.codec.StringCodec;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrated;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrating;
 import io.lettuce.core.resource.ClientResources;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelPipeline;
@@ -36,9 +39,11 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -289,7 +294,7 @@ class MaintenanceAwareExpiryWriterUnitTests {
     @Test
     void testOnSlotMigrateStarted() {
         // When
-        writer.onSlotMigrateStarted("[1-2]");
+        writer.onSlotMigrateStarted(slotsMigrating("1-2"));
 
         // Then
         assertThat((Boolean) getField(writer, "relaxTimeouts")).isTrue();
@@ -298,10 +303,10 @@ class MaintenanceAwareExpiryWriterUnitTests {
     @Test
     void testOnSlotMigrateCompleted() {
         // Given
-        writer.onSlotMigrateStarted("[1-2]");
+        writer.onSlotMigrateStarted(slotsMigrating("1-2"));
 
         // When
-        writer.onSlotMigrateCompleted("[a:1 -> b:2: [1-2]]");
+        writer.onSlotMigrateCompleted(slotsMigrated("a:1", "b:2", "1-2"));
 
         // Then - still relaxed until the delayed restore fires
         assertThat((Boolean) getField(writer, "relaxTimeouts")).isTrue();
@@ -311,11 +316,11 @@ class MaintenanceAwareExpiryWriterUnitTests {
     @Test
     void testOnSlotMigrateStartedCancelsPendingRestore() {
         // Given
-        writer.onSlotMigrateStarted("[1-2]");
-        writer.onSlotMigrateCompleted("[a:1 -> b:2: [1-2]]");
+        writer.onSlotMigrateStarted(slotsMigrating("1-2"));
+        writer.onSlotMigrateCompleted(slotsMigrated("a:1", "b:2", "1-2"));
 
         // When
-        writer.onSlotMigrateStarted("[3-4]");
+        writer.onSlotMigrateStarted(slotsMigrating("3-4"));
 
         // Then
         verify(timeout).cancel();
@@ -460,6 +465,19 @@ class MaintenanceAwareExpiryWriterUnitTests {
 
         // Then - each completion should schedule timeout disable
         verify(timer, times(3)).newTimeout(any(TimerTask.class), eq(500L), eq(TimeUnit.MILLISECONDS));
+    }
+
+    private static SlotsMigrating slotsMigrating(String slots) {
+        return SlotsMigrating.from(Arrays.asList(bytes("SMIGRATING"), 1L, bytes(slots)));
+    }
+
+    private static SlotsMigrated slotsMigrated(String source, String destination, String slots) {
+        return SlotsMigrated.from(Arrays.asList(bytes("SMIGRATED"), 1L,
+                Collections.singletonList(Arrays.asList(bytes(source), bytes(destination), bytes(slots)))));
+    }
+
+    private static ByteBuffer bytes(String value) {
+        return StringCodec.UTF8.encodeKey(value);
     }
 
 }

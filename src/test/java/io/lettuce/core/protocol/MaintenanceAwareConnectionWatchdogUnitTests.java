@@ -20,6 +20,8 @@ import io.lettuce.core.api.push.PushMessage;
 import io.lettuce.core.codec.StringCodec;
 import io.lettuce.core.event.EventBus;
 import io.lettuce.core.protocol.MaintenanceAwareConnectionWatchdog.RebindAwareAddressSupplier;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrated;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrating;
 import io.lettuce.core.resource.Delay;
 import io.lettuce.test.MutableClock;
 import io.netty.bootstrap.Bootstrap;
@@ -299,8 +301,8 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         dispatcher.onPushMessage(pushMessage);
 
         // Then
-        verify(component1).onSlotMigrateStarted("[1, 5-7]");
-        verify(component2).onSlotMigrateStarted("[1, 5-7]");
+        verify(component1).onSlotMigrateStarted(slotsMigrating("[1, 5-7]"));
+        verify(component2).onSlotMigrateStarted(slotsMigrating("[1, 5-7]"));
         verify(component1, never()).onRebindStarted(any(), any());
     }
 
@@ -319,7 +321,7 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         dispatcher.onPushMessage(pushMessage);
 
         // Then
-        verify(component1).onSlotMigrateCompleted("[a:1 -> b:2: [1, 5-7]]");
+        verify(component1).onSlotMigrateCompleted(slotsMigrated("[a:1 -> b:2: [1, 5-7]]"));
         verify(component1, never()).onRebindStarted(any(), any());
         verify(rebindAttribute, never()).set(any());
     }
@@ -336,7 +338,7 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
         dispatcher.onPushMessage(pushMessage);
 
         // Then - relaxation still ends
-        verify(component1).onSlotMigrateCompleted("[]");
+        verify(component1).onSlotMigrateCompleted(slotsMigrated("[]"));
     }
 
     @Test
@@ -729,6 +731,14 @@ class MaintenanceAwareConnectionWatchdogUnitTests {
     private static List<Object> failedoverPushContent(long seqNumber, String shards) {
         ByteBuffer shardsBuffer = StringCodec.UTF8.encodeKey(shards);
         return Arrays.asList("FAILED_OVER", seqNumber, shardsBuffer);
+    }
+
+    private static SlotsMigrating slotsMigrating(String slots) {
+        return argThat(n -> n != null && n.getSlots().toString().equals(slots));
+    }
+
+    private static SlotsMigrated slotsMigrated(String migrations) {
+        return argThat(n -> n != null && n.getMigrations().toString().equals(migrations));
     }
 
 }
