@@ -138,15 +138,17 @@ class SentinelTopologyRefresh implements AsyncCloseable, Closeable {
 
         refreshRunnables.add(runnable);
 
-        return initializeSentinels();
+        return initializeSentinels(true);
     }
 
     /**
      * Initialize/extend connections to Sentinel servers.
      *
+     * @param closeOnFailure whether to close this {@link SentinelTopologyRefresh} if no Sentinel connections could be
+     *        established.
      * @return
      */
-    private CompletionStage<Void> initializeSentinels() {
+    private CompletionStage<Void> initializeSentinels(boolean closeOnFailure) {
 
         if (closed) {
             return closeFuture;
@@ -172,7 +174,11 @@ class SentinelTopologyRefresh implements AsyncCloseable, Closeable {
         return completionStage.whenComplete((aVoid, throwable) -> {
 
             if (throwable != null) {
-                closeAsync();
+                if (closeOnFailure) {
+                    closeAsync();
+                } else {
+                    LOG.debug("Cannot re-attach to Redis Sentinel(s) during reconnect", throwable);
+                }
             }
         }).thenApply(noop -> (Void) null);
     }
@@ -282,7 +288,7 @@ class SentinelTopologyRefresh implements AsyncCloseable, Closeable {
 
             LOG.debug("Received sentinel state changed signal from Redis Sentinel, scheduling sentinel reconnect attempts");
 
-            return this::initializeSentinels;
+            return () -> initializeSentinels(false);
         });
     }
 
