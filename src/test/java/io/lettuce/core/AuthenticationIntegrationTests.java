@@ -28,6 +28,8 @@ import io.lettuce.test.condition.EnabledOnCommand;
 import io.lettuce.test.settings.TestSettings;
 import redis.clients.authentication.core.SimpleToken;
 import redis.clients.authentication.core.TokenManagerConfig;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
@@ -35,6 +37,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Integration test for authentication.
@@ -87,6 +91,60 @@ class AuthenticationIntegrationTests extends TestSupport {
         WithPassword.run(client, () -> {
 
             StatefulRedisConnection<String, String> connection = client.connect(uri);
+
+            assertThat(connection.sync().ping()).isEqualTo("PONG");
+            connection.close();
+        });
+    }
+
+    @Test
+    @Inject
+    void connectFromParallelThreadShouldNotResolveCredentialsOutsideHandshake(RedisClient client) throws Exception {
+
+        // Emulates a provider that fetches a token synchronously (e.g. a managed identity token), which Reactor rejects on a
+        // non-blocking thread. The provider must only be resolved by the handshake, not while rendering the URI (#4061).
+        List<String> resolvingThreads = new CopyOnWriteArrayList<>();
+        CredentialsProvider blockingProvider = () -> {
+            resolvingThreads.add(Thread.currentThread().getName());
+            // subscribeOn makes block() actually wait, which is what Reactor rejects on non-blocking threads
+            RedisCredentials credentials = Mono.fromSupplier(() -> RedisCredentials.just(null, TestSettings.password()))
+                    .subscribeOn(Schedulers.boundedElastic()).block();
+            return CompletableFuture.completedFuture(credentials);
+        };
+
+        RedisURI uri = RedisURI.builder().withHost(TestSettings.host()).withPort(TestSettings.port())
+                .withAuthentication(blockingProvider).build();
+
+        client.setOptions(ClientOptions.create());
+        WithPassword.run(client, () -> {
+
+            ConnectionFuture<StatefulRedisConnection<String, String>> future = Mono
+                    .fromCallable(() -> client.connectAsync(StringCodec.UTF8, uri)).subscribeOn(Schedulers.parallel()).block();
+
+            StatefulRedisConnection<String, String> connection = future.get(10, TimeUnit.SECONDS);
+
+            assertThat(connection.sync().ping()).isEqualTo("PONG");
+            assertThat(resolvingThreads).isNotEmpty().noneMatch(name -> name.startsWith("parallel-"));
+            connection.close();
+        });
+    }
+
+    @Test
+    @Inject
+    void connectFromParallelThreadWithStaticPassword(RedisClient client) throws Exception {
+
+        RedisURI uri = RedisURI.builder().withHost(TestSettings.host()).withPort(TestSettings.port())
+                .withPassword(TestSettings.password()).build();
+
+        assertThat(uri.toString()).contains("****@").doesNotContain(TestSettings.password());
+
+        client.setOptions(ClientOptions.create());
+        WithPassword.run(client, () -> {
+
+            ConnectionFuture<StatefulRedisConnection<String, String>> future = Mono
+                    .fromCallable(() -> client.connectAsync(StringCodec.UTF8, uri)).subscribeOn(Schedulers.parallel()).block();
+
+            StatefulRedisConnection<String, String> connection = future.get(10, TimeUnit.SECONDS);
 
             assertThat(connection.sync().ping()).isEqualTo("PONG");
             connection.close();
