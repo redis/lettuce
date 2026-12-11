@@ -136,7 +136,11 @@ class AuthenticationIntegrationTests extends TestSupport {
         RedisURI uri = RedisURI.builder().withHost(TestSettings.host()).withPort(TestSettings.port())
                 .withPassword(TestSettings.password()).build();
 
-        assertThat(uri.toString()).contains("****@").doesNotContain(TestSettings.password());
+        StringBuilder mask = new StringBuilder();
+        for (int i = 0; i < TestSettings.password().length(); i++) {
+            mask.append('*');
+        }
+        assertThat(uri.toString()).startsWith("redis://" + mask + "@" + TestSettings.host());
 
         client.setOptions(ClientOptions.create());
         WithPassword.run(client, () -> {
