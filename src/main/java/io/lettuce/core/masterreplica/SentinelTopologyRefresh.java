@@ -50,7 +50,7 @@ class SentinelTopologyRefresh implements AsyncCloseable, Closeable {
     private static final StringCodec CODEC = new StringCodec(StandardCharsets.US_ASCII);
 
     private static final Set<String> PROCESSING_CHANNELS = Collections
-            .unmodifiableSet(new HashSet<>(Arrays.asList("failover-end", "failover-end-for-timeout")));
+            .unmodifiableSet(new HashSet<>(Arrays.asList("+failover-end", "+failover-end-for-timeout")));
 
     private final Map<RedisURI, ConnectionFuture<StatefulRedisPubSubConnection<String, String>>> pubSubConnections = new ConcurrentHashMap<>();
 
@@ -393,8 +393,9 @@ class SentinelTopologyRefresh implements AsyncCloseable, Closeable {
      */
     static class TopologyRefreshMessagePredicate implements MessagePredicate {
 
-        private static final Set<String> TOPOLOGY_CHANGE_CHANNELS = Collections.unmodifiableSet(new HashSet<>(
-                Arrays.asList("+slave", "+sdown", "-sdown", "fix-slave-config", "+convert-to-slave", "+role-change")));
+        private static final Set<String> TOPOLOGY_CHANGE_CHANNELS = Collections
+                .unmodifiableSet(new HashSet<>(Arrays.asList("+slave", "+sdown", "-sdown", "+fix-slave-config",
+                        "+convert-to-slave", "+slave-reconf-done", "+role-change")));
 
         private static final Set<String> MASTER_CHANNELS = Collections
                 .unmodifiableSet(new HashSet<>(Arrays.asList("+elected-leader", "+reset-master", "+switch-master")));
@@ -445,7 +446,13 @@ class SentinelTopologyRefresh implements AsyncCloseable, Closeable {
                 }
             }
 
-            return PROCESSING_CHANNELS.contains(channel);
+            if (PROCESSING_CHANNELS.contains(channel)) {
+                if (message.startsWith(String.format("master %s ", masterId))) {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
     }

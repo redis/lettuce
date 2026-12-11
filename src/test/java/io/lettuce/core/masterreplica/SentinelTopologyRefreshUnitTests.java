@@ -121,8 +121,8 @@ class SentinelTopologyRefreshUnitTests {
         verify(pubSubAsyncCommands, never()).psubscribe(anyString());
 
         assertThat(subscribedChannels.getAllValues()).containsExactlyInAnyOrder("+switch-master", "+elected-leader",
-                "+reset-master", "+slave", "+sdown", "-sdown", "fix-slave-config", "+convert-to-slave", "+role-change",
-                "failover-end", "failover-end-for-timeout", "+sentinel", "-odown");
+                "+reset-master", "+slave", "+sdown", "-sdown", "+fix-slave-config", "+convert-to-slave", "+slave-reconf-done",
+                "+role-change", "+failover-end", "+failover-end-for-timeout", "+sentinel", "-odown");
     }
 
     @Test
@@ -360,7 +360,7 @@ class SentinelTopologyRefreshUnitTests {
         PubSubMessageHandler adapter = getMessageHandler();
         sut.bind(refreshRunnable);
 
-        adapter.handle("*", "fix-slave-config", "@ mymaster 127.0.0.1");
+        adapter.handle("*", "+fix-slave-config", "slave 127.0.0.1:6483 127.0.0.1 6483 @ mymaster 127.0.0.1 6482");
 
         verify(eventExecutors, times(1)).schedule(captor.capture(), anyLong(), any());
         captor.getValue().run();
@@ -378,6 +378,31 @@ class SentinelTopologyRefreshUnitTests {
         verify(eventExecutors, times(1)).schedule(captor.capture(), anyLong(), any());
         captor.getValue().run();
         verify(refreshRunnable, times(1)).run();
+    }
+
+    @Test
+    void shouldProcessSlaveReconfDone() {
+
+        PubSubMessageHandler adapter = getMessageHandler();
+        sut.bind(refreshRunnable);
+
+        adapter.handle("*", "+slave-reconf-done", "slave 127.0.0.1:6483 127.0.0.1 6483 @ mymaster 127.0.0.1 6482");
+
+        verify(eventExecutors, times(1)).schedule(captor.capture(), anyLong(), any());
+        captor.getValue().run();
+        verify(refreshRunnable, times(1)).run();
+    }
+
+    @Test
+    void shouldIgnoreSlaveReconfDoneForAnotherMaster() {
+
+        PubSubMessageHandler adapter = getMessageHandler();
+        sut.bind(refreshRunnable);
+
+        adapter.handle("*", "+slave-reconf-done", "slave 127.0.0.1:6483 127.0.0.1 6483 @ mymaster2 127.0.0.1 6482");
+
+        verify(eventExecutors, never()).schedule(any(Runnable.class), anyLong(), any());
+        verify(refreshRunnable, never()).run();
     }
 
     @Test
@@ -399,11 +424,23 @@ class SentinelTopologyRefreshUnitTests {
         PubSubMessageHandler adapter = getMessageHandler();
         sut.bind(refreshRunnable);
 
-        adapter.handle("*", "failover-end", "");
+        adapter.handle("*", "+failover-end", "master mymaster 127.0.0.1 6482");
 
         verify(eventExecutors, times(1)).schedule(captor.capture(), anyLong(), any());
         captor.getValue().run();
         verify(refreshRunnable, times(1)).run();
+    }
+
+    @Test
+    void shouldIgnoreFailoverEndForAnotherMaster() {
+
+        PubSubMessageHandler adapter = getMessageHandler();
+        sut.bind(refreshRunnable);
+
+        adapter.handle("*", "+failover-end", "master mymaster2 127.0.0.1 6482");
+
+        verify(eventExecutors, never()).schedule(any(Runnable.class), anyLong(), any());
+        verify(refreshRunnable, never()).run();
     }
 
     @Test
@@ -412,11 +449,23 @@ class SentinelTopologyRefreshUnitTests {
         PubSubMessageHandler adapter = getMessageHandler();
         sut.bind(refreshRunnable);
 
-        adapter.handle("*", "failover-end-for-timeout", "");
+        adapter.handle("*", "+failover-end-for-timeout", "master mymaster 127.0.0.1 6482");
 
         verify(eventExecutors, times(1)).schedule(captor.capture(), anyLong(), any());
         captor.getValue().run();
         verify(refreshRunnable, times(1)).run();
+    }
+
+    @Test
+    void shouldIgnoreFailoverTimeoutForAnotherMaster() {
+
+        PubSubMessageHandler adapter = getMessageHandler();
+        sut.bind(refreshRunnable);
+
+        adapter.handle("*", "+failover-end-for-timeout", "master mymaster2 127.0.0.1 6482");
+
+        verify(eventExecutors, never()).schedule(any(Runnable.class), anyLong(), any());
+        verify(refreshRunnable, never()).run();
     }
 
     @Test
@@ -425,8 +474,8 @@ class SentinelTopologyRefreshUnitTests {
         PubSubMessageHandler adapter = getMessageHandler();
         sut.bind(refreshRunnable);
 
-        adapter.handle("*", "failover-end-for-timeout", "");
-        adapter.handle("*", "failover-end-for-timeout", "");
+        adapter.handle("*", "+failover-end-for-timeout", "master mymaster 127.0.0.1 6482");
+        adapter.handle("*", "+failover-end-for-timeout", "master mymaster 127.0.0.1 6482");
 
         verify(eventExecutors, times(1)).schedule(captor.capture(), anyLong(), any());
         captor.getValue().run();
@@ -440,7 +489,7 @@ class SentinelTopologyRefreshUnitTests {
         sut.bind(refreshRunnable);
         when(eventExecutors.isShuttingDown()).thenReturn(true);
 
-        adapter.handle("*", "failover-end-for-timeout", "");
+        adapter.handle("*", "+failover-end-for-timeout", "master mymaster 127.0.0.1 6482");
 
         verify(redisClient).connectPubSubAsync(any(), any());
         verify(eventExecutors, never()).schedule(any(Runnable.class), anyLong(), any());
