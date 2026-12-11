@@ -66,7 +66,7 @@ import io.lettuce.core.protocol.CommandHandler;
 import io.lettuce.core.protocol.DefaultEndpoint;
 import io.lettuce.core.protocol.MaintenanceAwareComponent;
 import io.lettuce.core.protocol.MaintenanceEventDispatcher;
-import io.lettuce.core.protocol.MaintenanceNotification.SlotMigration;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrated;
 import io.lettuce.core.protocol.PushHandler;
 import io.lettuce.core.pubsub.PubSubCommandHandler;
 import io.lettuce.core.pubsub.PubSubEndpoint;
@@ -164,11 +164,10 @@ public class RedisClusterClient extends AbstractRedisClient {
     private final ClusterTopologyRefresh refresh;
 
     private final ClusterTopologyRefreshScheduler topologyRefreshScheduler = new ClusterTopologyRefreshScheduler(
-            this::getClusterClientOptions, this::getPartitions, this::refreshPartitionsAsync, this::applyTopologyUpdate,
-            getResources());
+            this::getClusterClientOptions, this::getPartitions, this::refreshPartitionsAsync, getResources());
 
     private final ClusterMaintenanceCoordinator maintenanceCoordinator = new ClusterMaintenanceCoordinator(
-            topologyRefreshScheduler);
+            topologyRefreshScheduler, this::applyTopologyUpdate);
 
     private final Iterable<RedisURI> initialUris;
 
@@ -1012,13 +1011,13 @@ public class RedisClusterClient extends AbstractRedisClient {
     }
 
     /**
-     * Update the cluster topology for the slot migrations of a {@code SMIGRATED} notification by refreshing it from the regular
-     * refresh sources. Must not run concurrently with another topology update.
+     * Update the cluster topology for the slot migrations of {@code SMIGRATED} notifications by refreshing it from the regular
+     * refresh sources. Run through {@link ClusterTopologyRefreshScheduler#requestTopologyUpdate}.
      *
-     * @param migrations the migrations of the notification, may be empty
+     * @param events the notifications in the order of their sequence ids, not empty
      * @return completes when the refresh ended
      */
-    CompletionStage<Void> applyTopologyUpdate(List<SlotMigration> migrations) {
+    CompletionStage<Void> applyTopologyUpdate(List<SlotsMigrated> events) {
         return refreshPartitionsAsync();
     }
 

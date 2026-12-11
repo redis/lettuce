@@ -22,20 +22,17 @@ package io.lettuce.core.cluster;
 import static io.lettuce.core.event.cluster.AdaptiveRefreshTriggeredEvent.*;
 
 import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.Set;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Function;
 import java.util.function.Supplier;
 
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.cluster.models.partitions.Partitions;
 import io.lettuce.core.event.cluster.AdaptiveRefreshTriggeredEvent;
-import io.lettuce.core.protocol.MaintenanceNotification.SlotMigration;
 import io.lettuce.core.resource.ClientResources;
 import io.netty.util.concurrent.EventExecutorGroup;
 import io.netty.util.concurrent.ScheduledFuture;
@@ -69,20 +66,14 @@ class ClusterTopologyRefreshScheduler implements Runnable, ClusterEventListener 
 
     private final EventExecutorGroup genericWorkerPool;
 
-    /**
-     * @param refreshTopology reloads the topology from the regular refresh sources
-     * @param applyTopologyUpdate applies the slot migrations of a maintenance notification to the topology
-     */
     ClusterTopologyRefreshScheduler(Supplier<ClusterClientOptions> clientOptions, Supplier<Partitions> partitions,
-            Supplier<CompletionStage<?>> refreshTopology, Function<List<SlotMigration>, CompletionStage<?>> applyTopologyUpdate,
-            ClientResources clientResources) {
+            Supplier<CompletionStage<?>> refreshTopology, ClientResources clientResources) {
 
         this.clientOptions = clientOptions;
         this.partitions = partitions;
         this.clientResources = clientResources;
         this.genericWorkerPool = this.clientResources.eventExecutorGroup();
-        this.clusterTopologyRefreshTask = new ClusterTopologyRefreshTask(refreshTopology, applyTopologyUpdate,
-                this::scheduleTopologyUpdate);
+        this.clusterTopologyRefreshTask = new ClusterTopologyRefreshTask(refreshTopology, this::schedulePendingTopologyUpdates);
     }
 
     protected void activateTopologyRefreshIfNeeded() {
@@ -233,31 +224,27 @@ class ClusterTopologyRefreshScheduler implements Runnable, ClusterEventListener 
     }
 
     /**
-     * Request a topology update on behalf of a maintenance notification. Unlike adaptive refresh, the request is neither
-     * subject to the adaptive refresh triggers nor to the adaptive refresh timeout. Updates run one at a time in the order of
-     * their sequence ids, after a refresh in progress.
+     * Run the topology update. It never runs at the same time as a topology refresh or another update: it runs right away if
+     * neither is running, otherwise right after the one in progress. A pending update is not added twice.
      *
-     * @param seqId the sequence id of the notification
-     * @param migrations the slot migrations of the notification, may be empty
-     * @return {@code true} if the update was accepted
+     * @param update the update to run, returns a stage that completes when the update has ended
+     * @return {@code false} if the client is shutting down
      */
-    boolean requestTopologyUpdate(long seqId, List<SlotMigration> migrations) {
-
-        logger.debug("ClusterTopologyRefreshScheduler.requestTopologyUpdate({}, {})", seqId, migrations);
+    boolean requestTopologyUpdate(Supplier<CompletionStage<?>> update) {
 
         if (!isEventLoopActive()) {
             logger.debug("ClusterTopologyRefresh is disabled");
             return false;
         }
 
-        clusterTopologyRefreshTask.addTopologyUpdate(seqId, migrations);
-        return scheduleTopologyUpdate();
+        clusterTopologyRefreshTask.addPendingTopologyUpdate(update);
+        return schedulePendingTopologyUpdates();
     }
 
-    private boolean scheduleTopologyUpdate() {
+    private boolean schedulePendingTopologyUpdates() {
 
         if (isEventLoopActive()) {
-            clientResources.eventExecutorGroup().submit(clusterTopologyRefreshTask.topologyUpdateRun);
+            clientResources.eventExecutorGroup().submit(clusterTopologyRefreshTask.pendingTopologyUpdateRun);
             return true;
         }
 
@@ -361,39 +348,31 @@ class ClusterTopologyRefreshScheduler implements Runnable, ClusterEventListener 
 
         private final Supplier<CompletionStage<?>> reloadTopologyAsync;
 
-        private final Function<List<SlotMigration>, CompletionStage<?>> applyTopologyUpdate;
+        private final Runnable schedulePendingTopologyUpdates;
 
-        private final Runnable scheduleTopologyUpdate;
+        final Runnable pendingTopologyUpdateRun = this::runPendingTopologyUpdate;
 
-        final Runnable topologyUpdateRun = this::runTopologyUpdate;
+        // topology updates requested and not yet run, in request order
+        private final Set<Supplier<CompletionStage<?>>> pendingTopologyUpdates = new CopyOnWriteArraySet<>();
 
-        // topology updates not yet run, by sequence id; guarded by itself
-        private final TreeMap<Long, List<SlotMigration>> pendingUpdates = new TreeMap<>();
-
-        ClusterTopologyRefreshTask(Supplier<CompletionStage<?>> reloadTopologyAsync,
-                Function<List<SlotMigration>, CompletionStage<?>> applyTopologyUpdate, Runnable scheduleTopologyUpdate) {
+        ClusterTopologyRefreshTask(Supplier<CompletionStage<?>> reloadTopologyAsync, Runnable schedulePendingTopologyUpdates) {
             this.reloadTopologyAsync = reloadTopologyAsync;
-            this.applyTopologyUpdate = applyTopologyUpdate;
-            this.scheduleTopologyUpdate = scheduleTopologyUpdate;
+            this.schedulePendingTopologyUpdates = schedulePendingTopologyUpdates;
         }
 
-        void addTopologyUpdate(long seqId, List<SlotMigration> migrations) {
-            synchronized (pendingUpdates) {
-                pendingUpdates.put(seqId, migrations);
-            }
+        void addPendingTopologyUpdate(Supplier<CompletionStage<?>> update) {
+            pendingTopologyUpdates.add(update);
         }
 
-        private List<SlotMigration> pollTopologyUpdate() {
-            synchronized (pendingUpdates) {
-                Map.Entry<Long, List<SlotMigration>> first = pendingUpdates.pollFirstEntry();
-                return first != null ? first.getValue() : null;
-            }
-        }
+        private Supplier<CompletionStage<?>> takePendingTopologyUpdate() {
 
-        private boolean hasPendingUpdates() {
-            synchronized (pendingUpdates) {
-                return !pendingUpdates.isEmpty();
+            for (Supplier<CompletionStage<?>> update : pendingTopologyUpdates) {
+                if (pendingTopologyUpdates.remove(update)) {
+                    return update;
+                }
             }
+
+            return null;
         }
 
         public void run() {
@@ -408,21 +387,21 @@ class ClusterTopologyRefreshScheduler implements Runnable, ClusterEventListener 
             }
         }
 
-        private void runTopologyUpdate() {
+        private void runPendingTopologyUpdate() {
 
             if (!compareAndSet(false, true)) {
                 // scheduled again once the run in progress completes
                 return;
             }
 
-            List<SlotMigration> migrations = pollTopologyUpdate();
+            Supplier<CompletionStage<?>> update = takePendingTopologyUpdate();
 
-            if (migrations == null) {
+            if (update == null) {
                 complete();
                 return;
             }
 
-            doRun(() -> applyTopologyUpdate.apply(migrations));
+            doRun(update);
         }
 
         void doRun(Supplier<CompletionStage<?>> topologyUpdate) {
@@ -449,8 +428,8 @@ class ClusterTopologyRefreshScheduler implements Runnable, ClusterEventListener 
 
             set(false);
 
-            if (hasPendingUpdates()) {
-                scheduleTopologyUpdate.run();
+            if (!pendingTopologyUpdates.isEmpty()) {
+                schedulePendingTopologyUpdates.run();
             }
         }
 
