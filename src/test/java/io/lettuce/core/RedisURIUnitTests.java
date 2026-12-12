@@ -30,8 +30,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -88,35 +88,18 @@ class RedisURIUnitTests {
     }
 
     @Test
-    void toStringShouldUnwrapCredentialsProviderFailure() {
+    void toStringShouldNotInvokeFailingCredentialsProvider() {
 
-        RedisException cause = new RedisException("auth failed");
         CredentialsProvider failing = () -> {
             CompletableFuture<RedisCredentials> f = new CompletableFuture<>();
-            f.completeExceptionally(cause);
+            f.completeExceptionally(new RedisException("auth failed"));
             return f;
         };
 
         RedisURI redisURI = RedisURI.create("redis://localhost:1234/5");
         redisURI.setCredentialsProvider(failing);
 
-        assertThatThrownBy(redisURI::toString).isSameAs(cause).isNotInstanceOf(CompletionException.class);
-    }
-
-    @Test
-    void toStringShouldUnwrapCredentialsProviderRuntimeFailure() {
-
-        IllegalStateException cause = new IllegalStateException("boom");
-        CredentialsProvider failing = () -> {
-            CompletableFuture<RedisCredentials> f = new CompletableFuture<>();
-            f.completeExceptionally(cause);
-            return f;
-        };
-
-        RedisURI redisURI = RedisURI.create("redis://localhost:1234/5");
-        redisURI.setCredentialsProvider(failing);
-
-        assertThatThrownBy(redisURI::toString).isSameAs(cause).isNotInstanceOf(CompletionException.class);
+        assertThat(redisURI).hasToString("redis://**credentialsProvider**@localhost:1234/5");
     }
 
     @Test
@@ -148,11 +131,65 @@ class RedisURIUnitTests {
     }
 
     @Test
-    void shouldMaskCredentialsForNonImmediateProvider() {
+    void toStringShouldNotResolveDynamicCredentialsProvider() {
+
+        AtomicInteger resolutions = new AtomicInteger();
+        RedisURI redisURI = RedisURI.create("redis://localhost:1234/5");
+        redisURI.setCredentialsProvider(() -> {
+            resolutions.incrementAndGet();
+            return CompletableFuture.completedFuture(RedisCredentials.just("alice", "secret".toCharArray()));
+        });
+
+        assertThat(redisURI).hasToString("redis://**credentialsProvider**@localhost:1234/5");
+        assertThat(resolutions).hasValue(0);
+    }
+
+    @Test
+    void toStringShouldNotResolveUserImmediateCredentialsProvider() {
+
+        AtomicInteger resolutions = new AtomicInteger();
+        RedisURI redisURI = RedisURI.create("redis://localhost:1234/5");
+        redisURI.setCredentialsProvider(CredentialsProvider.from(() -> {
+            resolutions.incrementAndGet();
+            return RedisCredentials.just("alice", "secret".toCharArray());
+        }));
+
+        assertThat(redisURI).hasToString("redis://**credentialsProvider**@localhost:1234/5");
+        assertThat(resolutions).hasValue(0);
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void toStringShouldNotResolveReactiveCredentialsProvider() {
+
+        AtomicInteger resolutions = new AtomicInteger();
+        RedisCredentialsProvider provider = () -> {
+            resolutions.incrementAndGet();
+            return Mono.just(RedisCredentials.just("user", "dummy-password"));
+        };
+
+        RedisURI redisURI = RedisURI.Builder.redis("localhost").withAuthentication(provider).build();
+
+        assertThat(redisURI).hasToString("redis://**credentialsProvider**@localhost");
+        assertThat(resolutions).hasValue(0);
+    }
+
+    @Test
+    void shouldMaskCredentialsForBuilderStaticAuthentication() {
+
+        assertThat(RedisURI.Builder.redis("localhost", 1234).withAuthentication("alice", "secret".toCharArray()).build())
+                .hasToString("redis://alice:******@localhost:1234");
+        assertThat(RedisURI.Builder.redis("localhost", 1234).withPassword("secret").build())
+                .hasToString("redis://******@localhost:1234");
+        assertThat(RedisURI.Builder.redis("localhost", 1234).withPassword("secret".toCharArray()).build())
+                .hasToString("redis://******@localhost:1234");
+    }
+
+    @Test
+    void shouldMaskCredentialsAfterSetAuthenticationWithCharArray() {
 
         RedisURI redisURI = RedisURI.create("redis://localhost:1234/5");
-        redisURI.setCredentialsProvider(
-                () -> CompletableFuture.completedFuture(RedisCredentials.just("alice", "secret".toCharArray())));
+        redisURI.setAuthentication("alice", "secret".toCharArray());
 
         assertThat(redisURI).hasToString("redis://alice:******@localhost:1234/5");
     }
@@ -668,20 +705,6 @@ class RedisURIUnitTests {
     }
 
     @Test
-    void toStringMasksCredentialsWhenStageRejectsToCompletableFuture() {
-
-        RedisURI redisURI = RedisURI.create("redis://localhost");
-        // A CredentialsProvider whose CompletionStage rejects toCompletableFuture() (permitted by the contract).
-        redisURI.setCredentialsProvider(() -> {
-            RejectingCompletableFuture stage = new RejectingCompletableFuture();
-            stage.complete(RedisCredentials.just("alice", "secret".toCharArray()));
-            return stage;
-        });
-
-        assertThat(redisURI.toString()).contains("alice:******@");
-    }
-
-    @Test
     void copyingAuthenticationShouldUseOverriddenCredentialsProviderAccessor() {
 
         CredentialsProvider exposed = () -> CompletableFuture
@@ -701,19 +724,6 @@ class RedisURIUnitTests {
 
         RedisURI built = RedisURI.builder().withHost("localhost").withAuthentication(source).build();
         assertThat(built.getCredentialsProviderAsync()).isSameAs(exposed);
-    }
-
-    /**
-     * A {@link CompletableFuture} that refuses {@link #toCompletableFuture()} to emulate a minimal {@link CompletionStage}
-     * implementation; {@code whenComplete} still works.
-     */
-    private static class RejectingCompletableFuture extends CompletableFuture<RedisCredentials> {
-
-        @Override
-        public CompletableFuture<RedisCredentials> toCompletableFuture() {
-            throw new UnsupportedOperationException("minimal CompletionStage does not support toCompletableFuture()");
-        }
-
     }
 
 }
