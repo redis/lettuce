@@ -72,8 +72,25 @@ by a `TopologyProvider`:
 - Standalone Master/Replica: Performs a one-time topology lookup which
   remains static afterward
 
-- Redis Sentinel: Subscribes to all Sentinels and listens for Pub/Sub
-  messages to trigger topology refreshing
+- Redis Sentinel: Subscribes to all configured Sentinels using explicit
+  `SUBSCRIBE` channels and listens for Pub/Sub notifications to trigger
+  rate-limited topology refreshes:
+
+    - **Master and failover events** (`+switch-master`, `+elected-leader`,
+      `+reset-master`, `+failover-end`, `+failover-end-for-timeout`):
+      Scoped to the configured `masterId` (`<masterId> ` for
+      `+switch-master`, `master <masterId> ` for the others) so events
+      from other masters sharing the same Sentinel cluster do not trigger
+      refreshes.
+    - **Replica and topology change events** (`+slave`, `+sdown`,
+      `-sdown`, `+fix-slave-config`, `+convert-to-slave`,
+      `+slave-reconf-done`, `+role-change`): Scoped to messages
+      referencing the configured `masterId` (`@ <masterId> `). In
+      particular, `+slave-reconf-done` triggers a refresh once a replica
+      completes reconfiguration and synchronizes with the new master.
+    - **Sentinel availability events** (`+sentinel`, and `-odown`/`-sdown`
+      for Sentinel instances): Trigger reconnection attempts to configured
+      Sentinels that were previously unreachable.
 
 #### Transactions
 
