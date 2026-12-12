@@ -104,7 +104,26 @@ class RedisURIUnitTests {
 
         RedisURI scoped = RedisURI.Builder.redis("fe80::1%eth0", 6380).build();
         assertThat(scoped).hasToString("redis://[fe80::1%25eth0]:6380");
-        assertThat(RedisURI.create(scoped.toURI()).getPort()).isEqualTo(6380);
+        RedisURI scopedRoundTrip = RedisURI.create(scoped.toURI());
+        assertThat(scopedRoundTrip.getPort()).isEqualTo(6380);
+        // The %25 zone separator of the URI literal must be decoded back, otherwise host
+        // resolution looks for interface "25eth0".
+        assertThat(scopedRoundTrip.getHost()).isEqualTo("[fe80::1%eth0]");
+
+        RedisURI multiSentinel = RedisURI.Builder.sentinel("::1", "mymaster").withSentinel("::2").build();
+        RedisURI multiRoundTrip = RedisURI.create(multiSentinel.toURI());
+        assertThat(multiRoundTrip.getSentinels()).hasSize(2);
+        assertThat(multiRoundTrip.getSentinels().get(0).getHost()).isEqualTo("::1");
+        assertThat(multiRoundTrip.getSentinels().get(1).getHost()).isEqualTo("::2");
+
+        RedisURI multiSentinelPorts = RedisURI.Builder.sentinel("::1", 26380, "mymaster").withSentinel("::2", 26381)
+                .build();
+        RedisURI multiPortsRoundTrip = RedisURI.create(multiSentinelPorts.toURI());
+        assertThat(multiPortsRoundTrip.getSentinels()).hasSize(2);
+        assertThat(multiPortsRoundTrip.getSentinels().get(0).getHost()).isEqualTo("::1");
+        assertThat(multiPortsRoundTrip.getSentinels().get(0).getPort()).isEqualTo(26380);
+        assertThat(multiPortsRoundTrip.getSentinels().get(1).getHost()).isEqualTo("::2");
+        assertThat(multiPortsRoundTrip.getSentinels().get(1).getPort()).isEqualTo(26381);
     }
 
     @Test

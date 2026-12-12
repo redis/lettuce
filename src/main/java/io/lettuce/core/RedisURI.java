@@ -987,12 +987,13 @@ public class RedisURI implements Serializable, ConnectionPoint {
 
         if (!sentinels.isEmpty()) {
 
+            boolean multipleSentinels = sentinels.size() > 1;
             authority = sentinels.stream().map(redisURI -> {
                 if (LettuceStrings.isNotEmpty(redisURI.getSocket())) {
                     return String.format("[Socket %s]", redisURI.getSocket());
                 }
 
-                return formatHost(redisURI.getHost()) + getPortPart(redisURI.getPort(), scheme);
+                return formatHost(redisURI.getHost(), multipleSentinels) + getPortPart(redisURI.getPort(), scheme);
             }).collect(Collectors.joining(","));
         }
 
@@ -1124,6 +1125,10 @@ public class RedisURI implements Serializable, ConnectionPoint {
      * {@code %25} as required for URI literals.
      */
     private static String formatHost(String host) {
+        return formatHost(host, false);
+    }
+
+    private static String formatHost(String host, boolean encodeBrackets) {
 
         String literal = host;
         if (literal.startsWith("[") && literal.endsWith("]")) {
@@ -1139,7 +1144,29 @@ public class RedisURI implements Serializable, ConnectionPoint {
             literal = literal.substring(0, zoneIndex) + "%25" + literal.substring(zoneIndex + 1);
         }
 
-        return "[" + literal + "]";
+        // A comma-separated Sentinel authority cannot contain literal brackets: java.net.URI rejects
+        // "[::1],[::2]" as an authority. Percent-encoding only the brackets keeps the URI parseable, and
+        // URI.getAuthority() decodes them back to "[::1],[::2]" for configureSentinel(URI) to split.
+        return encodeBrackets ? "%5B" + literal + "%5D" : "[" + literal + "]";
+    }
+
+    /**
+     * Decode the zone id separator of an IPv6 literal as returned by {@link URI#getHost()}: URI literals carry it
+     * percent-encoded ({@code [fe80::1%25eth0]}), while host resolution expects the plain separator
+     * ({@code fe80::1%eth0}).
+     */
+    private static String decodeZoneId(String host) {
+
+        if (host == null || !host.contains(":")) {
+            return host;
+        }
+
+        int zoneIndex = host.indexOf("%25");
+        if (zoneIndex > -1) {
+            return host.substring(0, zoneIndex) + "%" + host.substring(zoneIndex + 3);
+        }
+
+        return host;
     }
 
     /**
@@ -1318,9 +1345,9 @@ public class RedisURI implements Serializable, ConnectionPoint {
             if (isNotEmpty(uri.getHost())) {
 
                 if (uri.getPort() > 0) {
-                    builder = Builder.redis(uri.getHost(), uri.getPort());
+                    builder = Builder.redis(decodeZoneId(uri.getHost()), uri.getPort());
                 } else {
-                    builder = Builder.redis(uri.getHost());
+                    builder = Builder.redis(decodeZoneId(uri.getHost()));
                 }
             } else {
 
@@ -1355,9 +1382,9 @@ public class RedisURI implements Serializable, ConnectionPoint {
 
         if (isNotEmpty(uri.getHost())) {
             if (uri.getPort() != -1) {
-                builder = RedisURI.Builder.sentinel(uri.getHost(), uri.getPort());
+                builder = RedisURI.Builder.sentinel(decodeZoneId(uri.getHost()), uri.getPort());
             } else {
-                builder = RedisURI.Builder.sentinel(uri.getHost());
+                builder = RedisURI.Builder.sentinel(decodeZoneId(uri.getHost()));
             }
         }
 
