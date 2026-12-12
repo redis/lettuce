@@ -981,18 +981,19 @@ public class RedisURI implements Serializable, ConnectionPoint {
             if (host.contains(",")) {
                 authority = host;
             } else {
-                authority = urlEncode(host) + getPortPart(port, scheme);
+                authority = formatHost(host) + getPortPart(port, scheme);
             }
         }
 
         if (!sentinels.isEmpty()) {
 
+            boolean multipleSentinels = sentinels.size() > 1;
             authority = sentinels.stream().map(redisURI -> {
                 if (LettuceStrings.isNotEmpty(redisURI.getSocket())) {
                     return String.format("[Socket %s]", redisURI.getSocket());
                 }
 
-                return urlEncode(redisURI.getHost()) + getPortPart(redisURI.getPort(), scheme);
+                return formatHost(redisURI.getHost(), multipleSentinels) + getPortPart(redisURI.getPort(), scheme);
             }).collect(Collectors.joining(","));
         }
 
@@ -1114,6 +1115,73 @@ public class RedisURI implements Serializable, ConnectionPoint {
             }
         }
         return scheme;
+    }
+
+    /**
+     * Render a host for the authority part of a URI. IPv6 literals (with or without brackets, as
+     * {@link URI#getHost()} returns them bracketed while the builder accepts them bare) must stay
+     * bracketed with their colons intact instead of being form-encoded, otherwise {@link #toURI()}
+     * cannot be parsed back to the same host and port. A zone id separator is rendered as
+     * {@code %25} as required for URI literals.
+     */
+    private static String formatHost(String host) {
+        return formatHost(host, false);
+    }
+
+    private static String formatHost(String host, boolean encodeBrackets) {
+
+        String literal = host;
+        if (literal.startsWith("[") && literal.endsWith("]")) {
+            literal = literal.substring(1, literal.length() - 1);
+        }
+
+        if (!literal.contains(":")) {
+            return urlEncode(host);
+        }
+
+        int zoneIndex = literal.indexOf('%');
+        if (zoneIndex > -1) {
+            // Stored hosts carry the raw separator (parsed URI hosts are decoded in decodeZoneId), so it must
+            // always be escaped -- also when the zone itself starts with "25" (e.g. fe80::1%25), which would
+            // otherwise be mistaken for an already encoded separator and decode to a different interface.
+            String zone = literal.substring(zoneIndex + 1);
+            literal = literal.substring(0, zoneIndex) + "%25" + zone.replace("%", "%25");
+
+            // java.net.URI only accepts letters, digits, '_' and '.' in a scope id; a hyphenated interface
+            // name (fe80::1%veth-1) makes the bracketed literal unparseable, so fall back to encoded brackets.
+            for (int i = 0; i < zone.length(); i++) {
+                char c = zone.charAt(i);
+                if (!Character.isLetterOrDigit(c) && c != '_' && c != '.') {
+                    encodeBrackets = true;
+                    break;
+                }
+            }
+        }
+
+        // A comma-separated Sentinel authority cannot contain literal brackets: java.net.URI rejects
+        // "[::1],[::2]" as an authority. Percent-encoding only the brackets keeps the URI parseable, and
+        // URI.getAuthority() decodes them back to "[::1],[::2]" for configureSentinel(URI) to split. The same
+        // fallback covers scope ids URI rejects; getAuthority() then yields "[fe80::1%veth-1]:port".
+        return encodeBrackets ? "%5B" + literal + "%5D" : "[" + literal + "]";
+    }
+
+    /**
+     * Decode the zone id separator of an IPv6 literal as returned by {@link URI#getHost()}: URI literals carry it
+     * percent-encoded ({@code [fe80::1%25eth0]}), while host resolution expects the plain separator
+     * ({@code fe80::1%eth0}).
+     */
+    private static String decodeZoneId(String host) {
+
+        if (host == null || !host.contains(":")) {
+            return host;
+        }
+
+        int zoneIndex = host.indexOf("%25");
+        if (zoneIndex > -1) {
+            return host.substring(0, zoneIndex) + "%" + host.substring(zoneIndex + 3);
+        }
+
+        return host;
     }
 
     /**
@@ -1292,9 +1360,9 @@ public class RedisURI implements Serializable, ConnectionPoint {
             if (isNotEmpty(uri.getHost())) {
 
                 if (uri.getPort() > 0) {
-                    builder = Builder.redis(uri.getHost(), uri.getPort());
+                    builder = Builder.redis(decodeZoneId(uri.getHost()), uri.getPort());
                 } else {
-                    builder = Builder.redis(uri.getHost());
+                    builder = Builder.redis(decodeZoneId(uri.getHost()));
                 }
             } else {
 
@@ -1304,7 +1372,15 @@ public class RedisURI implements Serializable, ConnectionPoint {
                         authority = authority.substring(authority.lastIndexOf('@') + 1);
                     }
 
-                    builder = Builder.redis(authority);
+                    if (authority.startsWith("[")) {
+                        // Encoded-bracket IPv6 authority (see formatHost): URI.getHost() is null, but
+                        // getAuthority() decodes it back to "[host]:port".
+                        HostAndPort hostAndPort = HostAndPort.parse(authority);
+                        builder = hostAndPort.hasPort() ? Builder.redis(hostAndPort.getHostText(), hostAndPort.getPort())
+                                : Builder.redis(hostAndPort.getHostText());
+                    } else {
+                        builder = Builder.redis(authority);
+                    }
                 }
             }
         }
@@ -1329,9 +1405,9 @@ public class RedisURI implements Serializable, ConnectionPoint {
 
         if (isNotEmpty(uri.getHost())) {
             if (uri.getPort() != -1) {
-                builder = RedisURI.Builder.sentinel(uri.getHost(), uri.getPort());
+                builder = RedisURI.Builder.sentinel(decodeZoneId(uri.getHost()), uri.getPort());
             } else {
-                builder = RedisURI.Builder.sentinel(uri.getHost());
+                builder = RedisURI.Builder.sentinel(decodeZoneId(uri.getHost()));
             }
         }
 

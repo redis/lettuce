@@ -88,6 +88,67 @@ class RedisURIUnitTests {
     }
 
     @Test
+    void ipv6HostIsRenderedAsBracketedLiteral() {
+
+        RedisURI parsed = RedisURI.create("redis://[::1]:6380/1");
+        assertThat(parsed).hasToString("redis://[::1]:6380/1");
+        assertThat(RedisURI.create(parsed.toURI()).getPort()).isEqualTo(6380);
+        assertThat(RedisURI.create(parsed.toURI()).getHost()).isEqualTo(parsed.getHost());
+
+        RedisURI built = RedisURI.Builder.redis("::1", 6380).build();
+        assertThat(built).hasToString("redis://[::1]:6380");
+        assertThat(RedisURI.create(built.toURI()).getPort()).isEqualTo(6380);
+
+        RedisURI sentinel = RedisURI.Builder.sentinel("::1", 26380, "mymaster").build();
+        assertThat(sentinel.toString()).contains("redis-sentinel://[::1]:26380");
+
+        RedisURI scoped = RedisURI.Builder.redis("fe80::1%eth0", 6380).build();
+        assertThat(scoped).hasToString("redis://[fe80::1%25eth0]:6380");
+        RedisURI scopedRoundTrip = RedisURI.create(scoped.toURI());
+        assertThat(scopedRoundTrip.getPort()).isEqualTo(6380);
+        // The %25 zone separator of the URI literal must be decoded back, otherwise host
+        // resolution looks for interface "25eth0".
+        assertThat(scopedRoundTrip.getHost()).isEqualTo("[fe80::1%eth0]");
+
+        // A raw zone separator must be escaped even when the zone starts with "25", otherwise the
+        // round-trip selects a different (or no) interface.
+        RedisURI zone25 = RedisURI.Builder.redis("fe80::1%25", 6380).build();
+        assertThat(zone25).hasToString("redis://[fe80::1%2525]:6380");
+        assertThat(RedisURI.create(zone25.toURI()).getHost()).isEqualTo("[fe80::1%25]");
+        assertThat(RedisURI.create(zone25.toURI()).getPort()).isEqualTo(6380);
+        RedisURI zone251 = RedisURI.Builder.redis("fe80::1%251", 6380).build();
+        assertThat(RedisURI.create(zone251.toURI()).getHost()).isEqualTo("[fe80::1%251]");
+
+        // java.net.URI rejects hyphens in a scope id, so hyphenated interface names use the
+        // encoded-bracket fallback and must still round-trip host and port.
+        RedisURI hyphenated = RedisURI.Builder.redis("fe80::1%veth-1", 6380).build();
+        RedisURI hyphenatedRoundTrip = RedisURI.create(hyphenated.toURI());
+        assertThat(hyphenatedRoundTrip.getHost()).isEqualTo("fe80::1%veth-1");
+        assertThat(hyphenatedRoundTrip.getPort()).isEqualTo(6380);
+
+        RedisURI hyphenatedSentinel = RedisURI.Builder.sentinel("fe80::1%veth-1", 26380, "mymaster").build();
+        RedisURI hyphenatedSentinelRoundTrip = RedisURI.create(hyphenatedSentinel.toURI());
+        assertThat(hyphenatedSentinelRoundTrip.getSentinels()).hasSize(1);
+        assertThat(hyphenatedSentinelRoundTrip.getSentinels().get(0).getHost()).isEqualTo("fe80::1%veth-1");
+        assertThat(hyphenatedSentinelRoundTrip.getSentinels().get(0).getPort()).isEqualTo(26380);
+
+        RedisURI multiSentinel = RedisURI.Builder.sentinel("::1", "mymaster").withSentinel("::2").build();
+        RedisURI multiRoundTrip = RedisURI.create(multiSentinel.toURI());
+        assertThat(multiRoundTrip.getSentinels()).hasSize(2);
+        assertThat(multiRoundTrip.getSentinels().get(0).getHost()).isEqualTo("::1");
+        assertThat(multiRoundTrip.getSentinels().get(1).getHost()).isEqualTo("::2");
+
+        RedisURI multiSentinelPorts = RedisURI.Builder.sentinel("::1", 26380, "mymaster").withSentinel("::2", 26381)
+                .build();
+        RedisURI multiPortsRoundTrip = RedisURI.create(multiSentinelPorts.toURI());
+        assertThat(multiPortsRoundTrip.getSentinels()).hasSize(2);
+        assertThat(multiPortsRoundTrip.getSentinels().get(0).getHost()).isEqualTo("::1");
+        assertThat(multiPortsRoundTrip.getSentinels().get(0).getPort()).isEqualTo(26380);
+        assertThat(multiPortsRoundTrip.getSentinels().get(1).getHost()).isEqualTo("::2");
+        assertThat(multiPortsRoundTrip.getSentinels().get(1).getPort()).isEqualTo(26381);
+    }
+
+    @Test
     void toStringShouldUnwrapCredentialsProviderFailure() {
 
         RedisException cause = new RedisException("auth failed");
