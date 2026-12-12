@@ -21,6 +21,8 @@ package io.lettuce.core.tracing;
 
 import java.net.SocketAddress;
 
+import io.lettuce.core.RedisURI;
+
 /**
  * Interface declaring methods to trace Redis commands. This interface contains declarations of basic required interfaces and
  * value objects to represent traces, spans and metadata in an dependency-agnostic manner.
@@ -65,6 +67,24 @@ public interface Tracing {
      * @return the {@link Endpoint} for {@link SocketAddress}.
      */
     Endpoint createEndpoint(SocketAddress socketAddress);
+
+    /**
+     * Create an {@link Endpoint} given {@link SocketAddress}, the {@link RedisURI} that was used to create the connection and
+     * the username used to authenticate the connection. Implementations can use these to report connection details such as the
+     * database number, the username and the URI itself. Implementations should not resolve credentials from the
+     * {@link RedisURI}. The endpoint is created when the connection is established, and again if the RESP2 fallback of the
+     * handshake authenticates with another username. It should not perform blocking calls. The default implementation delegates
+     * to {@link #createEndpoint(SocketAddress)}.
+     *
+     * @param socketAddress the remote address.
+     * @param redisURI the {@link RedisURI} used to create the connection, must not be {@code null}.
+     * @param username the username used to authenticate the connection during the handshake, can be {@code null}.
+     * @return the {@link Endpoint} for {@link SocketAddress} and {@link RedisURI}.
+     * @since 8.0
+     */
+    default Endpoint createEndpoint(SocketAddress socketAddress, RedisURI redisURI, String username) {
+        return createEndpoint(socketAddress);
+    }
 
     /**
      * Returns a {@link TracerProvider} that is disabled.

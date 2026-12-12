@@ -223,6 +223,8 @@ class RedisHandshake implements ConnectionInitializer {
 
     private CompletableFuture<String> dispatchAuthOrPing(Channel channel, RedisCredentials credentials) {
 
+        rememberUsername(channel, credentials);
+
         if (credentials.hasUsername()) {
             return dispatch(channel, this.commandBuilder.auth(credentials.getUsername(), credentials.getPassword()));
         } else if (credentials.hasPassword()) {
@@ -260,6 +262,9 @@ class RedisHandshake implements ConnectionInitializer {
 
     private AsyncCommand<String, String, Map<String, Object>> dispatchHello(Channel channel, RedisCredentials credentials) {
 
+        // HELLO authenticates only if there is a password
+        rememberUsername(channel, credentials.hasPassword() ? credentials : null);
+
         if (credentials.hasPassword()) {
             return dispatch(channel,
                     this.commandBuilder.hello(3,
@@ -268,6 +273,19 @@ class RedisHandshake implements ConnectionInitializer {
         }
 
         return dispatch(channel, this.commandBuilder.hello(3, null, null, connectionState.getClientName()));
+    }
+
+    /**
+     * Record the username for tracing. The tracing endpoint is created when the first traced command (such as {@code AUTH} or
+     * {@code HELLO}) is written, so tracing does not need to resolve the credentials provider again. If the RESP2 fallback
+     * authenticates with another username, the endpoint is created again.
+     */
+    private static void rememberUsername(Channel channel, RedisCredentials credentials) {
+
+        String username = credentials != null && credentials.hasUsername()
+                && LettuceStrings.isNotEmpty(credentials.getUsername()) ? credentials.getUsername() : null;
+
+        channel.attr(ConnectionBuilder.HANDSHAKE_USERNAME).set(username);
     }
 
     private CompletableFuture<Void> applyPostHandshake(Channel channel) {
