@@ -110,6 +110,28 @@ class RedisURIUnitTests {
         // resolution looks for interface "25eth0".
         assertThat(scopedRoundTrip.getHost()).isEqualTo("[fe80::1%eth0]");
 
+        // A raw zone separator must be escaped even when the zone starts with "25", otherwise the
+        // round-trip selects a different (or no) interface.
+        RedisURI zone25 = RedisURI.Builder.redis("fe80::1%25", 6380).build();
+        assertThat(zone25).hasToString("redis://[fe80::1%2525]:6380");
+        assertThat(RedisURI.create(zone25.toURI()).getHost()).isEqualTo("[fe80::1%25]");
+        assertThat(RedisURI.create(zone25.toURI()).getPort()).isEqualTo(6380);
+        RedisURI zone251 = RedisURI.Builder.redis("fe80::1%251", 6380).build();
+        assertThat(RedisURI.create(zone251.toURI()).getHost()).isEqualTo("[fe80::1%251]");
+
+        // java.net.URI rejects hyphens in a scope id, so hyphenated interface names use the
+        // encoded-bracket fallback and must still round-trip host and port.
+        RedisURI hyphenated = RedisURI.Builder.redis("fe80::1%veth-1", 6380).build();
+        RedisURI hyphenatedRoundTrip = RedisURI.create(hyphenated.toURI());
+        assertThat(hyphenatedRoundTrip.getHost()).isEqualTo("fe80::1%veth-1");
+        assertThat(hyphenatedRoundTrip.getPort()).isEqualTo(6380);
+
+        RedisURI hyphenatedSentinel = RedisURI.Builder.sentinel("fe80::1%veth-1", 26380, "mymaster").build();
+        RedisURI hyphenatedSentinelRoundTrip = RedisURI.create(hyphenatedSentinel.toURI());
+        assertThat(hyphenatedSentinelRoundTrip.getSentinels()).hasSize(1);
+        assertThat(hyphenatedSentinelRoundTrip.getSentinels().get(0).getHost()).isEqualTo("fe80::1%veth-1");
+        assertThat(hyphenatedSentinelRoundTrip.getSentinels().get(0).getPort()).isEqualTo(26380);
+
         RedisURI multiSentinel = RedisURI.Builder.sentinel("::1", "mymaster").withSentinel("::2").build();
         RedisURI multiRoundTrip = RedisURI.create(multiSentinel.toURI());
         assertThat(multiRoundTrip.getSentinels()).hasSize(2);

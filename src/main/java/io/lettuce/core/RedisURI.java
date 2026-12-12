@@ -1140,13 +1140,28 @@ public class RedisURI implements Serializable, ConnectionPoint {
         }
 
         int zoneIndex = literal.indexOf('%');
-        if (zoneIndex > -1 && !literal.startsWith("%25", zoneIndex)) {
-            literal = literal.substring(0, zoneIndex) + "%25" + literal.substring(zoneIndex + 1);
+        if (zoneIndex > -1) {
+            // Stored hosts carry the raw separator (parsed URI hosts are decoded in decodeZoneId), so it must
+            // always be escaped -- also when the zone itself starts with "25" (e.g. fe80::1%25), which would
+            // otherwise be mistaken for an already encoded separator and decode to a different interface.
+            String zone = literal.substring(zoneIndex + 1);
+            literal = literal.substring(0, zoneIndex) + "%25" + zone.replace("%", "%25");
+
+            // java.net.URI only accepts letters, digits, '_' and '.' in a scope id; a hyphenated interface
+            // name (fe80::1%veth-1) makes the bracketed literal unparseable, so fall back to encoded brackets.
+            for (int i = 0; i < zone.length(); i++) {
+                char c = zone.charAt(i);
+                if (!Character.isLetterOrDigit(c) && c != '_' && c != '.') {
+                    encodeBrackets = true;
+                    break;
+                }
+            }
         }
 
         // A comma-separated Sentinel authority cannot contain literal brackets: java.net.URI rejects
         // "[::1],[::2]" as an authority. Percent-encoding only the brackets keeps the URI parseable, and
-        // URI.getAuthority() decodes them back to "[::1],[::2]" for configureSentinel(URI) to split.
+        // URI.getAuthority() decodes them back to "[::1],[::2]" for configureSentinel(URI) to split. The same
+        // fallback covers scope ids URI rejects; getAuthority() then yields "[fe80::1%veth-1]:port".
         return encodeBrackets ? "%5B" + literal + "%5D" : "[" + literal + "]";
     }
 
@@ -1357,7 +1372,15 @@ public class RedisURI implements Serializable, ConnectionPoint {
                         authority = authority.substring(authority.lastIndexOf('@') + 1);
                     }
 
-                    builder = Builder.redis(authority);
+                    if (authority.startsWith("[")) {
+                        // Encoded-bracket IPv6 authority (see formatHost): URI.getHost() is null, but
+                        // getAuthority() decodes it back to "[host]:port".
+                        HostAndPort hostAndPort = HostAndPort.parse(authority);
+                        builder = hostAndPort.hasPort() ? Builder.redis(hostAndPort.getHostText(), hostAndPort.getPort())
+                                : Builder.redis(hostAndPort.getHostText());
+                    } else {
+                        builder = Builder.redis(authority);
+                    }
                 }
             }
         }
