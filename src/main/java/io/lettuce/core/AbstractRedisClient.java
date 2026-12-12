@@ -169,6 +169,16 @@ public abstract class AbstractRedisClient implements BaseRedisClient {
         return closeableResources.size();
     }
 
+    void registerConnection(RedisChannelHandler<?, ?> connection) {
+        connection.registerCloseables(closeableResources, connection);
+
+        // Shutdown may have already taken its snapshot of registered connections.
+        if (shutdown.get()) {
+            closeableResources.remove(connection);
+            throw new IllegalStateException("Client is shutting down");
+        }
+    }
+
     /**
      * Add a listener for the RedisConnectionState. The listener is notified every time a connect/disconnect/IO exception
      * happens. The listeners are not bound to a specific connection, so every time a connection event happens on any
