@@ -981,7 +981,7 @@ public class RedisURI implements Serializable, ConnectionPoint {
             if (host.contains(",")) {
                 authority = host;
             } else {
-                authority = urlEncode(host) + getPortPart(port, scheme);
+                authority = formatHost(host) + getPortPart(port, scheme);
             }
         }
 
@@ -992,7 +992,7 @@ public class RedisURI implements Serializable, ConnectionPoint {
                     return String.format("[Socket %s]", redisURI.getSocket());
                 }
 
-                return urlEncode(redisURI.getHost()) + getPortPart(redisURI.getPort(), scheme);
+                return formatHost(redisURI.getHost()) + getPortPart(redisURI.getPort(), scheme);
             }).collect(Collectors.joining(","));
         }
 
@@ -1114,6 +1114,32 @@ public class RedisURI implements Serializable, ConnectionPoint {
             }
         }
         return scheme;
+    }
+
+    /**
+     * Render a host for the authority part of a URI. IPv6 literals (with or without brackets, as
+     * {@link URI#getHost()} returns them bracketed while the builder accepts them bare) must stay
+     * bracketed with their colons intact instead of being form-encoded, otherwise {@link #toURI()}
+     * cannot be parsed back to the same host and port. A zone id separator is rendered as
+     * {@code %25} as required for URI literals.
+     */
+    private static String formatHost(String host) {
+
+        String literal = host;
+        if (literal.startsWith("[") && literal.endsWith("]")) {
+            literal = literal.substring(1, literal.length() - 1);
+        }
+
+        if (!literal.contains(":")) {
+            return urlEncode(host);
+        }
+
+        int zoneIndex = literal.indexOf('%');
+        if (zoneIndex > -1 && !literal.startsWith("%25", zoneIndex)) {
+            literal = literal.substring(0, zoneIndex) + "%25" + literal.substring(zoneIndex + 1);
+        }
+
+        return "[" + literal + "]";
     }
 
     /**

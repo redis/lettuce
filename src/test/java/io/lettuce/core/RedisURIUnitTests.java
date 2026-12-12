@@ -88,6 +88,26 @@ class RedisURIUnitTests {
     }
 
     @Test
+    void ipv6HostIsRenderedAsBracketedLiteral() {
+
+        RedisURI parsed = RedisURI.create("redis://[::1]:6380/1");
+        assertThat(parsed).hasToString("redis://[::1]:6380/1");
+        assertThat(RedisURI.create(parsed.toURI()).getPort()).isEqualTo(6380);
+        assertThat(RedisURI.create(parsed.toURI()).getHost()).isEqualTo(parsed.getHost());
+
+        RedisURI built = RedisURI.Builder.redis("::1", 6380).build();
+        assertThat(built).hasToString("redis://[::1]:6380");
+        assertThat(RedisURI.create(built.toURI()).getPort()).isEqualTo(6380);
+
+        RedisURI sentinel = RedisURI.Builder.sentinel("::1", 26380, "mymaster").build();
+        assertThat(sentinel.toString()).contains("redis-sentinel://[::1]:26380");
+
+        RedisURI scoped = RedisURI.Builder.redis("fe80::1%eth0", 6380).build();
+        assertThat(scoped).hasToString("redis://[fe80::1%25eth0]:6380");
+        assertThat(RedisURI.create(scoped.toURI()).getPort()).isEqualTo(6380);
+    }
+
+    @Test
     void toStringShouldUnwrapCredentialsProviderFailure() {
 
         RedisException cause = new RedisException("auth failed");
