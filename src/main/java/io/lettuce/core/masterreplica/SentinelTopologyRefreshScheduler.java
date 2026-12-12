@@ -21,10 +21,8 @@ package io.lettuce.core.masterreplica;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.event.jfr.EventRecorder;
@@ -60,15 +58,12 @@ class SentinelTopologyRefreshScheduler implements Runnable {
 
     private final EventExecutorGroup eventExecutorGroup;
 
-    private final AtomicBoolean refreshInProgress = new AtomicBoolean();
+    // The scheduler monitor guards the current refresh, the queued event and the retry timer.
+    private boolean refreshInProgress;
 
-    /**
-     * Guards scheduling and cancellation of the retry task so that at most one retry is pending and closing cannot race with
-     * scheduling a retry.
-     */
-    private final Object retryLock = new Object();
+    private boolean refreshPending;
 
-    private ScheduledFuture<?> retryFuture;
+    private Retry retry;
 
     private volatile boolean closed;
 
@@ -83,57 +78,76 @@ class SentinelTopologyRefreshScheduler implements Runnable {
 
     @Override
     public void run() {
+
+        synchronized (this) {
+            if (closed) {
+                return;
+            }
+            if (refreshInProgress) {
+                // Sentinel may have promoted a replica since the current refresh queried the node roles.
+                refreshPending = true;
+                return;
+            }
+            refreshInProgress = true;
+        }
+
         refresh();
     }
 
-    /**
-     * Refresh the topology. Concurrent invocations are ignored while a refresh is in progress.
-     */
-    void refresh() {
+    private void refresh() {
 
-        if (closed || !refreshInProgress.compareAndSet(false, true)) {
+        if (closed) {
             return;
         }
 
         try {
             LOG.debug("Refreshing topology");
-            CompletionStage<List<RedisNodeDescription>> refreshStage = refresh.getNodesAsync(redisURI);
-            refreshStage.whenComplete((nodes, throwable) -> {
-
-                try {
-
-                    if (closed) {
-                        return;
-                    }
-
-                    if (throwable != null) {
-                        LOG.error("Error during background refresh", throwable);
-                        scheduleRetry();
-                        return;
-                    }
-
-                    try {
-                        applyTopology(nodes);
-                    } catch (Exception e) {
-                        LOG.error("Error during background refresh", e);
-                        scheduleRetry();
-                    }
-                } finally {
-                    refreshInProgress.set(false);
-                }
-            });
+            refresh.getNodesAsync(redisURI).whenComplete(this::onRefreshComplete);
         } catch (Exception e) {
-            refreshInProgress.set(false);
-            LOG.error("Error during background refresh", e);
-            scheduleRetry();
+            onRefreshComplete(null, e);
         }
     }
 
-    private void applyTopology(List<RedisNodeDescription> nodes) {
+    private void onRefreshComplete(List<RedisNodeDescription> nodes, Throwable error) {
 
         if (closed) {
             return;
         }
+
+        boolean retryNeeded = true;
+        try {
+            if (error != null) {
+                LOG.error("Error during background refresh", error);
+            } else {
+                applyTopology(nodes);
+                retryNeeded = nodes.isEmpty();
+            }
+        } catch (Exception e) {
+            LOG.error("Error during background refresh", e);
+        }
+
+        synchronized (this) {
+            if (closed) {
+                return;
+            }
+            if (!retryNeeded) {
+                cancelRetry();
+            }
+            if (!refreshPending) {
+                refreshInProgress = false;
+                if (retryNeeded) {
+                    scheduleRetry();
+                }
+                return;
+            }
+            refreshPending = false;
+        }
+
+        // Keep ownership of the refresh while handing off to the coalesced Sentinel event.
+        refresh();
+    }
+
+    private void applyTopology(List<RedisNodeDescription> nodes) {
 
         EventRecorder.getInstance().record(new MasterReplicaTopologyChangedEvent(redisURI, nodes));
 
@@ -143,81 +157,60 @@ class SentinelTopologyRefreshScheduler implements Runnable {
 
         LOG.debug("New topology: {}", nodes);
         connectionProvider.setKnownNodes(nodes);
-
-        if (nodes.isEmpty()) {
-            scheduleRetry();
-        } else {
-            cancelRetry();
-        }
     }
 
     private void scheduleRetry() {
 
-        synchronized (retryLock) {
-
-            if (closed || retryFuture != null) {
-                return;
-            }
-
-            if (eventExecutorGroup.isShuttingDown()) {
-                LOG.debug("Cannot schedule topology refresh retry because the event executor is shutting down");
-                return;
-            }
-
-            try {
-                retryFuture = eventExecutorGroup.schedule(this::runRetry, RETRY_DELAY.toMillis(), TimeUnit.MILLISECONDS);
-                LOG.debug("Scheduled topology refresh retry in {} ms", RETRY_DELAY.toMillis());
-            } catch (RejectedExecutionException e) {
-                LOG.debug("Cannot schedule topology refresh retry", e);
-            }
-        }
-    }
-
-    private void runRetry() {
-
-        boolean retry;
-
-        synchronized (retryLock) {
-            retryFuture = null;
-            retry = !closed;
+        if (retry != null || eventExecutorGroup.isShuttingDown()) {
+            return;
         }
 
-        if (retry) {
-            LOG.debug("Retrying topology refresh");
-            refresh();
+        try {
+            Retry task = new Retry();
+            task.future = eventExecutorGroup.schedule(task, RETRY_DELAY.toMillis(), TimeUnit.MILLISECONDS);
+            retry = task;
+        } catch (RejectedExecutionException e) {
+            LOG.debug("Cannot schedule topology refresh retry", e);
         }
     }
 
     private void cancelRetry() {
 
-        ScheduledFuture<?> future;
-
-        synchronized (retryLock) {
-            future = retryFuture;
-            retryFuture = null;
-        }
-
-        if (future != null) {
-            future.cancel(false);
+        if (retry != null) {
+            retry.future.cancel(false);
+            retry = null;
         }
     }
 
-    /**
-     * Cancel a pending retry and prevent further refreshes.
-     */
-    void close() {
+    synchronized void close() {
+        closed = true;
+        refreshPending = false;
+        cancelRetry();
+    }
 
-        ScheduledFuture<?> future;
+    private class Retry implements Runnable {
 
-        synchronized (retryLock) {
-            closed = true;
-            future = retryFuture;
-            retryFuture = null;
+        private ScheduledFuture<?> future;
+
+        @Override
+        public void run() {
+
+            synchronized (SentinelTopologyRefreshScheduler.this) {
+                // A cancelled task may already be running while a newer retry is pending.
+                if (retry != this) {
+                    return;
+                }
+                retry = null;
+                if (refreshInProgress) {
+                    // The running refresh will rearm the timer if it still finds no nodes.
+                    return;
+                }
+                refreshInProgress = true;
+            }
+
+            refresh();
         }
 
-        if (future != null) {
-            future.cancel(false);
-        }
     }
 
 }

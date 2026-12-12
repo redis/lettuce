@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisException;
 import io.lettuce.core.RedisURI;
@@ -75,11 +76,11 @@ class SentinelConnector<K, V> implements MasterReplicaConnector<K, V> {
             SentinelTopologyRefreshScheduler refreshScheduler = new SentinelTopologyRefreshScheduler(refresh,
                     connectionProvider, redisURI, redisClient.getResources().eventExecutorGroup());
 
-            return initializeConnection(codec, sentinelTopologyRefresh, connectionProvider, refreshScheduler, nodes);
+            return initializeConnection(sentinelTopologyRefresh, connectionProvider, refreshScheduler, nodes);
         }));
     }
 
-    private CompletionStage<StatefulRedisMasterReplicaConnection<K, V>> initializeConnection(RedisCodec<K, V> codec,
+    CompletionStage<StatefulRedisMasterReplicaConnection<K, V>> initializeConnection(
             SentinelTopologyRefresh sentinelTopologyRefresh, MasterReplicaConnectionProvider<K, V> connectionProvider,
             SentinelTopologyRefreshScheduler refreshScheduler, List<RedisNodeDescription> nodes) {
 
@@ -98,9 +99,8 @@ class SentinelConnector<K, V> implements MasterReplicaConnector<K, V> {
 
         StatefulRedisMasterReplicaConnectionImpl<K, V> connection = new StatefulRedisMasterReplicaConnectionImpl<>(
                 channelWriter, codec, redisURI.getTimeout(), redisClient.getOptions().getJsonParser());
-        connection.setOptions(redisClient.getOptions());
-
-        CompletionStage<Void> bind = sentinelTopologyRefresh.bind(refreshScheduler);
+        CompletionStage<Void> bind = sentinelTopologyRefresh.bind(refreshScheduler)
+                .thenRun(() -> connection.initialize(redisClient));
 
         return bind.whenComplete((v, t) -> {
             if (t != null) {

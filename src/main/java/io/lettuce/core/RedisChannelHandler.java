@@ -236,6 +236,17 @@ public abstract class RedisChannelHandler<K, V> implements Closeable, Connection
     }
 
     /**
+     * Register this connection for automatic closure when its owning client shuts down.
+     *
+     * @param client owning client, must not be {@code null}.
+     * @throws IllegalStateException if the client has started shutting down.
+     * @since 8.0
+     */
+    protected void registerWithClient(AbstractRedisClient client) {
+        client.registerConnection(this);
+    }
+
+    /**
      * Register Closeable resources. Internal access only.
      *
      * @param registry registry of closeables

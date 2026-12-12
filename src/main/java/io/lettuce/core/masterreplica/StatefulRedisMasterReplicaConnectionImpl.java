@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.function.Supplier;
 
 import io.lettuce.core.ReadFrom;
+import io.lettuce.core.RedisClient;
 import io.lettuce.core.StatefulRedisConnectionImpl;
 import io.lettuce.core.codec.RedisCodec;
 import io.lettuce.core.json.JsonParser;
@@ -38,6 +39,11 @@ class StatefulRedisMasterReplicaConnectionImpl<K, V> extends StatefulRedisConnec
     StatefulRedisMasterReplicaConnectionImpl(MasterReplicaChannelWriter writer, RedisCodec<K, V> codec, Duration timeout,
             Supplier<JsonParser> parser) {
         super(writer, NoOpPushHandler.INSTANCE, codec, timeout, parser);
+    }
+
+    void initialize(RedisClient client) {
+        setOptions(client.getOptions());
+        registerWithClient(client);
     }
 
     @Override
