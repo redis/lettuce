@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Observability benchmark: main vs feature/observability</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; margin: 2rem auto; max-width: 1000px; color: #24292f; padding: 0 1rem; }
+    h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+    p.note { color: #57606a; margin-top: 0; }
+    section { margin: 2.5rem 0; }
+    h2 { font-size: 1.1rem; margin-bottom: .25rem; }
+    p.help { color: #57606a; font-size: .9rem; margin: 0 0 .75rem; }
+  </style>
+</head>
+<body>
+  <h1>CommandPathBenchmark.asyncGet: main vs feature/observability</h1>
+  <p class="note" id="meta"></p>
+
+  <section>
+    <h2>Feature compared to main</h2>
+    <p class="help">Per run: feature time ÷ main time − 1, both measured in the same job on the same machine, so the machine's speed cancels out. Around 0% means no cost; same-code runs have stayed within about ±4%. Dashed: the ±5% band; above +5% is a regression to look at.</p>
+    <canvas id="diff" height="110"></canvas>
+  </section>
+
+  <section>
+    <h2>Time per operation</h2>
+    <p class="help">Both lines move together when a run lands on a faster or slower machine; a gap between them is a real difference.</p>
+    <canvas id="time" height="110"></canvas>
+  </section>
+
+  <section>
+    <h2>Bytes allocated per operation</h2>
+    <p class="help">Exact in every fork; any step is a real change. Dashed: the limit, main's bytes plus 0 (with observability off, the feature may not allocate anything extra).</p>
+    <canvas id="bytes" height="110"></canvas>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.2/dist/Chart.min.js"></script>
+  <script src="data.js"></script>
+  <script>
+    (function () {
+      const entries = (window.BENCHMARK_DATA.entries.CommandPathBenchmark || []);
+      const find = (entry, suffix) => entry.benches.find(b => b.name.endsWith(suffix));
+      const runs = entries.map(e => ({
+        commit: e.commit,
+        date: new Date(e.commit.timestamp || e.date),
+        timeMain: find(e, 'time (main)'),
+        timeFeature: find(e, 'time (feature)'),
+        bytesMain: find(e, 'allocation (main)'),
+        bytesFeature: find(e, 'allocation (feature)')
+      })).filter(r => r.timeMain && r.timeFeature);
+
+      document.getElementById('meta').textContent = runs.length + ' runs. Last update: '
+        + new Date(window.BENCHMARK_DATA.lastUpdate).toLocaleString() + '. Click a point to open its commit.';
+
+      const labels = runs.map(r => r.commit.id.slice(0, 7));
+      const main = '#0969da', feature = '#cf222e', limitColor = '#8c959f';
+
+      // the boundaries the feature should stay within, drawn as dashed lines
+      const TIME_LIMIT_PERCENT = 5;  // feature at most 5% slower than main (same-code runs stay within about ±4%)
+      const EXTRA_BYTES_LIMIT = 0;   // the spec's budget with observability off: no extra bytes per command
+
+      function chart(id, unit, datasets, ticks) {
+        new Chart(document.getElementById(id), {
+          type: 'line',
+          data: { labels: labels, datasets: datasets },
+          options: {
+            scales: {
+              xAxes: [{ scaleLabel: { display: true, labelString: 'commit' } }],
+              yAxes: [{ scaleLabel: { display: true, labelString: unit }, ticks: ticks }]
+            },
+            tooltips: {
+              mode: 'index', intersect: false,
+              filter: item => !datasets[item.datasetIndex].limit,
+              callbacks: {
+                title: items => { const r = runs[items[0].index]; return r.commit.id.slice(0, 9) + '  ' + r.date.toLocaleString(); },
+                label: item => {
+                  const ds = datasets[item.datasetIndex];
+                  return ds.label + ': ' + (Math.round(item.yLabel * 10) / 10) + ' ' + unit;
+                },
+                footer: items => {
+                  const ds = datasets[items[items.length - 1].datasetIndex];
+                  const src = ds.source && ds.source[items[0].index];
+                  return src && src.extra ? '\n' + src.extra : '';
+                }
+              }
+            },
+            onClick: (event, elements) => {
+              if (elements.length > 0) { window.open(runs[elements[0]._index].commit.url, '_blank'); }
+            }
+          }
+        });
+      }
+
+      function line(label, color, values, source) {
+        return { label: label, data: values, borderColor: color, backgroundColor: color, fill: false, lineTension: 0, source: source };
+      }
+
+      function limit(label, values) {
+        return { label: label, data: values, borderColor: limitColor, backgroundColor: limitColor, borderDash: [6, 4],
+          borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0, fill: false, lineTension: 0, limit: true };
+      }
+
+      chart('diff', '%', [line('feature vs main', feature,
+        runs.map(r => (r.timeFeature.value / r.timeMain.value - 1) * 100), runs.map(r => r.timeFeature)),
+        limit('limit: +' + TIME_LIMIT_PERCENT + '%', runs.map(() => TIME_LIMIT_PERCENT)),
+        limit('noise: −' + TIME_LIMIT_PERCENT + '%', runs.map(() => -TIME_LIMIT_PERCENT))],
+        // a fixed ±10% range, so noise of a few percent looks as small as it is
+        { suggestedMin: -10, suggestedMax: 10 });
+
+      chart('time', 'ns/op', [
+        line('main', main, runs.map(r => r.timeMain.value), runs.map(r => r.timeMain)),
+        line('feature/observability', feature, runs.map(r => r.timeFeature.value), runs.map(r => r.timeFeature))
+      ], { beginAtZero: true });
+
+      chart('bytes', 'B/op', [
+        // whole bytes: the measured values carry a few thousandths of a byte of profiler noise
+        line('main', main, runs.map(r => r.bytesMain && Math.round(r.bytesMain.value)), runs.map(r => r.bytesMain)),
+        line('feature/observability', feature, runs.map(r => r.bytesFeature && Math.round(r.bytesFeature.value)), runs.map(r => r.bytesFeature)),
+        limit('limit: main + ' + EXTRA_BYTES_LIMIT + ' B', runs.map(r => r.bytesMain && Math.round(r.bytesMain.value) + EXTRA_BYTES_LIMIT))
+      ], { beginAtZero: true });
+    })();
+  </script>
+</body>
+</html>
