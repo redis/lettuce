@@ -32,10 +32,6 @@ public abstract class FieldArgs {
 
     protected Optional<String> as = Optional.empty();
 
-    protected boolean sortable;
-
-    protected boolean unNormalizedForm;
-
     protected boolean noIndex;
 
     protected boolean indexEmpty;
@@ -65,24 +61,6 @@ public abstract class FieldArgs {
      */
     public Optional<String> getAs() {
         return as;
-    }
-
-    /**
-     * Check if the field is sortable.
-     *
-     * @return true if sortable
-     */
-    public boolean isSortable() {
-        return sortable;
-    }
-
-    /**
-     * Check if the field uses unnormalized form.
-     *
-     * @return true if unnormalized form
-     */
-    public boolean isUnNormalizedForm() {
-        return unNormalizedForm;
     }
 
     /**
@@ -125,13 +103,10 @@ public abstract class FieldArgs {
         // Add type-specific arguments
         buildTypeSpecificArgs(args);
 
+        // Add the SORTABLE/UNF arguments, if the field type supports them
+        buildSortableArgs(args);
+
         // Add common arguments
-        if (sortable) {
-            args.add(SORTABLE);
-            if (unNormalizedForm) {
-                args.add(UNF);
-            }
-        }
         if (noIndex) {
             args.add(NOINDEX);
         }
@@ -149,6 +124,18 @@ public abstract class FieldArgs {
      * @param args the command arguments to modify
      */
     protected abstract void buildTypeSpecificArgs(CommandArgs<?, ?> args);
+
+    /**
+     * Add the {@code SORTABLE} (and {@code UNF}) arguments to the command. Per the
+     * <a href= "https://redis.io/docs/latest/commands/ft.create/">FT.CREATE documentation</a>, only NUMERIC, TAG, TEXT and GEO
+     * attributes can have an optional SORTABLE argument, so by default this does nothing. Field types that support SORTABLE
+     * override this method.
+     *
+     * @param args the command arguments to modify
+     */
+    protected void buildSortableArgs(CommandArgs<?, ?> args) {
+        // Only field types that support SORTABLE override this
+    }
 
     /**
      * Base builder for field arguments.
@@ -204,38 +191,9 @@ public abstract class FieldArgs {
         }
 
         /**
-         * NUMERIC, TAG, TEXT, or GEO attributes can have an optional SORTABLE argument. As the user sorts the results by the
-         * value of this attribute, the results are available with very low latency. Default is false (not sortable).
-         * <p/>
-         * Note that this adds memory overhead, so consider not declaring it on large text attributes. You can sort an attribute
-         * without the SORTABLE option, but the latency is not as good as with SORTABLE.
-         *
-         * @return the instance of the {@link Builder} for the purpose of method chaining
-         */
-        public B sortable() {
-            instance.sortable = true;
-            return self();
-        }
-
-        /**
-         * By default, for hashes (not with JSON) SORTABLE applies normalization to the indexed value (characters set to
-         * lowercase, removal of diacritics). When using the unnormalized form (UNF), you can disable the normalization and keep
-         * the original form of the value. With JSON, UNF is implicit with SORTABLE (normalization is disabled).
-         * <p/>
-         * Default is false (normalized form).
-         *
-         * @return the instance of the {@link Builder} for the purpose of method chaining
-         */
-        public B unNormalizedForm() {
-            instance.sortable = true;
-            instance.unNormalizedForm = true;
-            return self();
-        }
-
-        /**
-         * Attributes can have the NOINDEX option, which means they will not be indexed. This is useful in conjunction with
-         * {@link Builder#sortable()}, to create attributes whose update using PARTIAL will not cause full reindexing of the
-         * document. If an attribute has NOINDEX and doesn't have SORTABLE, it will just be ignored by the index.
+         * Attributes can have the NOINDEX option, which means they will not be indexed. This is useful in conjunction with the
+         * SORTABLE option, to create attributes whose update using PARTIAL will not cause full reindexing of the document. If
+         * an attribute has NOINDEX and doesn't have SORTABLE, it will just be ignored by the index.
          *
          * @return the instance of the {@link Builder} for the purpose of method chaining
          */
