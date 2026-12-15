@@ -11,6 +11,9 @@ use.
 
 ### Dependencies
 
+The Kotlin API needs Kotlin 2.2 or later, both for the compiler and for
+`kotlin-stdlib` at runtime.
+
 Coroutines support is available when `kotlinx-coroutines-core` and
 `kotlinx-coroutines-reactive` dependencies are on the classpath:
 
@@ -61,11 +64,10 @@ val foo2 = api.keys("fo*")
 ```
 
 !!! NOTE
-    Coroutine Extensions are experimental and require opt-in using
-    `@ExperimentalLettuceCoroutinesApi`. The API ships with a reduced
-    feature set. Deprecated methods and `StreamingChannel` are left out
-    intentionally. Expect evolution towards a `Flow`-based API to consume
-    large Redis responses.
+    Coroutine Extensions ship with a reduced feature set: `StreamingChannel`
+    methods and some deprecated commands are left out intentionally. From
+    Lettuce 8.0 on, a newly deprecated method stays available, marked
+    `@Deprecated`, until the next major release.
 
 ### Extensions for existing APIs
 

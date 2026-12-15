@@ -271,6 +271,9 @@ node). The dispatch layers are the same `AbstractRedisAsyncCommands` /
    `NodeSelection<Group>AsyncCommands`), applying the per-flavor return-type
    mapping rules from
    [.agents/docs/api-consistency.md](../../../.agents/docs/api-consistency.md).
+   When the change deprecates an existing method, deprecate it on every flavor,
+   the Kotlin one included — never drop the coroutine method (see *Deprecating a
+   method* there).
 4. **Protocol enums** — command name in
    `src/main/java/io/lettuce/core/protocol/CommandType.java` (wire bytes derive
    from the enum name); subcommand tokens in `CommandKeyword`. **Never add a

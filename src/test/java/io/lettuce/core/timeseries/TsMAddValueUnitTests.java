@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 class TsMAddValueUnitTests {
 
     /**
-     * Scenario U14: the getters return the inputs of {@code of(key, timestamp, value)}.
+     * The getters return the inputs of {@code of(key, timestamp, value)}.
      */
     @Test
     void ofWithTimestamp() {
@@ -35,7 +35,7 @@ class TsMAddValueUnitTests {
     }
 
     /**
-     * Scenario U14: timestamp 0 is allowed; NaN and infinite values are not checked by the client (the server decides).
+     * Timestamp 0 is allowed; NaN and infinite values are not checked by the client (the server decides).
      */
     @Test
     void ofAcceptsZeroTimestampAndAnyValue() {
@@ -46,7 +46,7 @@ class TsMAddValueUnitTests {
     }
 
     /**
-     * Scenario U14: {@code now(key, value)} carries the server-clock marker: no timestamp ({@code null}), sent as {@code *}.
+     * {@code now(key, value)} carries the server-clock marker: no timestamp ({@code null}), sent as {@code *}.
      */
     @Test
     void ofWithoutTimestampHasServerClockMarker() {
@@ -59,7 +59,7 @@ class TsMAddValueUnitTests {
     }
 
     /**
-     * Scenario U14: a {@code null} key throws {@link IllegalArgumentException} on both factories.
+     * A {@code null} key throws {@link IllegalArgumentException} on both factories.
      */
     @Test
     void nullKeyThrows() {
@@ -69,7 +69,7 @@ class TsMAddValueUnitTests {
     }
 
     /**
-     * Scenario U14: a negative timestamp throws {@link IllegalArgumentException}.
+     * A negative timestamp throws {@link IllegalArgumentException}.
      */
     @Test
     void negativeTimestampThrows() {

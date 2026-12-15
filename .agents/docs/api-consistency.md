@@ -42,10 +42,12 @@ intentionally not on sync.)
   later are **omitted** from the reactive API (a `Flux` already streams with
   back-pressure) and registered in `KnownApiDeviations#NOT_ON_REACTIVE`.
 - **coroutines** = `suspend fun` returning the sync type; collection-streaming
-  methods return `Flow<E>` (not suspend); deprecated and streaming-channel
-  methods are omitted. The suite verifies presence and the suspend/`Flow` shape
-  only — scalar return types and nullability are **not** checked; review them by
-  hand.
+  methods return `Flow<E>` (not suspend); streaming-channel methods are omitted.
+  A **deprecated** sync method keeps its coroutine counterpart, marked with
+  Kotlin `@Deprecated` (see *Deprecating a method* below). The suite verifies
+  presence, the suspend/`Flow` shape and `@Deprecated` parity, and top-level
+  nullability against the deviation tables — nullability inside generic
+  arguments (`List<V?>`) is **not** checked; review it by hand.
 - **node-selection** = sync method with return wrapped in `Executions<T>` /
   `AsyncExecutions<T>`; connection-control methods (`shutdown`, `close`,
   `readOnly`, …) are omitted.
@@ -62,7 +64,8 @@ intentionally not on sync.)
   `CommandInterfaces#commandBuilderClassName()`.
 - across the Java flavors (async, reactive, node-selection, aggregates) the
   suite also verifies **generic parameter signatures** (not just erased types)
-  and **`@Deprecated` parity** with the sync method.
+  and **`@Deprecated` parity** with the sync method; the Kotlin test verifies
+  `@Deprecated` parity for the coroutine flavor.
 
 All exceptions to these rules live in **two registries, split by flavor
 ownership**: the Java flavors in
@@ -88,7 +91,7 @@ to the Kotlin flavor).
 | `NodeSelectionConsistencyUnitTests` | presence both directions + `Executions` wrapping + exclusion-list freshness |
 | `AggregateInterfaceConsistencyUnitTests` | umbrella interfaces extend every group |
 | `CommandBuilderCoverageUnitTests` | interface ↔ per-group command builder coverage, both directions |
-| `KotlinCoroutinesConsistencyUnitTests` | presence both directions + suspend/`Flow` shape (nullability is not checked) |
+| `KotlinCoroutinesConsistencyUnitTests` | presence both directions + suspend/`Flow` shape + top-level nullability + `@Deprecated` parity (nullability inside generic arguments is not checked) |
 
 Run them (they are plain `*UnitTests`, included in `mvn test`):
 
@@ -113,6 +116,16 @@ mvn -Dtest='*ConsistencyUnitTests,CommandBuilderCoverageUnitTests' \
    coroutine flavor — **with a comment justifying it**. Never add an entry to paper over a sync/async signature
    mismatch — the sync API is a runtime proxy over async
    (`FutureSyncInvocationHandler`), so that mismatch throws at runtime.
+
+**Deprecating a method?** Deprecate it on **every** flavor in the same change,
+Kotlin included, and remove it from all of them only in the next major release.
+The coroutine API is generally available since 8.0, so dropping a coroutine
+method in a minor release breaks Kotlin callers' source. On the coroutine
+interface use Kotlin's annotation with the replacement:
+`@Deprecated("Use [replacement(...)] instead.", ReplaceWith("replacement(...)"))`,
+plus the house `@deprecated` KDoc tag (see [javadoc.md](javadoc.md)).
+`KnownKotlinApiDeviations.OMITTED_DEPRECATED` lists the deprecated methods the
+coroutine API dropped while it was experimental; it is closed — never add to it.
 
 **New command group?** Create the flavor interfaces (mirror an existing group),
 register the group in `CommandInterfaces`, and wire it into the aggregate

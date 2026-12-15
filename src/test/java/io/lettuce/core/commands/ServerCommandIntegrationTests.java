@@ -631,7 +631,7 @@ public class ServerCommandIntegrationTests extends TestSupport {
     @Test
     @Disabled("Run me manually")
     // Redis 7.0
-    void shutdown() {
+    protected void shutdown() {
         redis.shutdown(new ShutdownArgs().save(true).now());
     }
 

@@ -152,7 +152,7 @@ public class BitCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("BITFIELD")
-    void bitfield() {
+    protected void bitfield() {
 
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.set(signed(8), 0, 1).set(5, 1).incrBy(2, 3).get().get(2);
 
@@ -164,7 +164,7 @@ public class BitCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("BITFIELD")
-    void bitfieldGetWithOffset() {
+    protected void bitfieldGetWithOffset() {
 
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.set(signed(8), 0, 1).get(signed(2), typeWidthBasedOffset(1));
 
@@ -176,7 +176,7 @@ public class BitCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("BITFIELD")
-    void bitfieldGetWithUnsignedOffset() {
+    protected void bitfieldGetWithUnsignedOffset() {
 
         long unsignedIntMax = (1L << 32) - 1;
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.set(signed(8), 0, 1).get(signed(1), (int) unsignedIntMax);
@@ -188,7 +188,7 @@ public class BitCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("BITFIELD")
-    void bitfieldSet() {
+    protected void bitfieldSet() {
 
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.set(signed(8), 0, 5).set(5);
 
@@ -200,7 +200,7 @@ public class BitCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("BITFIELD")
-    void bitfieldWithOffsetSet() {
+    protected void bitfieldWithOffsetSet() {
 
         redis.bitfield(key, BitFieldArgs.Builder.set(signed(8), typeWidthBasedOffset(2), 5));
         assertThat(bitstring.get(key)).isEqualTo("000000000000000010100000");
@@ -222,7 +222,7 @@ public class BitCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("BITFIELD")
-    void bitfieldIncrBy() {
+    protected void bitfieldIncrBy() {
 
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.set(signed(8), 0, 5).incrBy(1);
 
@@ -256,7 +256,7 @@ public class BitCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("BITFIELD")
-    void bitfieldOverflow() {
+    protected void bitfieldOverflow() {
 
         BitFieldArgs bitFieldArgs = BitFieldArgs.Builder.overflow(WRAP).set(signed(8), 9, Integer.MAX_VALUE).get(signed(8));
 

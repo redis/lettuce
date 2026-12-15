@@ -31,8 +31,7 @@ import io.lettuce.core.timeseries.TsEncodingType;
 class TsIncrByArgsUnitTests {
 
     /**
-     * Scenario A02b: every option, set in reverse order, is emitted in the documented order with TIMESTAMP first and LABELS
-     * last.
+     * Every option, set in reverse order, is emitted in the documented order with TIMESTAMP first and LABELS last.
      */
     @Test
     void everyOptionInFixedOrderTimestampFirst() {
@@ -45,7 +44,7 @@ class TsIncrByArgsUnitTests {
     }
 
     /**
-     * Scenario A02b: no option set sends nothing; the server clock sets the timestamp.
+     * No option set sends nothing; the server clock sets the timestamp.
      */
     @Test
     void noOptionsSendsNothing() {
@@ -53,7 +52,7 @@ class TsIncrByArgsUnitTests {
     }
 
     /**
-     * Scenario A02b: TIMESTAMP alone, and TIMESTAMP 0 is allowed.
+     * TIMESTAMP alone, and TIMESTAMP 0 is allowed.
      */
     @Test
     void timestampAlone() {
@@ -64,7 +63,7 @@ class TsIncrByArgsUnitTests {
     }
 
     /**
-     * Scenario A02b / A03: TIMESTAMP is emitted once; the last call wins.
+     * TIMESTAMP is emitted once; the last call wins.
      */
     @Test
     void timestampEmittedOnce() {
@@ -72,7 +71,7 @@ class TsIncrByArgsUnitTests {
     }
 
     /**
-     * Scenario A02b: ON_DUPLICATE exists only on ADD.
+     * ON_DUPLICATE exists only on ADD.
      */
     @Test
     void noOnDuplicateOption() {
@@ -82,7 +81,7 @@ class TsIncrByArgsUnitTests {
     }
 
     /**
-     * Scenario A02b: the static builder entry points set the same options as the fluent setters.
+     * The static builder entry points set the same options as the fluent setters.
      */
     @Test
     void builderEntryPoints() {

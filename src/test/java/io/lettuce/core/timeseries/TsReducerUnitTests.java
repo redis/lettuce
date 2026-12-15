@@ -29,7 +29,7 @@ class TsReducerUnitTests {
     }
 
     /**
-     * Scenario U02c (reducer): the constants, and no FIRST, LAST or TWA.
+     * Reducer: the constants, and no FIRST, LAST or TWA.
      */
     @Test
     void constants() {
@@ -40,7 +40,7 @@ class TsReducerUnitTests {
     }
 
     /**
-     * Scenario U02c (reducer): the wire tokens; {@code STD_P} is sent as {@code STD.P}.
+     * Reducer: the wire tokens; {@code STD_P} is sent as {@code STD.P}.
      */
     @Test
     void wireTokens() {
@@ -57,7 +57,7 @@ class TsReducerUnitTests {
     }
 
     /**
-     * Scenario U02 / U02c (reducer): {@code toString()} of every constant is its wire token, not its {@code name()}.
+     * Reducer: {@code toString()} of every constant is its wire token, not its {@code name()}.
      */
     @Test
     void toStringIsWireToken() {
@@ -73,8 +73,7 @@ class TsReducerUnitTests {
     }
 
     /**
-     * Scenario U02c (reducer): a known name, ignoring case, returns the constant itself; lookup by wire token, never by
-     * {@code name()}.
+     * Reducer: a known name, ignoring case, returns the constant itself; lookup by wire token, never by {@code name()}.
      */
     @Test
     void knownNameReturnsConstant() {
@@ -95,7 +94,7 @@ class TsReducerUnitTests {
     }
 
     /**
-     * Scenario U02c (reducer): the lookup works under the Turkish locale (dotless i in {@code min}, {@code countNaN}).
+     * Reducer: the lookup works under the Turkish locale (dotless i in {@code min}, {@code countNaN}).
      */
     @Test
     void lookupUnderTurkishLocale() {
@@ -115,8 +114,8 @@ class TsReducerUnitTests {
     }
 
     /**
-     * Scenario U02c (reducer): an unknown name becomes a raw value that keeps the name, is sent as given and compares by the
-     * exact name; {@code first}, which the server rejects as a reducer, is such a raw value.
+     * Reducer: an unknown name becomes a raw value that keeps the name, is sent as given and compares by the exact name;
+     * {@code first}, which the server rejects as a reducer, is such a raw value.
      */
     @Test
     void unknownNameBecomesRawValue() {
@@ -133,7 +132,7 @@ class TsReducerUnitTests {
     }
 
     /**
-     * Scenario U02c (reducer): {@code of(null)} and {@code of("")} → {@link IllegalArgumentException}.
+     * Reducer: {@code of(null)} and {@code of("")} → {@link IllegalArgumentException}.
      */
     @Test
     void nullOrEmptyNameThrows() {
@@ -143,8 +142,7 @@ class TsReducerUnitTests {
     }
 
     /**
-     * Scenario U02c (reducer): a name with {@code ,} or whitespace → {@link IllegalArgumentException}; a known name still
-     * returns the constant.
+     * Reducer: a name with {@code ,} or whitespace → {@link IllegalArgumentException}; a known name still returns the constant.
      */
     @Test
     void nameWithCommaOrWhitespaceThrows() {

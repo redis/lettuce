@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 class TsReadArgsUnitTests {
 
     /**
-     * Scenario A11: no option set sends nothing.
+     * No option set sends nothing.
      */
     @Test
     void emptyArgsSendNothing() {
@@ -33,7 +33,7 @@ class TsReadArgsUnitTests {
     }
 
     /**
-     * Scenario A11: {@code BLOCK ms min} is sent before {@code MAX_COUNT n}, in either setter order.
+     * {@code BLOCK ms min} is sent before {@code MAX_COUNT n}, in either setter order.
      */
     @Test
     void blockBeforeMaxCount() {
@@ -43,7 +43,7 @@ class TsReadArgsUnitTests {
     }
 
     /**
-     * Scenario A11: each option on its own; the builder factories give the same tokens.
+     * Each option on its own; the builder factories give the same tokens.
      */
     @Test
     void singleOptionsAndBuilder() {
@@ -56,7 +56,7 @@ class TsReadArgsUnitTests {
     }
 
     /**
-     * Scenario A17 (READ): {@code BLOCK 0} (wait without a time limit) is allowed; a negative block time throws.
+     * READ: {@code BLOCK 0} (wait without a time limit) is allowed; a negative block time throws.
      */
     @Test
     void blockTime() {
@@ -69,8 +69,8 @@ class TsReadArgsUnitTests {
     }
 
     /**
-     * Scenario A17 (READ): the {@code Duration} form sends whole milliseconds; a non-zero duration under one millisecond, a
-     * negative duration and {@code null} throw.
+     * READ: the {@code Duration} form sends whole milliseconds; a non-zero duration under one millisecond, a negative duration
+     * and {@code null} throw.
      */
     @Test
     void blockDuration() {
@@ -85,7 +85,7 @@ class TsReadArgsUnitTests {
     }
 
     /**
-     * Scenario A17 (READ): {@code minCount} ≤ 0 throws.
+     * READ: {@code minCount} ≤ 0 throws.
      */
     @Test
     void minCountMustBePositive() {
@@ -98,7 +98,7 @@ class TsReadArgsUnitTests {
     }
 
     /**
-     * Scenario A17 (READ): {@code maxCount} ≤ 0 throws.
+     * READ: {@code maxCount} ≤ 0 throws.
      */
     @Test
     void maxCountMustBePositive() {
@@ -109,7 +109,7 @@ class TsReadArgsUnitTests {
     }
 
     /**
-     * Scenario A17 (READ): {@code maxCount < minCount} throws in both setter orders; equal counts are allowed.
+     * READ: {@code maxCount < minCount} throws in both setter orders; equal counts are allowed.
      */
     @Test
     void maxCountBelowMinCount() {

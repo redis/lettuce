@@ -1,6 +1,5 @@
 package io.lettuce.test;
 
-import java.io.Closeable;
 import java.lang.annotation.Annotation;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -85,13 +84,15 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
  * <h3>Resource lifecycle</h3>
  *
  * This extension allocates resources lazily and stores them in its {@link ExtensionContext}
- * {@link org.junit.jupiter.api.extension.ExtensionContext.Store} for reuse across multiple tests. Client and
- * {@link ClientResources} are allocated through{@link DefaultRedisClient} respective {@link TestClientResources} so shutdown is
- * managed by the actual suppliers. Singleton connection resources are closed after the test class (test container) is finished.
- * Newable connection resources are closed after the actual test is finished.
+ * {@link org.junit.jupiter.api.extension.ExtensionContext.Store} for reuse across multiple tests. Clients and
+ * {@link ClientResources} are allocated through {@link DefaultRedisClient} respective {@link TestClientResources} and are
+ * shared by the whole test JVM, so they are kept in the root store and closed at the end of the test run. Singleton connection
+ * resources are closed after the test class (test container) is finished.
  *
- * <h3>Newable resources</h3> Some tests require a dedicated connection. These can be obtained by annotating the parameter with
- * {@code @New}.
+ * <h3>Newable resources</h3> Some tests require a dedicated client or connection. These can be obtained by annotating the
+ * parameter with {@code @New}: a {@link RedisClient} is a new client on the shared {@link ClientResources}, and a connection is
+ * a new connection. A newable resource is closed when the extension context in which it was resolved ends. {@code @New} is not
+ * supported for {@link ClientResources}, {@link RedisClusterClient} and {@link MultiDbClient}.
  *
  * @author Mark Paluch
  * @author Ali Takavci
@@ -116,6 +117,13 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
 
     private static final Set<Class<?>> CLOSE_AFTER_EACH = new HashSet<>(Arrays.asList(StatefulRedisConnection.class,
             StatefulRedisPubSubConnection.class, StatefulRedisClusterConnection.class));
+
+    /**
+     * Types whose instances are shared by the whole test JVM. They are cached in the root {@link ExtensionContext.Store} so
+     * that closing a test class context does not close them.
+     */
+    private static final Set<Class<?>> JVM_WIDE_TYPES = new HashSet<>(
+            Arrays.asList(ClientResources.class, RedisClient.class, RedisClusterClient.class, MultiDbClient.class));
 
     private static final List<Supplier<?>> SUPPLIERS = Arrays.asList(ClientResourcesSupplier.INSTANCE,
             RedisClusterClientSupplier.INSTANCE, RedisClientSupplier.INSTANCE, StatefulRedisConnectionSupplier.INSTANCE,
@@ -167,14 +175,11 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
 
         if (parameterContext.isAnnotated(New.class)) {
 
-            Object instance = doGetInstance(parameterizedType, qualifier);
+            Object instance = newInstance(parameter.getType(), parameterizedType, qualifier);
 
-            if (instance instanceof Closeable || instance instanceof AutoCloseable) {
-
-                CloseAfterTest closeables = store.getOrComputeIfAbsent(CloseAfterTest.class, it -> new CloseAfterTest(),
-                        CloseAfterTest.class);
-
-                closeables.add(closeables);
+            // JUnit closes AutoCloseable store values when the context that owns the store ends.
+            if (instance instanceof AutoCloseable) {
+                store.put(instance, instance);
             }
 
             return instance;
@@ -182,7 +187,8 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
 
         // Use Class key for unqualified singletons; composite key suffixed with qualifier for qualified instances.
         String storeKey = parameter.getType().getName() + qualifier;
-        return store.getOrComputeIfAbsent(storeKey, it -> doGetInstance(parameterizedType, qualifier));
+        return getStore(extensionContext, parameter.getType()).getOrComputeIfAbsent(storeKey,
+                it -> doGetInstance(parameterizedType, qualifier));
     }
 
     /**
@@ -200,6 +206,23 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
             }
         }
         return "";
+    }
+
+    /**
+     * Creates a dedicated instance for a {@code @New} parameter. JVM-wide types other than {@link RedisClient} are rejected,
+     * because their suppliers return shared instances that must not be closed.
+     */
+    private Object newInstance(Class<?> type, Type parameterizedType, String qualifier) {
+
+        if (type == RedisClient.class) {
+            return RedisClient.create(TestClientResources.get(), DefaultRedisClient.redisUri());
+        }
+
+        if (JVM_WIDE_TYPES.contains(type)) {
+            throw new ParameterResolutionException("@New is not supported for " + type.getName());
+        }
+
+        return doGetInstance(parameterizedType, qualifier);
     }
 
     /**
@@ -249,13 +272,24 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
      */
     public <T> T resolve(ExtensionContext extensionContext, Class<T> requestedResourceType) {
 
-        ExtensionContext.Store store = getStore(extensionContext);
+        ExtensionContext.Store store = getStore(extensionContext, requestedResourceType);
 
         return (T) store.getOrComputeIfAbsent(requestedResourceType, it -> findSupplier(requestedResourceType).get());
     }
 
     private ExtensionContext.Store getStore(ExtensionContext extensionContext) {
         return extensionContext.getStore(LETTUCE);
+    }
+
+    /**
+     * Return the store that caches instances of {@code type}: the root store for JVM-wide types, otherwise the store of
+     * {@code extensionContext}.
+     * <p>
+     * JUnit closes {@link AutoCloseable} store values when the owning context ends (JUnit 5.13 and later). JVM-wide clients
+     * must therefore live in the root store, which ends with the test run, and not in a test class store.
+     */
+    private ExtensionContext.Store getStore(ExtensionContext extensionContext, Class<?> type) {
+        return JVM_WIDE_TYPES.contains(type) ? extensionContext.getRoot().getStore(LETTUCE) : getStore(extensionContext);
     }
 
     @Override
@@ -278,28 +312,6 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
     public void afterEach(ExtensionContext context) {
 
         DefaultRedisClient.get().setOptions(ClientOptions.builder().build());
-
-        ExtensionContext.Store store = getStore(context);
-        CloseAfterTest closeables = store.get(CloseAfterTest.class, CloseAfterTest.class);
-
-        if (closeables != null) {
-
-            List<Object> copy = new ArrayList<>(closeables);
-
-            closeables.clear();
-
-            copy.forEach(it -> {
-                try {
-                    if (it instanceof Closeable) {
-                        ((Closeable) it).close();
-                    } else if (it instanceof AutoCloseable) {
-                        ((AutoCloseable) it).close();
-                    }
-                } catch (Exception e) {
-                    throw new IllegalStateException(e);
-                }
-            });
-        }
     }
 
     @SuppressWarnings("unchecked")
@@ -339,9 +351,6 @@ public class LettuceExtension implements ParameterResolver, AfterAllCallback, Af
 
         boolean requiresNew() default false;
 
-    }
-
-    static class CloseAfterTest extends ArrayList<Object> {
     }
 
     static class ResourceFunction {

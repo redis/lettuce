@@ -74,14 +74,14 @@ public class ListCommandIntegrationTests extends TestSupport {
     }
 
     @Test
-    void blpop() {
+    protected void blpop() {
         redis.rpush("two", "2", "3");
         assertThat(redis.blpop(1, "one", "two")).isEqualTo(kv("two", "2"));
     }
 
     @Test
     @EnabledOnCommand("BLMOVE") // Redis 6.2
-    void blpopDoubleTimeout() {
+    protected void blpopDoubleTimeout() {
         redis.rpush("two", "2", "3");
         assertThat(redis.blpop(0.1, "one", "two")).isEqualTo(kv("two", "2"));
         assertThat(redis.blpop(0.1, "one", "two")).isEqualTo(kv("two", "3"));
@@ -105,20 +105,20 @@ public class ListCommandIntegrationTests extends TestSupport {
     }
 
     @Test
-    void brpop() {
+    protected void brpop() {
         redis.rpush("two", "2", "3");
         assertThat(redis.brpop(1, "one", "two")).isEqualTo(kv("two", "3"));
     }
 
     @Test
     @EnabledOnCommand("BLMOVE") // Redis 6.2
-    void brpopDoubleTimeout() {
+    protected void brpopDoubleTimeout() {
         redis.rpush("two", "2", "3");
         assertThat(redis.brpop(0.5, "one", "two")).isEqualTo(kv("two", "3"));
     }
 
     @Test
-    void brpoplpush() {
+    protected void brpoplpush() {
         redis.rpush("one", "1", "2");
         redis.rpush("two", "3", "4");
         assertThat(redis.brpoplpush(1, "one", "two")).isEqualTo("2");
@@ -128,7 +128,7 @@ public class ListCommandIntegrationTests extends TestSupport {
 
     @Test
     @EnabledOnCommand("BLMOVE") // Redis 6.2
-    void brpoplpushDoubleTimeout() {
+    protected void brpoplpushDoubleTimeout() {
         redis.rpush("one", "1", "2");
         redis.rpush("two", "3", "4");
         assertThat(redis.brpoplpush(0.5, "one", "two")).isEqualTo("2");
@@ -311,7 +311,7 @@ public class ListCommandIntegrationTests extends TestSupport {
     }
 
     @Test
-    void rpoplpush() {
+    protected void rpoplpush() {
         assertThat(redis.rpoplpush("one", "two")).isNull();
         redis.rpush("one", "1", "2");
         redis.rpush("two", "3", "4");

@@ -22,14 +22,12 @@ package io.lettuce.core.api.coroutines
 
 import io.lettuce.core.AclCategory
 import io.lettuce.core.AclSetuserArgs
-import io.lettuce.core.ExperimentalLettuceCoroutinesApi
 import io.lettuce.core.api.reactive.RedisAclReactiveCommands
 import io.lettuce.core.protocol.CommandType
 import io.lettuce.core.protocol.RedisCommand
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.reactive.asFlow
-import kotlinx.coroutines.reactive.awaitFirst
 import kotlinx.coroutines.reactive.awaitFirstOrElse
 import kotlinx.coroutines.reactive.awaitFirstOrNull
 
@@ -41,7 +39,6 @@ import kotlinx.coroutines.reactive.awaitFirstOrNull
  * @author Mikhael Sokolov
  * @since 6.0
  */
-@ExperimentalLettuceCoroutinesApi
 internal class RedisAclCoroutinesCommandsImpl<K : Any, V : Any>(internal val ops: RedisAclReactiveCommands<K, V>) : RedisAclCoroutinesCommands<K, V> {
 
     override suspend fun aclCat(): Set<AclCategory> =
@@ -69,8 +66,8 @@ internal class RedisAclCoroutinesCommandsImpl<K : Any, V : Any>(internal val ops
     override suspend fun aclGenpass(bits: Int): String? =
         ops.aclGenpass(bits).awaitFirstOrNull()
 
-    override suspend fun aclGetuser(username: String): List<Any> =
-        ops.aclGetuser(username).awaitFirst()
+    override suspend fun aclGetuser(username: String): List<Any>? =
+        ops.aclGetuser(username).awaitFirstOrNull()?.takeUnless { it.size == 1 && it[0] == null }
 
     override fun aclList(): Flow<String> = ops.aclList().asFlow()
 

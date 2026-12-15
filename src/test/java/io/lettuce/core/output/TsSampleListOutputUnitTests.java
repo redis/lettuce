@@ -79,7 +79,7 @@ class TsSampleListOutputUnitTests {
     }
 
     /**
-     * Scenario U04: raw rows on RESP2 (F1) and RESP3, including NaN, in reply order.
+     * Raw rows on RESP2 (F1) and RESP3, including NaN, in reply order.
      */
     @Test
     void rawRows() {
@@ -94,8 +94,8 @@ class TsSampleListOutputUnitTests {
     }
 
     /**
-     * Scenario U04: multi-value rows (several aggregations) on RESP2 and RESP3; each row keeps its values in order, and both
-     * protocols give equal lists.
+     * Multi-value rows (several aggregations) on RESP2 and RESP3; each row keeps its values in order, and both protocols give
+     * equal lists.
      */
     @Test
     void multiValueRows() {
@@ -110,7 +110,7 @@ class TsSampleListOutputUnitTests {
     }
 
     /**
-     * Scenario U04: rows of different widths in one reply are kept as sent.
+     * Rows of different widths in one reply are kept as sent.
      */
     @Test
     void mixedWidths() {
@@ -119,7 +119,7 @@ class TsSampleListOutputUnitTests {
     }
 
     /**
-     * Scenario U04: an empty reply → an empty list (not {@code null}).
+     * An empty reply → an empty list (not {@code null}).
      */
     @Test
     void emptyReply() {
@@ -127,8 +127,8 @@ class TsSampleListOutputUnitTests {
     }
 
     /**
-     * Scenario U04: rows are streamed to a subscriber one by one, each as soon as its inner array is complete. The reply is fed
-     * in two parts; after the first part, the subscriber has seen exactly the first row.
+     * Rows are streamed to a subscriber one by one, each as soon as its inner array is complete. The reply is fed in two parts;
+     * after the first part, the subscriber has seen exactly the first row.
      */
     @Test
     void rowsStreamedOneByOne() {
@@ -160,7 +160,7 @@ class TsSampleListOutputUnitTests {
     }
 
     /**
-     * Scenario U04: the default subscriber collects the rows into {@code get()}.
+     * The default subscriber collects the rows into {@code get()}.
      */
     @Test
     void defaultSubscriberIsSet() {
@@ -168,7 +168,7 @@ class TsSampleListOutputUnitTests {
     }
 
     /**
-     * Scenario U04: a range reply followed by the reply of the next command: each output gets its own reply.
+     * A range reply followed by the reply of the next command: each output gets its own reply.
      */
     @Test
     void nextReplyNotAffected() {
@@ -189,8 +189,7 @@ class TsSampleListOutputUnitTests {
     }
 
     /**
-     * Scenario U04, driven directly: two RESP2 rows, then one RESP3 row with two values, in the call order of the state
-     * machine.
+     * Driven directly: two RESP2 rows, then one RESP3 row with two values, in the call order of the state machine.
      */
     @Test
     void directDrive() {
@@ -218,7 +217,7 @@ class TsSampleListOutputUnitTests {
     }
 
     /**
-     * Scenario U04, driven directly: an empty array → an empty list.
+     * Driven directly: an empty array → an empty list.
      */
     @Test
     void directEmpty() {

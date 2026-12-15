@@ -22,7 +22,6 @@ package io.lettuce.core.api.coroutines
 
 import io.lettuce.core.AclCategory
 import io.lettuce.core.AclSetuserArgs
-import io.lettuce.core.ExperimentalLettuceCoroutinesApi
 import io.lettuce.core.protocol.CommandType
 import io.lettuce.core.protocol.RedisCommand
 import kotlinx.coroutines.flow.Flow
@@ -33,7 +32,6 @@ import kotlinx.coroutines.flow.Flow
  * @author Mikhael Sokolov
  * @since 6.1
  */
-@ExperimentalLettuceCoroutinesApi
 interface RedisAclCoroutinesCommands<K : Any, V : Any> {
 
     /**
@@ -99,9 +97,9 @@ interface RedisAclCoroutinesCommands<K : Any, V : Any> {
      * The command returns all the rules defined for an existing ACL user.
      *
      * @param username the specified username
-     * @return Map<String, Any> a map of ACL rule definitions for the user.
+     * @return Map<String, Any> a map of ACL rule definitions for the user, or `null` if the user does not exist.
      */
-    suspend fun aclGetuser(username: String): List<Any>
+    suspend fun aclGetuser(username: String): List<Any>?
 
     /**
      * The command shows the currently active ACL rules in the Redis server.

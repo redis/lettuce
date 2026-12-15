@@ -33,7 +33,7 @@ import io.lettuce.core.timeseries.TsEncodingType;
 class TsAddArgsUnitTests {
 
     /**
-     * Scenario A02b: every option, set in reverse order, is emitted in the documented order (RETENTION, ENCODING, CHUNK_SIZE,
+     * Every option, set in reverse order, is emitted in the documented order (RETENTION, ENCODING, CHUNK_SIZE,
      * DUPLICATE_POLICY, ON_DUPLICATE, IGNORE, LABELS) with LABELS last.
      */
     @Test
@@ -48,7 +48,7 @@ class TsAddArgsUnitTests {
     }
 
     /**
-     * Scenario A02b: no option set sends nothing.
+     * No option set sends nothing.
      */
     @Test
     void noOptionsSendsNothing() {
@@ -56,7 +56,7 @@ class TsAddArgsUnitTests {
     }
 
     /**
-     * Scenario A02b: ON_DUPLICATE alone.
+     * ON_DUPLICATE alone.
      */
     @Test
     void onDuplicateAlone() {
@@ -66,7 +66,7 @@ class TsAddArgsUnitTests {
     }
 
     /**
-     * Scenario A02b / A03: ON_DUPLICATE and DUPLICATE_POLICY are each emitted once; the last call wins.
+     * ON_DUPLICATE and DUPLICATE_POLICY are each emitted once; the last call wins.
      */
     @Test
     void eachOptionEmittedOnce() {
@@ -79,7 +79,7 @@ class TsAddArgsUnitTests {
     }
 
     /**
-     * Scenario A02b: the static builder entry points set the same options as the fluent setters.
+     * The static builder entry points set the same options as the fluent setters.
      */
     @Test
     void builderEntryPoints() {
@@ -97,7 +97,7 @@ class TsAddArgsUnitTests {
     }
 
     /**
-     * Scenario A02b: ADD arguments have no TIMESTAMP option (the timestamp is a positional argument of TS.ADD).
+     * ADD arguments have no TIMESTAMP option (the timestamp is a positional argument of TS.ADD).
      */
     @Test
     void noTimestampOption() {

@@ -21,7 +21,6 @@
 package io.lettuce.core.sentinel.api.coroutines
 
 import io.lettuce.core.ClientListArgs
-import io.lettuce.core.ExperimentalLettuceCoroutinesApi
 import io.lettuce.core.KillArgs
 import io.lettuce.core.output.CommandOutput
 import io.lettuce.core.protocol.CommandArgs
@@ -37,16 +36,15 @@ import java.net.SocketAddress
  * @author Mikhael Sokolov
  * @since 6.0
  */
-@ExperimentalLettuceCoroutinesApi
 interface RedisSentinelCoroutinesCommands<K : Any, V : Any> {
 
     /**
      * Return the ip and port number of the master with that name.
      *
      * @param key the key.
-     * @return SocketAddress.
+     * @return SocketAddress, or `null` if the master is not known to Sentinel.
      */
-    suspend fun getMasterAddrByName(key: K): SocketAddress
+    suspend fun getMasterAddrByName(key: K): SocketAddress?
 
     /**
      * Enumerates all the monitored masters and their states.

@@ -8,6 +8,7 @@ import io.lettuce.core.RedisClient
 import io.lettuce.core.StreamDeletionPolicy
 import io.lettuce.core.TestSupport
 import io.lettuce.core.XGroupCreateArgs
+import io.lettuce.core.ZPopArgs
 import io.lettuce.core.XReadArgs.StreamOffset
 import io.lettuce.core.api.StatefulRedisConnection
 import io.lettuce.core.api.coroutines
@@ -185,6 +186,126 @@ class CoroutinesIntegrationTests : TestSupport() {
             assertThat(api.bitrangeintarray("bitrangeintarray", 0, -1)).isEqualTo(listOf(0L, 7L, 8L, 15L, 16L, 23L, 24L, 31L))
 
             api.del("bitrangeintarray")
+        }
+    }
+
+    /**
+     * A member that does not exist yields a null element instead of throwing.
+     */
+    @Test
+    @Inject
+    internal fun shouldReturnNullElementsForGeopos(connection: StatefulRedisConnection<String, String>) {
+
+        runBlocking {
+
+            val api = connection.coroutines()
+            api.del(key)
+            api.geoadd(key, 13.361389, 38.115556, "Palermo")
+
+            val result = api.geopos(key, "Palermo", "nosuchmember")
+
+            assertThat(result).hasSize(2)
+            assertThat(result[0]).isNotNull
+            assertThat(result[1]).isNull()
+
+            api.del(key)
+        }
+    }
+
+    /**
+     * A failed overflow operation yields a null element instead of throwing.
+     */
+    @Test
+    @Inject
+    internal fun shouldReturnNullElementsForBitfield(connection: StatefulRedisConnection<String, String>) {
+
+        runBlocking {
+
+            val api = connection.coroutines()
+            api.del(key)
+
+            val args = BitFieldArgs.Builder.overflow(BitFieldArgs.OverflowType.FAIL)
+                .incrBy(BitFieldArgs.unsigned(2), 0, 5)
+                .incrBy(BitFieldArgs.unsigned(2), 0, 1)
+
+            assertThat(api.bitfield(key, args)).containsExactly(null, 1L)
+
+            api.del(key)
+        }
+    }
+
+    /**
+     * Empty slots yield null elements.
+     */
+    @Test
+    @EnabledOnCommand("ARMGET")
+    @Inject
+    internal fun shouldReturnNullElementsForArrayReads(connection: StatefulRedisConnection<String, String>) {
+
+        runBlocking {
+
+            val api = connection.coroutines()
+            api.del(key)
+            api.arset(key, 0, "a")
+            api.arset(key, 2, "c")
+
+            assertThat(api.armget(key, 0, 1, 2)).containsExactly("a", null, "c")
+            assertThat(api.argetrange(key, 0, 2)).containsExactly("a", null, "c")
+
+            api.del(key)
+        }
+    }
+
+    /**
+     * An unknown ACL user yields null instead of throwing.
+     */
+    @Test
+    @Inject
+    internal fun shouldReturnNullForUnknownAclUser(connection: StatefulRedisConnection<String, String>) {
+
+        runBlocking {
+
+            val api = connection.coroutines()
+
+            assertThat(api.aclGetuser("nosuchuser")).isNull()
+            assertThat(api.aclGetuser("default")).isNotEmpty
+        }
+    }
+
+    /**
+     * Popping from empty sorted sets yields an empty KeyValue, never null.
+     */
+    @Test
+    @EnabledOnCommand("ZMPOP")
+    @Inject
+    internal fun shouldReturnEmptyKeyValueForZmpopOnEmptySets(connection: StatefulRedisConnection<String, String>) {
+
+        runBlocking {
+
+            val api = connection.coroutines()
+            api.del(key)
+
+            assertThat(api.zmpop(ZPopArgs.Builder.min(), key).hasValue()).isFalse()
+            assertThat(api.zmpop(2, ZPopArgs.Builder.min(), key).hasValue()).isFalse()
+            assertThat(api.bzmpop(0.05, ZPopArgs.Builder.min(), key).hasValue()).isFalse()
+        }
+    }
+
+    /**
+     * An unknown sentinel master yields null instead of throwing.
+     */
+    @Test
+    @Inject
+    internal fun shouldReturnNullForUnknownSentinelMaster(client: RedisClient) {
+
+        client.connectSentinel(SentinelTestSettings.SENTINEL_URI).use { connection ->
+            runBlocking {
+
+                val api = connection.coroutines()
+
+                assertThat(api.getMasterAddrByName("nosuchmaster")).isNull()
+                assertThat(api.getMasterAddrByName(SentinelTestSettings.MASTER_ID)).isNotNull
+            }
         }
     }
 }

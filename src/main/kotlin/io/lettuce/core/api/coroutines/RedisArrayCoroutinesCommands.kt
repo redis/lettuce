@@ -7,7 +7,6 @@
 
 package io.lettuce.core.api.coroutines
 
-import io.lettuce.core.ExperimentalLettuceCoroutinesApi
 import io.lettuce.core.annotations.Experimental
 import io.lettuce.core.array.*
 
@@ -23,7 +22,6 @@ import io.lettuce.core.array.*
  * @see <a href="https://redis.io/docs/latest/develop/data-types/arrays/">Redis Arrays</a>
  * @since 7.6
  */
-@ExperimentalLettuceCoroutinesApi
 interface RedisArrayCoroutinesCommands<K : Any, V : Any> {
 
     /**
@@ -87,7 +85,7 @@ interface RedisArrayCoroutinesCommands<K : Any, V : Any> {
      * @see <a href="https://redis.io/docs/latest/commands/armget/">Redis Documentation: ARMGET</a>
      */
     @Experimental
-    suspend fun armget(key: K, vararg indices: Long): List<V>
+    suspend fun armget(key: K, vararg indices: Long): List<V?>
 
     /**
      * Delete a single element at the given index. Returns 1 if the element existed, 0 otherwise.
@@ -176,7 +174,7 @@ interface RedisArrayCoroutinesCommands<K : Any, V : Any> {
      * @see <a href="https://redis.io/docs/latest/commands/argetrange/">Redis Documentation: ARGETRANGE</a>
      */
     @Experimental
-    suspend fun argetrange(key: K, start: Long, end: Long): List<V>
+    suspend fun argetrange(key: K, start: Long, end: Long): List<V?>
 
     /**
      * Get the next insert index for the array.

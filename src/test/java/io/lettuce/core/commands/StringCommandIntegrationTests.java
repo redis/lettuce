@@ -134,7 +134,7 @@ public class StringCommandIntegrationTests extends TestSupport {
     }
 
     @Test
-    void mget() {
+    protected void mget() {
         setupMget();
         assertThat(redis.mget("one", "two")).isEqualTo(list(kv("one", "1"), kv("two", "2")));
     }
@@ -146,7 +146,7 @@ public class StringCommandIntegrationTests extends TestSupport {
     }
 
     @Test
-    void mgetStreaming() {
+    protected void mgetStreaming() {
         setupMget();
 
         KeyValueStreamingAdapter<String, String> streamingAdapter = new KeyValueStreamingAdapter<>();
@@ -167,7 +167,7 @@ public class StringCommandIntegrationTests extends TestSupport {
     }
 
     @Test
-    void msetnx() {
+    protected void msetnx() {
         redis.set("one", "1");
         Map<String, String> map = new LinkedHashMap<>();
         map.put("one", "1");

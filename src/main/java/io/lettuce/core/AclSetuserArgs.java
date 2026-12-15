@@ -714,9 +714,9 @@ public class AclSetuserArgs implements CompositeArgument {
         @Override
         public <K, V> void build(CommandArgs<K, V> args) {
             if (command.getSubCommand() == null) {
-                args.add("+" + command.getCommand().name());
+                args.add("+" + command.getCommand().toString());
             } else {
-                args.add("+" + command.getCommand().name() + "|" + command.getSubCommand().toString());
+                args.add("+" + command.getCommand().toString() + "|" + command.getSubCommand().toString());
             }
         }
 
@@ -733,9 +733,9 @@ public class AclSetuserArgs implements CompositeArgument {
         @Override
         public <K, V> void build(CommandArgs<K, V> args) {
             if (command.getSubCommand() == null) {
-                args.add("-" + command.getCommand().name());
+                args.add("-" + command.getCommand().toString());
             } else {
-                args.add("-" + command.getCommand().name() + "|" + command.getSubCommand().toString());
+                args.add("-" + command.getCommand().toString() + "|" + command.getSubCommand().toString());
             }
         }
 

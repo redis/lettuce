@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 
 import io.lettuce.core.codec.StringCodec;
 import io.lettuce.core.protocol.CommandArgs;
+import io.lettuce.core.protocol.CommandKeyword;
 import io.lettuce.core.protocol.CommandType;
 
 /**
@@ -47,6 +48,28 @@ class AclSetuserArgsUnitTests {
         args.build(commandArgs);
 
         assertThat(commandArgs.toCommandString()).isEqualTo("OFF +HELLO -ACL +PING");
+    }
+
+    @Test
+    void shouldUseRedisCommandNameForAddedAndRemovedCommands() {
+
+        AclSetuserArgs args = AclSetuserArgs.Builder.addCommand(CommandType.TS_INFO).removeCommand(CommandType.JSON_GET)
+                .addCommand(CommandType.FT_LIST).removeCommand(CommandType.GET);
+        CommandArgs<String, String> commandArgs = new CommandArgs<>(StringCodec.UTF8);
+        args.build(commandArgs);
+
+        assertThat(commandArgs.toCommandString()).isEqualTo("+TS.INFO -JSON.GET +FT._LIST -GET");
+    }
+
+    @Test
+    void shouldUseRedisCommandNameForSubcommands() {
+
+        AclSetuserArgs args = AclSetuserArgs.Builder.addCommand(CommandType.CLIENT, CommandKeyword.KILL)
+                .removeCommand(CommandType.CONFIG, CommandType.SET);
+        CommandArgs<String, String> commandArgs = new CommandArgs<>(StringCodec.UTF8);
+        args.build(commandArgs);
+
+        assertThat(commandArgs.toCommandString()).isEqualTo("+CLIENT|KILL -CONFIG|SET");
     }
 
     @Test

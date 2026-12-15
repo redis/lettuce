@@ -109,7 +109,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A01: CREATE with every option emits the documented order with LABELS last, regardless of the setter order.
+     * CREATE with every option emits the documented order with LABELS last, regardless of the setter order.
      */
     @Test
     void createWithEveryOptionEmitsFixedOrderLabelsLast() {
@@ -124,7 +124,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A01: the exact wire bytes of a CREATE with every option.
+     * The exact wire bytes of a CREATE with every option.
      */
     @Test
     void createWithEveryOptionWireBytes() {
@@ -139,7 +139,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A01: options that are not set are not sent.
+     * Options that are not set are not sent.
      */
     @Test
     void createWithSomeOptionsOmitsUnset() {
@@ -150,7 +150,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A03: each option is emitted exactly once; a setter called twice keeps the last value.
+     * Each option is emitted exactly once; a setter called twice keeps the last value.
      */
     @Test
     void createEmitsEachOptionOnceLastCallWins() {
@@ -164,7 +164,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A03: {@code labels(Map)} replaces earlier labels, {@code label(...)} appends; LABELS appears once.
+     * {@code labels(Map)} replaces earlier labels, {@code label(...)} appends; LABELS appears once.
      */
     @Test
     void createLabelsReplaceAndAppend() {
@@ -175,7 +175,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A04: an empty label map on CREATE sends a bare LABELS.
+     * An empty label map on CREATE sends a bare LABELS.
      */
     @Test
     void createWithEmptyLabelsSendsBareLabels() {
@@ -185,7 +185,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A21: an unknown duplicate policy and encoding created with {@code of(String)} are sent exactly as given.
+     * An unknown duplicate policy and encoding created with {@code of(String)} are sent exactly as given.
      */
     @Test
     void createWithRawValueTypes() {
@@ -197,7 +197,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A21: {@code of(String)} of a known name encodes like the enum constant.
+     * {@code of(String)} of a known name encodes like the enum constant.
      */
     @Test
     void createWithKnownValueTypesFromString() {
@@ -220,7 +220,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.ALTER ----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A02a: ALTER with every option emits RETENTION, CHUNK_SIZE, DUPLICATE_POLICY, IGNORE, LABELS, in that order.
+     * ALTER with every option emits RETENTION, CHUNK_SIZE, DUPLICATE_POLICY, IGNORE, LABELS, in that order.
      */
     @Test
     void alterWithEveryOptionEmitsFixedOrderLabelsLast() {
@@ -233,7 +233,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A02a: ALTER arguments offer no ENCODING option.
+     * ALTER arguments offer no ENCODING option.
      */
     @Test
     void alterArgsHaveNoEncoding() {
@@ -243,7 +243,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A03: ALTER emits DUPLICATE_POLICY once; the last call wins.
+     * ALTER emits DUPLICATE_POLICY once; the last call wins.
      */
     @Test
     void alterEmitsDuplicatePolicyOnce() {
@@ -255,7 +255,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A04: an empty label map on ALTER sends a bare LABELS.
+     * An empty label map on ALTER sends a bare LABELS.
      */
     @Test
     void alterWithEmptyLabelsSendsBareLabels() {
@@ -265,7 +265,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A21: an unknown duplicate policy is sent as given on ALTER.
+     * An unknown duplicate policy is sent as given on ALTER.
      */
     @Test
     void alterWithRawDuplicatePolicy() {
@@ -284,7 +284,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.DEL ------------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A06a: inclusive bounds send the timestamps.
+     * Inclusive bounds send the timestamps.
      */
     @Test
     void delInclusiveRange() {
@@ -294,7 +294,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A06a: unbounded sides send {@code -} and {@code +}.
+     * Unbounded sides send {@code -} and {@code +}.
      */
     @Test
     void delUnboundedRange() {
@@ -307,7 +307,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A06b: exclusive bounds are sent as the inclusive neighbor.
+     * Exclusive bounds are sent as the inclusive neighbor.
      */
     @Test
     void delExclusiveBoundsAreConvertedToInclusiveNeighbor() {
@@ -323,7 +323,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A06c: an exclusive bound at the {@code Long} edge throws before any command is created.
+     * An exclusive bound at the {@code Long} edge throws before any command is created.
      */
     @Test
     void delExclusiveBoundAtLongEdgeThrows() {
@@ -335,7 +335,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A06c: the bounds next to the edges are still accepted.
+     * The bounds next to the edges are still accepted.
      */
     @Test
     void delExclusiveBoundNextToLongEdge() {
@@ -347,7 +347,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A06c: a range that ends before timestamp 0 (an exclusive upper bound 0, an inclusive upper bound -1, or
+     * A range that ends before timestamp 0 (an exclusive upper bound 0, an inclusive upper bound -1, or
      * {@code 5..excluding(0)}) throws {@link IllegalArgumentException} on every command that takes a range, before any command
      * is created; an exclusive upper bound 1 and an upper bound of exactly 0 are sent as {@code 0}.
      */
@@ -392,7 +392,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.INFO -----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A19 (INFO): {@code tsInfo(k)} and {@code tsInfo(k, false)} send no DEBUG; {@code tsInfo(k, true)} sends DEBUG.
+     * INFO: {@code tsInfo(k)} and {@code tsInfo(k, false)} send no DEBUG; {@code tsInfo(k, true)} sends DEBUG.
      */
     @Test
     void infoDebugFlag() {
@@ -412,7 +412,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.ADD ------------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A05: {@code tsAddNow(k, v)} sends {@code TS.ADD k * v}.
+     * {@code tsAddNow(k, v)} sends {@code TS.ADD k * v}.
      */
     @Test
     void addWithoutTimestampSendsStar() {
@@ -424,7 +424,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A05: {@code tsAdd(k, ts, v)} sends the timestamp; a {@code long} value is not confused with the timestamp.
+     * {@code tsAdd(k, ts, v)} sends the timestamp; a {@code long} value is not confused with the timestamp.
      */
     @Test
     void addWithTimestamp() {
@@ -435,8 +435,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A02b: ADD with every option emits RETENTION, ENCODING, CHUNK_SIZE, DUPLICATE_POLICY, ON_DUPLICATE, IGNORE,
-     * LABELS after the value, regardless of the setter order.
+     * ADD with every option emits RETENTION, ENCODING, CHUNK_SIZE, DUPLICATE_POLICY, ON_DUPLICATE, IGNORE, LABELS after the
+     * value, regardless of the setter order.
      */
     @Test
     void addWithEveryOptionEmitsFixedOrderLabelsLast() {
@@ -454,7 +454,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A02b: an unknown duplicate policy is sent as given in ON_DUPLICATE; an empty label map sends a bare LABELS.
+     * An unknown duplicate policy is sent as given in ON_DUPLICATE; an empty label map sends a bare LABELS.
      */
     @Test
     void addWithRawOnDuplicateAndBareLabels() {
@@ -465,7 +465,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A02b: NaN and negative values are sent as numbers the server parses.
+     * NaN and negative values are sent as numbers the server parses.
      */
     @Test
     void addSpecialValues() {
@@ -479,7 +479,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A13: any {@code null} argument of TS.ADD throws {@link IllegalArgumentException}.
+     * Any {@code null} argument of TS.ADD throws {@link IllegalArgumentException}.
      */
     @Test
     void addRejectsNullArguments() {
@@ -495,8 +495,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.MADD -----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A05: {@code TsMAddValue.now(k, v)} is sent as {@code k * v}; samples keep the list order, including a repeated
-     * key.
+     * {@code TsMAddValue.now(k, v)} is sent as {@code k * v}; samples keep the list order, including a repeated key.
      */
     @Test
     void maddSendsTriplesInOrder() {
@@ -511,7 +510,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A05: the exact wire bytes of a one-sample TS.MADD with {@code *}.
+     * The exact wire bytes of a one-sample TS.MADD with {@code *}.
      */
     @Test
     void maddWireBytes() {
@@ -521,7 +520,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A13 (MADD): a {@code null} or empty list, or a {@code null} element, throws {@link IllegalArgumentException}.
+     * MADD: a {@code null} or empty list, or a {@code null} element, throws {@link IllegalArgumentException}.
      */
     @Test
     void maddRejectsNullAndEmpty() {
@@ -539,7 +538,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.INCRBY / TS.DECRBY ---------------------------------------------------------------------------------------
 
     /**
-     * Scenario A02b: INCRBY and DECRBY without options send the key and the operand only (server clock).
+     * INCRBY and DECRBY without options send the key and the operand only (server clock).
      */
     @Test
     void incrByDecrByWithoutOptions() {
@@ -550,7 +549,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A02b: INCRBY and DECRBY with every option emit TIMESTAMP first and LABELS last, regardless of the setter order.
+     * INCRBY and DECRBY with every option emit TIMESTAMP first and LABELS last, regardless of the setter order.
      */
     @Test
     void incrByDecrByWithEveryOptionTimestampFirstLabelsLast() {
@@ -568,7 +567,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A02b: a negative operand is sent as given.
+     * A negative operand is sent as given.
      */
     @Test
     void incrByNegativeOperand() {
@@ -579,7 +578,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A13: any {@code null} argument of TS.INCRBY / TS.DECRBY throws {@link IllegalArgumentException}.
+     * Any {@code null} argument of TS.INCRBY / TS.DECRBY throws {@link IllegalArgumentException}.
      */
     @Test
     void incrByDecrByRejectNullArguments() {
@@ -595,7 +594,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.CREATERULE / TS.DELETERULE -------------------------------------------------------------------------------
 
     /**
-     * Scenario A18: CREATERULE without alignTimestamp sends {@code AGGREGATION aggregator bucketDuration} after both keys.
+     * CREATERULE without alignTimestamp sends {@code AGGREGATION aggregator bucketDuration} after both keys.
      */
     @Test
     void createRuleWithoutAlignment() {
@@ -606,7 +605,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A18: CREATERULE with alignTimestamp sends the alignment after the bucket duration.
+     * CREATERULE with alignTimestamp sends the alignment after the bucket duration.
      */
     @Test
     void createRuleWithAlignmentSendsItAfterBucketDuration() {
@@ -616,7 +615,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A18: an alignment of 0 is sent as given, so the alignment overload always sends the value.
+     * An alignment of 0 is sent as given, so the alignment overload always sends the value.
      */
     @Test
     void createRuleWithZeroAlignmentSendsIt() {
@@ -626,8 +625,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A18 / A21: the aggregation tokens ({@code STD.P}, {@code VAR.S}, {@code COUNTNAN}), and an unknown aggregation
-     * from {@code TsAggregation.of(String)} sent exactly as given.
+     * The aggregation tokens ({@code STD.P}, {@code VAR.S}, {@code COUNTNAN}), and an unknown aggregation from
+     * {@code TsAggregation.of(String)} sent exactly as given.
      */
     @Test
     void createRuleAggregationTokens() {
@@ -643,8 +642,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A18: a bucket duration of 0 or less throws {@link IllegalArgumentException} before sending, with and without
-     * alignment (Javadoc of {@code tsCreateRule}).
+     * A bucket duration of 0 or less throws {@link IllegalArgumentException} before sending, with and without alignment
+     * (Javadoc of {@code tsCreateRule}).
      */
     @Test
     void createRuleRejectsNonPositiveBucketDuration() {
@@ -660,7 +659,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A18: DELETERULE sends the source key, then the destination key.
+     * DELETERULE sends the source key, then the destination key.
      */
     @Test
     void deleteRule() {
@@ -670,8 +669,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A18: a {@code null} key or aggregation throws {@link IllegalArgumentException} (Javadoc of {@code tsCreateRule}
-     * / {@code tsDeleteRule}).
+     * A {@code null} key or aggregation throws {@link IllegalArgumentException} (Javadoc of {@code tsCreateRule} /
+     * {@code tsDeleteRule}).
      */
     @Test
     void createRuleAndDeleteRuleRejectNullArguments() {
@@ -693,8 +692,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A18b: a negative alignTimestamp throws {@link IllegalArgumentException} before a command is built, and an
-     * alignment of 0 is accepted and sent (Javadoc of {@code tsCreateRule}).
+     * A negative alignTimestamp throws {@link IllegalArgumentException} before a command is built, and an alignment of 0 is
+     * accepted and sent (Javadoc of {@code tsCreateRule}).
      */
     @Test
     void createRuleRejectsNegativeAlignment() {
@@ -710,7 +709,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.GET ------------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A19 (GET): {@code tsGet(k)} and {@code tsGet(k, false)} send {@code TS.GET k}; {@code tsGet(k, true)} sends
+     * GET: {@code tsGet(k)} and {@code tsGet(k, false)} send {@code TS.GET k}; {@code tsGet(k, true)} sends
      * {@code TS.GET k LATEST}.
      */
     @Test
@@ -722,7 +721,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A19 (GET): a {@code null} key throws {@link IllegalArgumentException} (Javadoc of {@code tsGet}).
+     * GET: a {@code null} key throws {@link IllegalArgumentException} (Javadoc of {@code tsGet}).
      */
     @Test
     void getRejectsNullKey() {
@@ -734,7 +733,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.RANGE / TS.REVRANGE --------------------------------------------------------------------------------------
 
     /**
-     * Scenario A08: RANGE and REVRANGE without options send the key and both bounds; inclusive bounds send the timestamps.
+     * RANGE and REVRANGE without options send the key and both bounds; inclusive bounds send the timestamps.
      */
     @Test
     void rangeWithoutOptions() {
@@ -746,7 +745,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A08: unbounded sides send {@code -} and {@code +}; REVRANGE keeps the {@code from}/{@code to} order of RANGE.
+     * Unbounded sides send {@code -} and {@code +}; REVRANGE keeps the {@code from}/{@code to} order of RANGE.
      */
     @Test
     void rangeUnboundedSides() {
@@ -760,7 +759,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A08 / C13: exclusive bounds are sent as the inclusive neighbor on RANGE and REVRANGE.
+     * Exclusive bounds are sent as the inclusive neighbor on RANGE and REVRANGE.
      */
     @Test
     void rangeExclusiveBounds() {
@@ -774,8 +773,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A08: an exclusive bound at the {@code Long} edge throws before any command is created (Javadoc of
-     * {@code tsRange} / {@code tsRevRange}).
+     * An exclusive bound at the {@code Long} edge throws before any command is created (Javadoc of {@code tsRange} /
+     * {@code tsRevRange}).
      */
     @Test
     void rangeExclusiveBoundAtLongEdgeThrows() {
@@ -791,8 +790,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A08: the options follow the range, in the documented order LATEST, FILTER_BY_TS, FILTER_BY_VALUE, COUNT, ALIGN,
-     * AGGREGATION, BUCKETTIMESTAMP, EMPTY, for both RANGE and REVRANGE.
+     * The options follow the range, in the documented order LATEST, FILTER_BY_TS, FILTER_BY_VALUE, COUNT, ALIGN, AGGREGATION,
+     * BUCKETTIMESTAMP, EMPTY, for both RANGE and REVRANGE.
      */
     @Test
     void rangeWithEveryOption() {
@@ -810,7 +809,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A07: several aggregations are one comma-joined argument without spaces.
+     * Several aggregations are one comma-joined argument without spaces.
      */
     @Test
     void rangeWithSeveralAggregations() {
@@ -827,8 +826,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A15: ALIGN, BUCKETTIMESTAMP or EMPTY without AGGREGATION throws {@link IllegalArgumentException} before a
-     * command is created (Javadoc of {@code tsRange} / {@code tsRevRange}).
+     * ALIGN, BUCKETTIMESTAMP or EMPTY without AGGREGATION throws {@link IllegalArgumentException} before a command is created
+     * (Javadoc of {@code tsRange} / {@code tsRevRange}).
      */
     @Test
     void rangeAggregationOnlyOptionsWithoutAggregation() {
@@ -845,7 +844,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A08: {@code null} key, range or arguments throw {@link IllegalArgumentException} (Javadoc of {@code tsRange} /
+     * {@code null} key, range or arguments throw {@link IllegalArgumentException} (Javadoc of {@code tsRange} /
      * {@code tsRevRange}).
      */
     @Test
@@ -868,7 +867,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.READ -----------------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A11: the offsets {@code -}, {@code +}, {@code $} and a literal {@code 0} are sent after the key.
+     * The offsets {@code -}, {@code +}, {@code $} and a literal {@code 0} are sent after the key.
      */
     @Test
     void readOffsets() {
@@ -882,7 +881,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A11: {@code BLOCK ms min} is sent before {@code MAX_COUNT n}, after the offset, regardless of the setter order.
+     * {@code BLOCK ms min} is sent before {@code MAX_COUNT n}, after the offset, regardless of the setter order.
      */
     @Test
     void readBlockBeforeMaxCount() {
@@ -897,7 +896,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A11: {@code null} key, offset or arguments throw {@link IllegalArgumentException} (Javadoc of {@code tsRead}).
+     * {@code null} key, offset or arguments throw {@link IllegalArgumentException} (Javadoc of {@code tsRead}).
      */
     @Test
     void readRejectsNullArguments() {
@@ -918,7 +917,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     private static final TsFilter HAS_AREA = TsFilter.exists("area");
 
     /**
-     * Scenario A09 (MGET): {@code FILTER} and the filters, in order, after the options; LATEST before the label mode.
+     * MGET: {@code FILTER} and the filters, in order, after the options; LATEST before the label mode.
      */
     @Test
     void mgetEncoding() {
@@ -933,8 +932,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A13 (MGET): no filters, a {@code null} filter, a {@code null} filter array or element, or {@code null} arguments
-     * throw {@link IllegalArgumentException}.
+     * MGET: no filters, a {@code null} filter, a {@code null} filter array or element, or {@code null} arguments throw
+     * {@link IllegalArgumentException}.
      */
     @Test
     void mgetRejectsInvalidArguments() {
@@ -953,7 +952,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.QUERYINDEX -----------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A13 / D11: QUERYINDEX sends the filters directly after the command name, without {@code FILTER}.
+     * QUERYINDEX sends the filters directly after the command name, without {@code FILTER}.
      */
     @Test
     void queryIndexEncoding() {
@@ -964,7 +963,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A13 (QUERYINDEX): no filters or {@code null} filters throw {@link IllegalArgumentException}.
+     * QUERYINDEX: no filters or {@code null} filters throw {@link IllegalArgumentException}.
      */
     @Test
     void queryIndexRejectsInvalidArguments() {
@@ -978,8 +977,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.MRANGE / TS.MREVRANGE ------------------------------------------------------------------------------------
 
     /**
-     * Scenario A09: MRANGE and MREVRANGE without options send the range, {@code FILTER} and the filters; exclusive bounds as
-     * the inclusive neighbor, unbounded sides as {@code -} / {@code +}.
+     * MRANGE and MREVRANGE without options send the range, {@code FILTER} and the filters; exclusive bounds as the inclusive
+     * neighbor, unbounded sides as {@code -} / {@code +}.
      */
     @Test
     void mrangeWithoutOptions() {
@@ -995,9 +994,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A09: every option except GROUPBY, for MRANGE and MREVRANGE: LATEST, FILTER_BY_TS, FILTER_BY_VALUE, WITHLABELS,
-     * COUNT, ALIGN, AGGREGATION, BUCKETTIMESTAMP, EMPTY, EXCLUDEEMPTY, FILTER f… (EXCLUDEEMPTY before FILTER); EXCLUDEEMPTY
-     * once.
+     * Every option except GROUPBY, for MRANGE and MREVRANGE: LATEST, FILTER_BY_TS, FILTER_BY_VALUE, WITHLABELS, COUNT, ALIGN,
+     * AGGREGATION, BUCKETTIMESTAMP, EMPTY, EXCLUDEEMPTY, FILTER f… (EXCLUDEEMPTY before FILTER); EXCLUDEEMPTY once.
      */
     @Test
     void mrangeWithEveryOptionAndExcludeEmpty() {
@@ -1020,8 +1018,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A09: SELECTED_LABELS, one aggregation and GROUPBY: GROUPBY l REDUCE r is last, after the filters, for MRANGE and
-     * MREVRANGE (single-filter overloads).
+     * SELECTED_LABELS, one aggregation and GROUPBY: GROUPBY l REDUCE r is last, after the filters, for MRANGE and MREVRANGE
+     * (single-filter overloads).
      */
     @Test
     void mrangeWithGroupByLast() {
@@ -1039,8 +1037,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A13 / A14 (MRANGE, MREVRANGE): no filters, {@code null} filters, range or arguments, an exclusive bound at the
-     * {@code Long} edge, and ALIGN without AGGREGATION throw {@link IllegalArgumentException}.
+     * MRANGE, MREVRANGE: no filters, {@code null} filters, range or arguments, an exclusive bound at the {@code Long} edge, and
+     * ALIGN without AGGREGATION throw {@link IllegalArgumentException}.
      */
     @Test
     void mrangeRejectsInvalidArguments() {
@@ -1072,8 +1070,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario U10 (request context): the output of an MRANGE command parses with the request's aggregations and reducer. The
-     * reply is {@code TS.MRANGE - + FILTER t=x GROUPBY t REDUCE sum} on RESP3, captured from 8.10.0.
+     * Request context: the output of an MRANGE command parses with the request's aggregations and reducer. The reply is
+     * {@code TS.MRANGE - + FILTER t=x GROUPBY t REDUCE sum} on RESP3, captured from 8.10.0.
      */
     @Test
     void mrangeOutputUsesTheRequest() {
@@ -1120,7 +1118,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     // --- TS.QUERYLABELS ----------------------------------------------------------------------------------------------
 
     /**
-     * Scenario A12: LABELS without filters sends no {@code FILTER}; with filters, {@code FILTER} and the filters in order.
+     * LABELS without filters sends no {@code FILTER}; with filters, {@code FILTER} and the filters in order.
      */
     @Test
     void queryLabelsEncoding() {
@@ -1132,7 +1130,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A12: VALUES sends the label as given (case kept), then optionally {@code FILTER} and the filters.
+     * VALUES sends the label as given (case kept), then optionally {@code FILTER} and the filters.
      */
     @Test
     void queryLabelValuesEncoding() {
@@ -1146,8 +1144,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A13 (QUERYLABELS): an empty filter array (not a silent all-series query), {@code null} filters, and a
-     * {@code null} or empty label throw {@link IllegalArgumentException}.
+     * QUERYLABELS: an empty filter array (not a silent all-series query), {@code null} filters, and a {@code null} or empty
+     * label throw {@link IllegalArgumentException}.
      */
     @Test
     void queryLabelsRejectsInvalidArguments() {
@@ -1183,8 +1181,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A10: {@code numkeys} comes from the key list, the keys follow in order, then the range; the same for NREVRANGE
-     * and for the two-key overloads.
+     * {@code numkeys} comes from the key list, the keys follow in order, then the range; the same for NREVRANGE and for the
+     * two-key overloads.
      */
     @Test
     void nrangeWithoutOptions() {
@@ -1203,7 +1201,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A10 / E05: a key given twice is sent twice and counts twice in {@code numkeys}.
+     * A key given twice is sent twice and counts twice in {@code numkeys}.
      */
     @Test
     void nrangeDuplicateKeys() {
@@ -1217,8 +1215,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A10: the first key is the first key of the command (the cluster routes TS.NRANGE by its first key), not
-     * {@code numkeys}.
+     * The first key is the first key of the command (the cluster routes TS.NRANGE by its first key), not {@code numkeys}.
      */
     @Test
     void nrangeFirstKeyIsTheFirstGivenKey() {
@@ -1230,7 +1227,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A10: one spec per key, per-key lists comma-joined ({@code min,max sum}), after the range and the other options.
+     * One spec per key, per-key lists comma-joined ({@code min,max sum}), after the range and the other options.
      */
     @Test
     void nrangePerKeyAggregations() {
@@ -1245,7 +1242,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A10: {@code aggregationForEachKey(min,max)} for 2 keys → {@code MIN,MAX MIN,MAX}; for 3 keys three times.
+     * {@code aggregationForEachKey(min,max)} for 2 keys → {@code MIN,MAX MIN,MAX}; for 3 keys three times.
      */
     @Test
     void nrangeAggregationForEachKey() {
@@ -1259,7 +1256,7 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A10: every option, in the documented order after {@code numkeys}, the keys and the range: LATEST, FILTER_BY_TS,
+     * Every option, in the documented order after {@code numkeys}, the keys and the range: LATEST, FILTER_BY_TS,
      * FILTER_BY_VALUE, COUNT, ALIGN, AGGREGATION, BUCKETTIMESTAMP, EMPTY.
      */
     @Test
@@ -1275,8 +1272,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A10: exclusive bounds are sent as the inclusive neighbor; an exclusive bound at the {@code Long} edge throws
-     * (Javadoc of {@code tsNRange} / {@code tsNRevRange}).
+     * Exclusive bounds are sent as the inclusive neighbor; an exclusive bound at the {@code Long} edge throws (Javadoc of
+     * {@code tsNRange} / {@code tsNRevRange}).
      */
     @Test
     void nrangeBounds() {
@@ -1296,8 +1293,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A13 (NRANGE): an empty or {@code null} key list, a {@code null} key, a {@code null} range or {@code null}
-     * arguments throw {@link IllegalArgumentException}, for every overload of TS.NRANGE and TS.NREVRANGE.
+     * NRANGE: an empty or {@code null} key list, a {@code null} key, a {@code null} range or {@code null} arguments throw
+     * {@link IllegalArgumentException}, for every overload of TS.NRANGE and TS.NREVRANGE.
      */
     @Test
     void nrangeRejectsInvalidArguments() {
@@ -1333,8 +1330,8 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario A16: a spec count different from the key count, and ALIGN, BUCKETTIMESTAMP or EMPTY without an aggregation,
-     * throw {@link IllegalArgumentException} before a command is created.
+     * A spec count different from the key count, and ALIGN, BUCKETTIMESTAMP or EMPTY without an aggregation, throw
+     * {@link IllegalArgumentException} before a command is created.
      */
     @Test
     void nrangeSpecCountMustMatchKeyCount() {
@@ -1358,10 +1355,9 @@ class RedisTimeSeriesCommandBuilderUnitTests {
     }
 
     /**
-     * Scenario U05 / E04: the command's output takes the column counts from the request: the F6 flow reply
-     * {@code [[0,[3,30,2]],[10,[100,50,1]]]} (8.10.0, RESP3) for {@code AGGREGATION sum sum,count 10} gives
-     * {@code getValues(1)} of row 2 = [50, 1]; with {@code aggregationForEachKey(sum,count)} the same four values split 2 + 2;
-     * without aggregation every key has one column.
+     * The command's output takes the column counts from the request: the F6 flow reply {@code [[0,[3,30,2]],[10,[100,50,1]]]}
+     * (8.10.0, RESP3) for {@code AGGREGATION sum sum,count 10} gives {@code getValues(1)} of row 2 = [50, 1]; with
+     * {@code aggregationForEachKey(sum,count)} the same four values split 2 + 2; without aggregation every key has one column.
      */
     @Test
     void nrangeOutputUsesTheRequest() {

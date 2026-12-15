@@ -6,7 +6,6 @@
  */
 package io.lettuce.core.api.coroutines
 
-import io.lettuce.core.ExperimentalLettuceCoroutinesApi
 import io.lettuce.core.probabilistic.IncrementPair
 import io.lettuce.core.api.reactive.RedisTopKReactiveCommands
 import io.lettuce.core.probabilistic.TopKListValue
@@ -24,7 +23,6 @@ import kotlinx.coroutines.reactive.awaitFirstOrNull
  * @author Yordan Tsintsov
  * @since 7.7
  */
-@ExperimentalLettuceCoroutinesApi
 internal class RedisTopKCoroutinesCommandsImpl<K : Any, V : Any>(
     internal val ops: RedisTopKReactiveCommands<K, V>
 ) : RedisTopKCoroutinesCommands<K, V> {
@@ -32,7 +30,7 @@ internal class RedisTopKCoroutinesCommandsImpl<K : Any, V : Any>(
     override suspend fun topKAdd(key: K, value: V): List<String?> =
         ops.topKAdd(key, value).asFlow().toList().map { it.getValueOrElse(null) }
 
-    override suspend fun topKAdd(key: K, vararg values: V): List<String> =
+    override suspend fun topKAdd(key: K, vararg values: V): List<String?> =
         ops.topKAdd(key, *values).asFlow().toList().map { it.getValueOrElse(null) }
 
     override suspend fun topKIncrBy(

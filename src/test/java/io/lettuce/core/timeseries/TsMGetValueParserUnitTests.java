@@ -79,7 +79,7 @@ class TsMGetValueParserUnitTests {
     }
 
     /**
-     * Scenario U08: RESP2 list without labels: keys, empty labels, samples, and {@code null} for the empty series.
+     * RESP2 list without labels: keys, empty labels, samples, and {@code null} for the empty series.
      */
     @Test
     void resp2Plain() {
@@ -87,7 +87,7 @@ class TsMGetValueParserUnitTests {
     }
 
     /**
-     * Scenario U08: RESP3 map without labels gives the same model.
+     * RESP3 map without labels gives the same model.
      */
     @Test
     void resp3Plain() {
@@ -108,7 +108,7 @@ class TsMGetValueParserUnitTests {
     }
 
     /**
-     * Scenario U08: WITHLABELS, RESP2 and RESP3: all labels, in server order.
+     * WITHLABELS, RESP2 and RESP3: all labels, in server order.
      */
     @Test
     void withLabels() {
@@ -125,7 +125,7 @@ class TsMGetValueParserUnitTests {
     }
 
     /**
-     * Scenario U08: SELECTED_LABELS, RESP2 and RESP3: a selected label the series does not have has a {@code null} value.
+     * SELECTED_LABELS, RESP2 and RESP3: a selected label the series does not have has a {@code null} value.
      */
     @Test
     void selectedLabelsMissingLabelIsNull() {
@@ -139,7 +139,7 @@ class TsMGetValueParserUnitTests {
     }
 
     /**
-     * Scenario U12 (MGET): each RESP2/RESP3 pair gives equal models with equal hash codes.
+     * MGET: each RESP2/RESP3 pair gives equal models with equal hash codes.
      */
     @Test
     void resp2AndResp3Equal() {
@@ -156,7 +156,7 @@ class TsMGetValueParserUnitTests {
     }
 
     /**
-     * Scenario U08: an empty reply (no series matches) → an empty list on both protocols.
+     * An empty reply (no series matches) → an empty list on both protocols.
      */
     @Test
     void emptyReply() {
@@ -166,8 +166,8 @@ class TsMGetValueParserUnitTests {
     }
 
     /**
-     * Scenario U08 with values outside the captured set: NaN and Infinity samples on both protocols, and a UTF-8 label. Keys
-     * are decoded with the connection codec, labels as UTF-8 regardless of the codec.
+     * With values outside the captured set: NaN and Infinity samples on both protocols, and a UTF-8 label. Keys are decoded
+     * with the connection codec, labels as UTF-8 regardless of the codec.
      */
     @Test
     void specialValuesAndCodec() {

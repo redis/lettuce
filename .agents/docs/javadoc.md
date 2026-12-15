@@ -229,6 +229,9 @@ Always emit tags in this order (skip any that don't apply):
   removal in a future major release.`**
 - Point to the replacement with `{@link}`. If there is no replacement, say so explicitly.
 - Place `@deprecated` **last** among block tags.
+- Deprecate on **every** flavor at once, the Kotlin coroutine interface included (Kotlin
+  `@Deprecated(message, ReplaceWith(...))`); the rule is owned by
+  [api-consistency.md](api-consistency.md) (*Deprecating a method*).
 
 ```java
 /**

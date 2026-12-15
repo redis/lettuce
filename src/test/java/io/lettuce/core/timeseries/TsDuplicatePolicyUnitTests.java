@@ -29,7 +29,7 @@ class TsDuplicatePolicyUnitTests {
     }
 
     /**
-     * Scenario U02 / U02c: known names in any case return the constant (TS.INFO reports them in lowercase).
+     * Known names in any case return the constant (TS.INFO reports them in lowercase).
      */
     @Test
     void lookupByWireToken() {
@@ -45,7 +45,7 @@ class TsDuplicatePolicyUnitTests {
     }
 
     /**
-     * Scenario U02: wire tokens.
+     * Wire tokens.
      */
     @Test
     void wireTokens() {
@@ -57,7 +57,7 @@ class TsDuplicatePolicyUnitTests {
     }
 
     /**
-     * Scenario U02: {@code toString()} of every constant is its wire token.
+     * {@code toString()} of every constant is its wire token.
      */
     @Test
     void toStringIsWireToken() {
@@ -69,7 +69,7 @@ class TsDuplicatePolicyUnitTests {
     }
 
     /**
-     * Scenario U02: lookup under the Turkish locale.
+     * Lookup under the Turkish locale.
      */
     @Test
     void lookupUnderTurkishLocale() {
@@ -88,7 +88,7 @@ class TsDuplicatePolicyUnitTests {
     }
 
     /**
-     * Scenario U02c: an unknown name becomes a raw value that keeps its name; equality by exact name.
+     * An unknown name becomes a raw value that keeps its name; equality by exact name.
      */
     @Test
     void unknownNameBecomesRawValue() {
@@ -111,8 +111,7 @@ class TsDuplicatePolicyUnitTests {
     }
 
     /**
-     * Scenario U02c: a name with {@code ,} or whitespace → {@link IllegalArgumentException}; a known name still returns the
-     * constant.
+     * A name with {@code ,} or whitespace → {@link IllegalArgumentException}; a known name still returns the constant.
      */
     @Test
     void nameWithCommaOrWhitespaceThrows() {
