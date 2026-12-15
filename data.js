@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797340405883,
+  "lastUpdate": 1797341627624,
   "repoUrl": "https://github.com/redis/lettuce",
   "entries": {
     "CommandPathBenchmark": [
@@ -96,6 +96,52 @@ window.BENCHMARK_DATA = {
             "value": 336.0072139143162,
             "unit": "B/op",
             "extra": "commit: e8f85dfad\ncpu: AMD EPYC 9V74 80-Core Processor (4 cores)\nforks: 10 per side, alternated in one job, same JMH version\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op\nvs main: 0 B/op"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "aleksandar.todorov",
+            "username": "a-TODO-rov",
+            "email": "a_t_todorov@yahoo.com"
+          },
+          "committer": {
+            "name": "aleksandar.todorov",
+            "username": "a-TODO-rov",
+            "email": "a_t_todorov@yahoo.com"
+          },
+          "id": "e8f85dfad4f85c0cf01d422cff6bfa06dbe74b1b",
+          "message": "Add a benchmark gate for the observability feature branch\n\nRuns CommandPathBenchmark on a base and a candidate in one job, one fork at\na time with alternating order, both built with the same JMH version, and\nwrites time and bytes per operation into the job summary. Starts on pushes\nto feature/observability (against main), on pull requests into it (against\ntheir base) and by hand. Pushes and manual runs comparing main with\nfeature/observability also store their results as charts on the\nobservability-benchmark-results branch. Lives only on the feature branch.",
+          "timestamp": "2026-12-15T13:03:16Z",
+          "url": "https://github.com/redis/lettuce/commit/e8f85dfad4f85c0cf01d422cff6bfa06dbe74b1b"
+        },
+        "date": 1797341627170,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "CommandPathBenchmark.asyncGet time (main)",
+            "value": 291.61744565667595,
+            "unit": "ns/op",
+            "extra": "commit: 70d15f507\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 10 per side, alternated in one job, same JMH version\nper fork: 296.3 / 292.4 / 298.1 / 281.1 / 287.4 / 287.1 / 296.8 / 293.6 / 294.3 / 289.1 ns/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet time (feature)",
+            "value": 289.3310288279549,
+            "unit": "ns/op",
+            "extra": "commit: e8f85dfad\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 10 per side, alternated in one job, same JMH version\nper fork: 281.9 / 293.9 / 295.9 / 294.8 / 288.7 / 281.8 / 280.2 / 294 / 288.5 / 293.6 ns/op\nvs main: -0.8%"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (main)",
+            "value": 336.00708862683905,
+            "unit": "B/op",
+            "extra": "commit: 70d15f507\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 10 per side, alternated in one job, same JMH version\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (feature)",
+            "value": 336.00704689669624,
+            "unit": "B/op",
+            "extra": "commit: e8f85dfad\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 10 per side, alternated in one job, same JMH version\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op\nvs main: 0 B/op"
           }
         ]
       }
