@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797341627624,
+  "lastUpdate": 1797346821803,
   "repoUrl": "https://github.com/redis/lettuce",
   "entries": {
     "CommandPathBenchmark": [
@@ -142,6 +142,54 @@ window.BENCHMARK_DATA = {
             "value": 336.00704689669624,
             "unit": "B/op",
             "extra": "commit: e8f85dfad\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 10 per side, alternated in one job, same JMH version\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op\nvs main: 0 B/op"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "a_t_todorov@yahoo.com",
+            "name": "aleksandar.todorov",
+            "username": "a-TODO-rov"
+          },
+          "committer": {
+            "email": "a_t_todorov@yahoo.com",
+            "name": "aleksandar.todorov",
+            "username": "a-TODO-rov"
+          },
+          "distinct": true,
+          "id": "eb782fff831731df300fb6d0e3a67aa986ef1cb2",
+          "message": "Run every benchmark JVM with a fixed heap and an explicit GC\n\nBoth sides' forked JVMs get -Xms2G -Xmx2G -XX:+AlwaysPreTouch and\n-XX:+UseParallelGC, so heap growth and page faults do not vary between\nforks. Flags given on JMH's command line replace the benchmark's own, so\n-XX:-EliminateAllocations is passed again.",
+          "timestamp": "2026-12-15T16:46:39+02:00",
+          "tree_id": "f020a208b4cebd86d12eb7b0ddb278b1976b1f49",
+          "url": "https://github.com/redis/lettuce/commit/eb782fff831731df300fb6d0e3a67aa986ef1cb2"
+        },
+        "date": 1797346821571,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "CommandPathBenchmark.asyncGet time (main)",
+            "value": 185.16804791473157,
+            "unit": "ns/op",
+            "extra": "commit: 70d15f507\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, alternated in one job, same JMH version\nper fork: 176.8 / 180.4 / 179.1 / 187.8 / 191.3 / 189.3 / 189.2 / 184 / 183.9 / 190.4 / 183.5 / 190.2 / 194.1 / 181.3 / 176.1 ns/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet time (feature)",
+            "value": 187.91126721165523,
+            "unit": "ns/op",
+            "extra": "commit: eb782fff8\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, alternated in one job, same JMH version\nper fork: 193.1 / 185.7 / 190.6 / 176.6 / 191.7 / 184.2 / 192.1 / 193.5 / 182.8 / 195.4 / 187.7 / 189.7 / 180.5 / 186.9 / 188.2 ns/op\nvs main: 1.5%"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (main)",
+            "value": 336.0140071424817,
+            "unit": "B/op",
+            "extra": "commit: 70d15f507\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, alternated in one job, same JMH version\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (feature)",
+            "value": 336.0143514579966,
+            "unit": "B/op",
+            "extra": "commit: eb782fff8\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, alternated in one job, same JMH version\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op\nvs main: 0 B/op"
           }
         ]
       }
