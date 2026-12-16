@@ -142,6 +142,28 @@ class ClusterTopologyUpdateMockServerUnitTests {
         assertThat(refreshes()).isEqualTo(refreshes + 1);
     }
 
+    /**
+     * Slots that moved to a node the client does not know cannot be moved in place: the topology is loaded from that node only.
+     */
+    @Test
+    void shouldLoadTopologyFromUnknownDestination() throws Exception {
+
+        connect(MaintNotificationsConfig.enabled(EndpointType.EXTERNAL_IP));
+        String key = cluster.keyIn(firstSlot, lastSlot);
+        long refreshes = refreshes();
+
+        int added = cluster.addNode();
+        cluster.node(added).when("GET").reply(Resp.bulk("from-added"));
+        cluster.moveSlots(firstSlot, lastSlot, SOURCE, added);
+        cluster.node(SOURCE).push(slotsMigrated(1L, firstSlot, lastSlot, added));
+
+        Wait.untilEquals(cluster.node(added).getPort(), () -> portServing(firstSlot)).waitOrTimeout();
+        assertThat(get(key)).isEqualTo("from-added");
+        assertThat(cluster.node(added).received("CLUSTER")).isEqualTo(1);
+        assertThat(refreshes()).isEqualTo(refreshes);
+        assertThat(cluster.node(TARGET).received("CLUSTER")).isEqualTo(1);
+    }
+
     @Test
     void shouldNotSubscribeToNotificationsWhenDisabled() throws Exception {
 
@@ -186,9 +208,14 @@ class ClusterTopologyUpdateMockServerUnitTests {
      * @return the index of the node that serves the slot according to the client.
      */
     private int nodeServing(int slot) {
+        return portServing(slot) == cluster.node(TARGET).getPort() ? TARGET : SOURCE;
+    }
 
-        int port = client.getPartitions().getPartitionBySlot(slot).getUri().getPort();
-        return port == cluster.node(TARGET).getPort() ? TARGET : SOURCE;
+    /**
+     * @return the port of the node that serves the slot according to the client.
+     */
+    private int portServing(int slot) {
+        return client.getPartitions().getPartitionBySlot(slot).getUri().getPort();
     }
 
     /**
@@ -212,9 +239,16 @@ class ClusterTopologyUpdateMockServerUnitTests {
      * @return the {@code SMIGRATED} for slots that moved from the source to the target.
      */
     private String slotsMigrated(Long seqId, int firstSlot, int lastSlot) {
+        return slotsMigrated(seqId, firstSlot, lastSlot, TARGET);
+    }
+
+    /**
+     * @return the {@code SMIGRATED} for slots that moved from the source to the given node.
+     */
+    private String slotsMigrated(Long seqId, int firstSlot, int lastSlot, int to) {
 
         String migrations = Resp.array(Resp.array(Resp.bulk(cluster.node(SOURCE).getAddress()),
-                Resp.bulk(cluster.node(TARGET).getAddress()), Resp.bulk(firstSlot + "-" + lastSlot)));
+                Resp.bulk(cluster.node(to).getAddress()), Resp.bulk(firstSlot + "-" + lastSlot)));
 
         if (seqId == null) {
             return ">2\r\n" + Resp.bulk("SMIGRATED") + migrations;
