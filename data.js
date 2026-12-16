@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797346821803,
+  "lastUpdate": 1797410219850,
   "repoUrl": "https://github.com/redis/lettuce",
   "entries": {
     "CommandPathBenchmark": [
@@ -190,6 +190,80 @@ window.BENCHMARK_DATA = {
             "value": 336.0143514579966,
             "unit": "B/op",
             "extra": "commit: eb782fff8\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, alternated in one job, same JMH version\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op\nvs main: 0 B/op"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "a_t_todorov@yahoo.com",
+            "name": "aleksandar.todorov",
+            "username": "a-TODO-rov"
+          },
+          "committer": {
+            "email": "a_t_todorov@yahoo.com",
+            "name": "aleksandar.todorov",
+            "username": "a-TODO-rov"
+          },
+          "distinct": true,
+          "id": "261eca65dedacdcd447f9ab109e487e64c858a8b",
+          "message": "Activate the benchmark's connection as a real one does\n\nWithout channelActive the CommandHandler never caches its tracing\nendpoint, so every traced command built a new one. With it, TRACING\nallocates 2384 instead of 2480 bytes per command; OFF stays at 336.",
+          "timestamp": "2026-12-16T10:18:45+02:00",
+          "tree_id": "d4502a0c0821c985d71f8f75b3b9bb0cfafb91c9",
+          "url": "https://github.com/redis/lettuce/commit/261eca65dedacdcd447f9ab109e487e64c858a8b"
+        },
+        "date": 1797410219699,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "CommandPathBenchmark.asyncGet time (main)",
+            "value": 295.8763504977295,
+            "unit": "ns/op",
+            "extra": "commit: e862d640a\ncpu: AMD EPYC 7763 64-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nper fork: 287.8 / 300.5 / 292.8 / 305.8 / 309.6 / 287.2 / 263.3 / 297.4 / 297.9 / 308.9 / 299.3 / 301.3 / 291.7 / 286 / 308.7 ns/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet time (feature)",
+            "value": 297.7381900252913,
+            "unit": "ns/op",
+            "extra": "commit: 261eca65d\ncpu: AMD EPYC 7763 64-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nper fork: 281.9 / 300.7 / 320.5 / 311.7 / 288.8 / 295.3 / 330.5 / 275 / 295.4 / 278.2 / 315.7 / 293.9 / 276.5 / 301.3 / 300.7 ns/op\nvs main: +0.6%"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (main)",
+            "value": 336.02256991060926,
+            "unit": "B/op",
+            "extra": "commit: e862d640a\ncpu: AMD EPYC 7763 64-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (feature)",
+            "value": 336.0226053227275,
+            "unit": "B/op",
+            "extra": "commit: 261eca65d\ncpu: AMD EPYC 7763 64-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op\nvs main: 0 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet time (feature, TRACING)",
+            "value": 1576.8859186644743,
+            "unit": "ns/op",
+            "extra": "commit: 261eca65d\ncpu: AMD EPYC 7763 64-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nper fork: 1591.3 / 1559.1 / 1559.5 / 1572.6 / 1548.8 / 1594.7 / 1595.1 / 1582.7 / 1594.6 / 1585.1 / 1545.7 / 1568.3 / 1587.6 / 1589.3 / 1578.9 ns/op\nvs feature OFF: +429.6%"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (feature, TRACING)",
+            "value": 2448.1198831425713,
+            "unit": "B/op",
+            "extra": "commit: 261eca65d\ncpu: AMD EPYC 7763 64-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nper fork: 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 B/op\nvs feature OFF: +2112 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet engine cost",
+            "value": 1.00629262705326,
+            "range": "0.9736..1.0420",
+            "unit": "ratio",
+            "extra": "time verdict: no change: the difference is within the noise\nextra bytes: 0 B/op\nbytes verdict: no change\ntime limit: 3%\nbytes limit: 0 B\ncpu: AMD EPYC 7763 64-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet cost of TRACING",
+            "value": 5.296216513341893,
+            "range": "5.1472..5.4436",
+            "unit": "ratio",
+            "extra": "time verdict: no budget: beyond the noise\nextra bytes: +2112 B/op\nbytes verdict: no budget\nno budget\ncpu: AMD EPYC 7763 64-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version"
           }
         ]
       }
