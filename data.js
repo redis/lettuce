@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797417559974,
+  "lastUpdate": 1797421870630,
   "repoUrl": "https://github.com/redis/lettuce",
   "entries": {
     "CommandPathBenchmark": [
@@ -1122,6 +1122,130 @@ window.BENCHMARK_DATA = {
             "range": "1.0557..1.0915",
             "unit": "ratio",
             "extra": "time verdict: no budget: beyond the noise\nextra bytes: +1489 B/op\nbytes verdict: no budget\nno budget\ncpu: AMD EPYC 7763 64-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 160c39a9b"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "a_t_todorov@yahoo.com",
+            "name": "aleksandar.todorov",
+            "username": "a-TODO-rov"
+          },
+          "committer": {
+            "email": "a_t_todorov@yahoo.com",
+            "name": "aleksandar.todorov",
+            "username": "a-TODO-rov"
+          },
+          "distinct": true,
+          "id": "b085befe9cfc6a204b6d84b90d0cda9290c92a35",
+          "message": "Run the benchmark gate's script from the results branch\n\nThe workflow now only chooses the sides, checks out the harness, base and\ncandidate, sets up Java, runs harness/gate.sh from the\nobservability-benchmark-results branch, keeps the raw results (also when\nthe gate fails) and stores push runs. How we measure and report lives in\nthat script, so changing it no longer touches this branch.",
+          "timestamp": "2026-12-16T13:28:38+02:00",
+          "tree_id": "29a4d70b1e973fa92abc92c602b0de0d812cb457",
+          "url": "https://github.com/redis/lettuce/commit/b085befe9cfc6a204b6d84b90d0cda9290c92a35"
+        },
+        "date": 1797421870354,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "CommandPathBenchmark.asyncGet time (main)",
+            "value": 303.34983440971496,
+            "unit": "ns/op",
+            "extra": "commit: e862d640a\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 284.3 / 305.4 / 323.5 / 301.5 / 308.6 / 287.5 / 305.4 / 313.7 / 321.1 / 314.3 / 290.9 / 308.7 / 290.8 / 299 / 295.4 ns/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet time (feature)",
+            "value": 307.50716092099645,
+            "unit": "ns/op",
+            "extra": "commit: b085befe9\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 289.4 / 304.1 / 314 / 312.4 / 305.8 / 312.9 / 315.3 / 310 / 308.5 / 307.4 / 283.3 / 305.7 / 320.8 / 317.7 / 305.3 ns/op\nvs main: +1.4%"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (main)",
+            "value": 336.02304282534607,
+            "unit": "B/op",
+            "extra": "commit: e862d640a\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (feature)",
+            "value": 336.0234528610141,
+            "unit": "B/op",
+            "extra": "commit: b085befe9\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op\nvs main: 0 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet time (feature, TRACING)",
+            "value": 1487.2447903913587,
+            "unit": "ns/op",
+            "extra": "commit: b085befe9\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 1407.9 / 1440.6 / 1506.2 / 1498.9 / 1499.8 / 1485.2 / 1504.6 / 1487.4 / 1563.2 / 1431.9 / 1431.7 / 1427.3 / 1591 / 1528.8 / 1504 ns/op\nvs feature OFF: +383.6%"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (feature, TRACING)",
+            "value": 2448.1127520348196,
+            "unit": "B/op",
+            "extra": "commit: b085befe9\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 B/op\nvs feature OFF: +2112 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet engine cost",
+            "value": 1.013704726489702,
+            "range": "0.9882..1.0392",
+            "unit": "ratio",
+            "extra": "time verdict: no limit: within the noise\nextra bytes: 0 B/op\nbytes verdict: no change\nbytes limit: 0 B\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet cost of TRACING",
+            "value": 4.8364557948406794,
+            "range": "4.7291..4.9540",
+            "unit": "ratio",
+            "extra": "time verdict: no limit: beyond the noise\nextra bytes: +2112 B/op\nbytes verdict: no limit\nno limit\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet time (main)",
+            "value": 60729.22881432307,
+            "unit": "ns/op",
+            "extra": "commit: e862d640a\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 63383.2 / 62322.1 / 59781.2 / 58237 / 58987.9 / 64482.6 / 61766.8 / 57426.9 / 60727.4 / 61817.4 / 59193.6 / 62586.4 / 60060 / 61645.1 / 58520.6 ns/op"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet time (feature)",
+            "value": 61092.03802270882,
+            "unit": "ns/op",
+            "extra": "commit: b085befe9\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 61087.6 / 61187.7 / 60726.3 / 60110.1 / 61580.9 / 61718.6 / 60523.5 / 60783 / 60086.4 / 60187.5 / 62114.8 / 61286 / 61516.4 / 61767 / 61704.9 ns/op\nvs main: +0.6%"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet allocation (main)",
+            "value": 928.6470497703004,
+            "unit": "B/op",
+            "extra": "commit: e862d640a\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 929.9 / 928.8 / 928.3 / 927.6 / 928 / 929.8 / 926.7 / 928.3 / 928.7 / 929.8 / 927.5 / 930.5 / 928.4 / 929.4 / 927.9 B/op"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet allocation (feature)",
+            "value": 928.2075666998529,
+            "unit": "B/op",
+            "extra": "commit: b085befe9\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 928.1 / 928 / 928 / 928.5 / 929.1 / 928.1 / 928.5 / 929.5 / 926.2 / 926.8 / 928.1 / 928.1 / 929.2 / 928.5 / 928.3 B/op\nvs main: -1 B/op"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet time (feature, TRACING)",
+            "value": 62663.964640452825,
+            "unit": "ns/op",
+            "extra": "commit: b085befe9\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 62003.1 / 62862.6 / 62985.4 / 61814.9 / 64193.8 / 64897.5 / 62299.3 / 61704.6 / 61434.3 / 59852.7 / 61160.3 / 60372.2 / 64897.9 / 63169.3 / 66311.6 ns/op\nvs feature OFF: +2.6%"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet allocation (feature, TRACING)",
+            "value": 2417.1811211578083,
+            "unit": "B/op",
+            "extra": "commit: b085befe9\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 2416.6 / 2417 / 2417.3 / 2417.7 / 2419.3 / 2416.9 / 2416.6 / 2416.7 / 2416.6 / 2416.3 / 2416.2 / 2416.4 / 2418 / 2417.7 / 2418.4 B/op\nvs feature OFF: +1489 B/op"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet engine cost",
+            "value": 1.0059742106967144,
+            "range": "0.9887..1.0238",
+            "unit": "ratio",
+            "extra": "time verdict: no change: the difference is within the noise\nextra bytes: -1 B/op\nbytes verdict: no limit\ntime limit: 3%\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet cost of TRACING",
+            "value": 1.0257304661723627,
+            "range": "1.0107..1.0417",
+            "unit": "ratio",
+            "extra": "time verdict: no limit: beyond the noise\nextra bytes: +1489 B/op\nbytes verdict: no limit\nno limit\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c"
           }
         ]
       }
