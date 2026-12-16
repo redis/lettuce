@@ -66,6 +66,9 @@ class ClusterMaintenanceNotificationsMockServerUnitTests {
 
     private static final int MIGRATING = 1;
 
+    // the migrating node keeps the rest of its slots, so the commands of this test still go to it afterwards
+    private static final int MIGRATED_SLOTS = 100;
+
     // reply to GET by node
     private static final String[] VALUES = { "from-source", "from-migrating" };
 
@@ -134,7 +137,7 @@ class ClusterMaintenanceNotificationsMockServerUnitTests {
     }
 
     private RedisFuture<String> get(StatefulRedisClusterConnection<String, String> connection, int node) {
-        return connection.async().get(cluster.keyFor(node));
+        return connection.async().get(cluster.keyIn(cluster.firstSlot(node) + MIGRATED_SLOTS, cluster.lastSlot(node)));
     }
 
     /**
@@ -161,14 +164,17 @@ class ClusterMaintenanceNotificationsMockServerUnitTests {
     }
 
     private String slotsMigrating() {
-        return Resp.push("SMIGRATING", 1, cluster.firstSlot(MIGRATING) + "-" + cluster.lastSlot(MIGRATING));
+        return Resp.push("SMIGRATING", 1, migratedSlots());
+    }
+
+    private String migratedSlots() {
+        return cluster.firstSlot(MIGRATING) + "-" + (cluster.firstSlot(MIGRATING) + MIGRATED_SLOTS - 1);
     }
 
     private String slotsMigrated() {
 
         String migration = Resp.array(Resp.bulk(cluster.node(MIGRATING).getAddress()),
-                Resp.bulk(cluster.node(SOURCE).getAddress()),
-                Resp.bulk(cluster.firstSlot(MIGRATING) + "-" + cluster.lastSlot(MIGRATING)));
+                Resp.bulk(cluster.node(SOURCE).getAddress()), Resp.bulk(migratedSlots()));
 
         return ">3\r\n" + Resp.bulk("SMIGRATED") + Resp.integer(2) + Resp.array(migration);
     }

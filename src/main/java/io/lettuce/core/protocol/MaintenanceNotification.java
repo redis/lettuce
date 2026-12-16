@@ -21,10 +21,13 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
 
 /**
  * A decoded maintenance push notification. Each type holds its own wire format and validation.
+ * <p>
+ * This class is part of the internal API and may change without further notice.
  *
- * @see MaintenanceNotifications
+ * @since 8.0
+ * @see MaintenanceAwareComponent
  */
-abstract class MaintenanceNotification {
+public abstract class MaintenanceNotification {
 
     private static final InternalLogger logger = InternalLoggerFactory.getInstance(MaintenanceNotification.class);
 
@@ -104,6 +107,17 @@ abstract class MaintenanceNotification {
         return ranges;
     }
 
+    private static Long seqId(List<Object> content, Type type) {
+
+        Long seqId = longAt(content, SEQ_ID_INDEX);
+
+        if (seqId == null) {
+            logger.warn("Invalid {} message format, expected sequence id at index {}: {}", type, SEQ_ID_INDEX, content);
+        }
+
+        return seqId;
+    }
+
     private static boolean isNullOr(Object value, Class<?> type) {
         return value == null || type.isInstance(value);
     }
@@ -119,18 +133,23 @@ abstract class MaintenanceNotification {
         return shards;
     }
 
-    Type getType() {
+    public Type getType() {
         return type;
     }
 
     /**
      * @return the sequence id, or {@code null} if absent
      */
-    Long getSeqId() {
+    public Long getSeqId() {
         return seqId;
     }
 
-    enum Type {
+    /**
+     * The notification type.
+     * <p>
+     * This enum is part of the internal API and may change without further notice.
+     */
+    public enum Type {
 
         MOVING, MIGRATING, MIGRATED, FAILING_OVER, FAILED_OVER, SMIGRATING, SMIGRATED
 
@@ -324,8 +343,10 @@ abstract class MaintenanceNotification {
 
     /**
      * An inclusive range of hash slots.
+     * <p>
+     * This class is part of the internal API and may change without further notice.
      */
-    static final class SlotRange {
+    public static final class SlotRange {
 
         private final int from;
 
@@ -336,11 +357,11 @@ abstract class MaintenanceNotification {
             this.to = to;
         }
 
-        int getFrom() {
+        public int getFrom() {
             return from;
         }
 
-        int getTo() {
+        public int getTo() {
             return to;
         }
 
@@ -353,8 +374,10 @@ abstract class MaintenanceNotification {
 
     /**
      * Slots that moved from one node to another.
+     * <p>
+     * This class is part of the internal API and may change without further notice.
      */
-    static final class SlotMigration {
+    public static final class SlotMigration {
 
         private final HostAndPort source;
 
@@ -368,15 +391,15 @@ abstract class MaintenanceNotification {
             this.slots = slots;
         }
 
-        HostAndPort getSource() {
+        public HostAndPort getSource() {
             return source;
         }
 
-        HostAndPort getDestination() {
+        public HostAndPort getDestination() {
             return destination;
         }
 
-        List<SlotRange> getSlots() {
+        public List<SlotRange> getSlots() {
             return slots;
         }
 
@@ -389,8 +412,10 @@ abstract class MaintenanceNotification {
 
     /**
      * {@code SMIGRATING <seq> <slots>}: a slot migration is about to start.
+     * <p>
+     * This class is part of the internal API and may change without further notice.
      */
-    static final class SlotsMigrating extends MaintenanceNotification {
+    public static final class SlotsMigrating extends MaintenanceNotification {
 
         private static final int SLOTS_INDEX = 2;
 
@@ -421,10 +446,10 @@ abstract class MaintenanceNotification {
                 slots.addAll(ranges);
             }
 
-            return new SlotsMigrating(longAt(content, SEQ_ID_INDEX), Collections.unmodifiableList(slots));
+            return new SlotsMigrating(seqId(content, Type.SMIGRATING), Collections.unmodifiableList(slots));
         }
 
-        List<SlotRange> getSlots() {
+        public List<SlotRange> getSlots() {
             return slots;
         }
 
@@ -432,8 +457,10 @@ abstract class MaintenanceNotification {
 
     /**
      * {@code SMIGRATED <seq> [[<source>, <destination>, <slots>], ...]}: a slot migration completed.
+     * <p>
+     * This class is part of the internal API and may change without further notice.
      */
-    static final class SlotsMigrated extends MaintenanceNotification {
+    public static final class SlotsMigrated extends MaintenanceNotification {
 
         private static final int MIGRATIONS_INDEX = 2;
 
@@ -470,7 +497,7 @@ abstract class MaintenanceNotification {
                 logger.warn("Invalid SMIGRATED message format, expected migrations at index {}: {}", MIGRATIONS_INDEX, content);
             }
 
-            return new SlotsMigrated(longAt(content, SEQ_ID_INDEX), Collections.unmodifiableList(migrations));
+            return new SlotsMigrated(seqId(content, Type.SMIGRATED), Collections.unmodifiableList(migrations));
         }
 
         @SuppressWarnings("unchecked")
@@ -500,7 +527,7 @@ abstract class MaintenanceNotification {
             return new SlotMigration(sourceAddress, destinationAddress, Collections.unmodifiableList(ranges));
         }
 
-        List<SlotMigration> getMigrations() {
+        public List<SlotMigration> getMigrations() {
             return migrations;
         }
 

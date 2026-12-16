@@ -26,7 +26,12 @@ public class MockRedisCluster implements AutoCloseable {
     // index of the node serving each slot
     private final int[] owners = new int[SlotHash.SLOT_COUNT];
 
+    // number of nodes the cluster started with, which shared the slots
+    private final int initialSize;
+
     private MockRedisCluster(int size) {
+
+        this.initialSize = size;
 
         for (int i = 0; i < size; i++) {
             nodes.add(MockRedisServer.start());
@@ -38,10 +43,13 @@ public class MockRedisCluster implements AutoCloseable {
         }
 
         for (int i = 0; i < size; i++) {
-            int index = i;
-            node(i).when("CLUSTER", "NODES").reply(() -> clusterNodes(index));
-            node(i).when("INFO").reply(Resp.bulk("# Clients\r\nconnected_clients:1\r\n"));
+            answerTopologyQueries(i);
         }
+    }
+
+    private void answerTopologyQueries(int index) {
+        node(index).when("CLUSTER", "NODES").reply(() -> clusterNodes(index));
+        node(index).when("INFO").reply(Resp.bulk("# Clients\r\nconnected_clients:1\r\n"));
     }
 
     /**
@@ -51,8 +59,21 @@ public class MockRedisCluster implements AutoCloseable {
         return new MockRedisCluster(size);
     }
 
-    public MockRedisServer node(int index) {
+    public synchronized MockRedisServer node(int index) {
         return nodes.get(index);
+    }
+
+    /**
+     * Add a master node without slots. All nodes report it from now on.
+     *
+     * @return the index of the new node.
+     */
+    public synchronized int addNode() {
+
+        nodes.add(MockRedisServer.start());
+        int index = nodes.size() - 1;
+        answerTopologyQueries(index);
+        return index;
     }
 
     /**
@@ -86,7 +107,7 @@ public class MockRedisCluster implements AutoCloseable {
      * @return the first slot the node served when the cluster started.
      */
     public int firstSlot(int index) {
-        return index * SlotHash.SLOT_COUNT / nodes.size();
+        return index * SlotHash.SLOT_COUNT / initialSize;
     }
 
     /**
@@ -118,7 +139,7 @@ public class MockRedisCluster implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
         nodes.forEach(MockRedisServer::close);
     }
 

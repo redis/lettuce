@@ -114,12 +114,12 @@ public class MaintenanceEventDispatcher implements PushListener {
                 notifyListeners(listener -> listener.onFailoverCompleted(failedOver));
                 break;
             case SMIGRATING:
-                String slots = ((SlotsMigrating) notification).getSlots().toString();
-                notifyListeners(listener -> listener.onSlotMigrateStarted(slots));
+                SlotsMigrating slotsMigrating = (SlotsMigrating) notification;
+                notifyListeners(listener -> listener.onSlotMigrateStarted(slotsMigrating));
                 break;
             case SMIGRATED:
-                String migrations = ((SlotsMigrated) notification).getMigrations().toString();
-                notifyListeners(listener -> listener.onSlotMigrateCompleted(migrations));
+                SlotsMigrated slotsMigrated = (SlotsMigrated) notification;
+                notifyListeners(listener -> listener.onSlotMigrateCompleted(slotsMigrated));
                 break;
         }
     }

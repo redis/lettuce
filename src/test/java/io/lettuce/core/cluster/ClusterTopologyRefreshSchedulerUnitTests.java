@@ -6,7 +6,13 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -239,6 +245,214 @@ class ClusterTopologyRefreshSchedulerUnitTests {
         sut.onAskRedirection();
 
         verify(eventExecutors, times(2)).submit(any(Runnable.class));
+    }
+
+    @Test
+    void topologyUpdateShouldIgnoreAdaptiveRefreshTimeout() {
+
+        ClusterTopologyRefreshOptions adaptiveTimeout = ClusterTopologyRefreshOptions.builder().enablePeriodicRefresh(false)
+                .enableAllAdaptiveRefreshTriggers().adaptiveRefreshTriggersTimeout(1, TimeUnit.HOURS).build();
+
+        when(clusterClient.getClusterClientOptions())
+                .thenReturn(ClusterClientOptions.builder().topologyRefreshOptions(adaptiveTimeout).build());
+
+        sut.onMovedRedirection();
+        sut.onMovedRedirection();
+
+        assertThat(sut.requestTopologyUpdate(completedUpdate())).isTrue();
+
+        verify(eventExecutors, times(2)).submit(any(Runnable.class));
+    }
+
+    @Test
+    void topologyUpdateShouldNotRequireAdaptiveTriggers() {
+
+        ClusterTopologyRefreshOptions noTriggers = ClusterTopologyRefreshOptions.builder().enablePeriodicRefresh(false).build();
+
+        when(clusterClient.getClusterClientOptions())
+                .thenReturn(ClusterClientOptions.builder().topologyRefreshOptions(noTriggers).build());
+
+        assertThat(sut.requestTopologyUpdate(completedUpdate())).isTrue();
+
+        verify(eventExecutors, times(1)).submit(any(Runnable.class));
+        verify(eventBus, never()).publish(any());
+    }
+
+    @Test
+    void topologyUpdateShouldNotRunIfExecutorIsShuttingDown() {
+
+        when(eventExecutors.isShuttingDown()).thenReturn(true);
+        AtomicInteger updateRuns = new AtomicInteger();
+        Supplier<CompletionStage<?>> update = countingUpdate(updateRuns);
+
+        assertThat(sut.requestTopologyUpdate(update)).isFalse();
+
+        verify(eventExecutors, never()).submit(any(Runnable.class));
+        assertThat(updateRuns).hasValue(0);
+    }
+
+    @Test
+    void topologyUpdateShouldRunOnceWhenIdle() {
+
+        runSubmittedTasksImmediately();
+        AtomicInteger updateRuns = new AtomicInteger();
+        Supplier<CompletionStage<?>> update = countingUpdate(updateRuns);
+
+        sut.requestTopologyUpdate(update);
+
+        assertThat(updateRuns).hasValue(1);
+        verify(clusterClient, never()).refreshPartitionsAsync();
+        assertThat(sut.isTopologyRefreshInProgress()).isFalse();
+    }
+
+    @Test
+    void topologyUpdateDuringRunningRefreshShouldRunAfterIt() {
+
+        when(clusterClient.getClusterClientOptions()).thenReturn(clusterClientOptions);
+        runSubmittedTasksImmediately();
+        CompletableFuture<Void> refresh = new CompletableFuture<>();
+        when(clusterClient.refreshPartitionsAsync()).thenReturn(refresh);
+        AtomicInteger updateRuns = new AtomicInteger();
+        Supplier<CompletionStage<?>> update = countingUpdate(updateRuns);
+
+        sut.run();
+        sut.requestTopologyUpdate(update);
+
+        assertThat(updateRuns).hasValue(0);
+
+        refresh.complete(null);
+
+        assertThat(updateRuns).hasValue(1);
+        verify(clusterClient, times(1)).refreshPartitionsAsync();
+        assertThat(sut.isTopologyRefreshInProgress()).isFalse();
+    }
+
+    @Test
+    void pendingTopologyUpdateShouldNotBeAddedTwice() {
+
+        when(clusterClient.getClusterClientOptions()).thenReturn(clusterClientOptions);
+        runSubmittedTasksImmediately();
+        CompletableFuture<Void> refresh = new CompletableFuture<>();
+        when(clusterClient.refreshPartitionsAsync()).thenReturn(refresh);
+        AtomicInteger updateRuns = new AtomicInteger();
+        Supplier<CompletionStage<?>> update = countingUpdate(updateRuns);
+
+        sut.run();
+        sut.requestTopologyUpdate(update);
+        sut.requestTopologyUpdate(update);
+
+        refresh.complete(null);
+
+        assertThat(updateRuns).hasValue(1);
+    }
+
+    @Test
+    void topologyUpdateRequestedAgainWhileRunningShouldRunAgain() {
+
+        runSubmittedTasksImmediately();
+        CompletableFuture<Void> firstRun = new CompletableFuture<>();
+        AtomicInteger updateRuns = new AtomicInteger();
+        Supplier<CompletionStage<?>> update = () -> updateRuns.incrementAndGet() == 1 ? firstRun
+                : CompletableFuture.completedFuture(null);
+
+        sut.requestTopologyUpdate(update);
+        sut.requestTopologyUpdate(update);
+
+        assertThat(updateRuns).hasValue(1);
+
+        firstRun.complete(null);
+
+        assertThat(updateRuns).hasValue(2);
+        assertThat(sut.isTopologyRefreshInProgress()).isFalse();
+    }
+
+    @Test
+    void pendingTopologyUpdatesShouldRunOneAtATimeInRequestOrder() {
+
+        when(clusterClient.getClusterClientOptions()).thenReturn(clusterClientOptions);
+        runSubmittedTasksImmediately();
+        CompletableFuture<Void> refresh = new CompletableFuture<>();
+        CompletableFuture<Void> firstRun = new CompletableFuture<>();
+        when(clusterClient.refreshPartitionsAsync()).thenReturn(refresh);
+        List<String> runs = new ArrayList<>();
+        Supplier<CompletionStage<?>> first = () -> {
+            runs.add("first");
+            return firstRun;
+        };
+        Supplier<CompletionStage<?>> second = () -> {
+            runs.add("second");
+            return CompletableFuture.completedFuture(null);
+        };
+
+        sut.run();
+        sut.requestTopologyUpdate(first);
+        sut.requestTopologyUpdate(second);
+
+        refresh.complete(null);
+
+        assertThat(runs).containsExactly("first");
+
+        firstRun.complete(null);
+
+        assertThat(runs).containsExactly("first", "second");
+        assertThat(sut.isTopologyRefreshInProgress()).isFalse();
+    }
+
+    @Test
+    void pendingTopologyUpdateShouldRunAfterFailedUpdate() {
+
+        runSubmittedTasksImmediately();
+        CompletableFuture<Void> failing = new CompletableFuture<>();
+        Supplier<CompletionStage<?>> first = () -> failing;
+        AtomicInteger secondRuns = new AtomicInteger();
+        Supplier<CompletionStage<?>> second = countingUpdate(secondRuns);
+
+        sut.requestTopologyUpdate(first);
+        sut.requestTopologyUpdate(second);
+
+        failing.completeExceptionally(new IllegalStateException("boom"));
+
+        assertThat(secondRuns).hasValue(1);
+        assertThat(sut.isTopologyRefreshInProgress()).isFalse();
+    }
+
+    @Test
+    void refreshShouldBeSkippedWhileTopologyUpdateRuns() {
+
+        when(clusterClient.getClusterClientOptions()).thenReturn(clusterClientOptions);
+        runSubmittedTasksImmediately();
+        CompletableFuture<Void> running = new CompletableFuture<>();
+
+        sut.requestTopologyUpdate(() -> running);
+        sut.run();
+
+        running.complete(null);
+
+        verify(clusterClient, never()).refreshPartitionsAsync();
+        assertThat(sut.isTopologyRefreshInProgress()).isFalse();
+    }
+
+    private static Supplier<CompletionStage<?>> completedUpdate() {
+        return () -> CompletableFuture.completedFuture(null);
+    }
+
+    /**
+     * @return an update that completes at once and counts how often it ran.
+     */
+    private static Supplier<CompletionStage<?>> countingUpdate(AtomicInteger runs) {
+
+        return () -> {
+            runs.incrementAndGet();
+            return CompletableFuture.completedFuture(null);
+        };
+    }
+
+    private void runSubmittedTasksImmediately() {
+
+        when(eventExecutors.submit(any(Runnable.class))).then(invocation -> {
+            ((Runnable) invocation.getArguments()[0]).run();
+            return null;
+        });
     }
 
     @Test

@@ -9,6 +9,7 @@ package io.lettuce.core.protocol;
 import static io.lettuce.TestTags.UNIT_TEST;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -70,8 +71,8 @@ class MaintenanceEventDispatcherUnitTests {
 
         dispatcher.onPushMessage(push("SMIGRATING", 1L, bytes("1,5-7")));
 
-        verify(first).onSlotMigrateStarted("[1, 5-7]");
-        verify(second).onSlotMigrateStarted("[1, 5-7]");
+        verify(first).onSlotMigrateStarted(argThat(it -> "[1, 5-7]".equals(it.getSlots().toString())));
+        verify(second).onSlotMigrateStarted(argThat(it -> "[1, 5-7]".equals(it.getSlots().toString())));
     }
 
     @Test
