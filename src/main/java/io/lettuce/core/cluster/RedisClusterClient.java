@@ -1152,6 +1152,8 @@ public class RedisClusterClient extends AbstractRedisClient {
                     return false;
                 }
 
+                boolean moved = false;
+
                 for (SlotRange range : migration.getSlots()) {
                     for (int slot = range.getFrom(); slot <= range.getTo(); slot++) {
 
@@ -1166,9 +1168,13 @@ public class RedisClusterClient extends AbstractRedisClient {
                         }
 
                         owners[slot] = destination;
-                        changed.put(source, new ArrayList<>());
-                        changed.put(destination, new ArrayList<>());
+                        moved = true;
                     }
+                }
+
+                if (moved) {
+                    changed.computeIfAbsent(source, node -> new ArrayList<>());
+                    changed.computeIfAbsent(destination, node -> new ArrayList<>());
                 }
             }
         }
