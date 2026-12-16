@@ -17,6 +17,7 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
+import org.openjdk.jmh.annotations.Warmup;
 
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisChannelWriter;
@@ -41,6 +42,8 @@ import io.netty.buffer.ByteBuf;
  */
 // keep the JIT from removing short-lived objects in some forks only, so bytes per operation are exact in every fork
 @Fork(jvmArgsAppend = "-XX:-EliminateAllocations")
+// 10 one-second warm-up iterations: millions of calls, so the JIT has compiled the whole path
+@Warmup(iterations = 10, time = 1)
 @State(Scope.Benchmark)
 public class CommandPathBenchmark {
 

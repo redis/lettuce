@@ -82,14 +82,16 @@
 
       const round1 = v => Math.round(v * 10) / 10;
       const signed = (v, unit) => v == null ? '–' : (v > 0 ? '+' : '') + round1(v) + unit;
-      const short = entry => entry.commit.id.slice(0, 7);
+      // a run's label is when it ran: several runs can measure the same commit
+      const pad = n => String(n).padStart(2, '0');
+      const when = entry => { const d = new Date(entry.date); return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 
       document.getElementById('meta').textContent = entries.length + ' runs. Last update: '
         + new Date(window.BENCHMARK_DATA.lastUpdate).toLocaleString() + '. Click a point to open its commit.';
 
       const latest = entries[entries.length - 1];
       const latestMeta = 'Latest run: commit ' + latest.commit.id.slice(0, 9) + ', '
-        + new Date(latest.commit.timestamp || latest.date).toLocaleString() + '. '
+        + new Date(latest.date).toLocaleString() + '. '
         + (field(latest.benches[0].extra, 'forks') || '') + ', ' + (field(latest.benches[0].extra, 'cpu') || '') + '.';
 
       BENCHMARKS.filter(b => entries.some(e => sides(e, b.prefix).length > 0)).forEach(({ prefix, title }) => {
@@ -147,7 +149,7 @@
         bars('latest-bytes', 'B/op', all => all.map(s => s.bytes ? s.bytes.value : null));
 
         // ---- history: one line per side ---------------------------------------------------------------------
-        const labels = entries.map(short);
+        const labels = entries.map(when);
         const sideLabels = [];
         entries.forEach(e => sides(e, prefix).forEach(side => { if (!sideLabels.includes(side.label)) { sideLabels.push(side.label); } }));
         function history(id, unit, pick) {
@@ -160,10 +162,10 @@
             type: 'line',
             data: { labels: labels, datasets: datasets },
             options: {
-              scales: { xAxes: [{ scaleLabel: { display: true, labelString: 'commit' } }],
+              scales: { xAxes: [{ scaleLabel: { display: true, labelString: 'run' } }],
                 yAxes: [{ scaleLabel: { display: true, labelString: unit }, ticks: { beginAtZero: true } }] },
               tooltips: { mode: 'index', intersect: false,
-                callbacks: { title: items => entries[items[0].index].commit.id.slice(0, 9) + '  ' + new Date(entries[items[0].index].commit.timestamp || entries[items[0].index].date).toLocaleString(),
+                callbacks: { title: items => 'commit ' + entries[items[0].index].commit.id.slice(0, 9) + ', run ' + new Date(entries[items[0].index].date).toLocaleString(),
                   label: item => datasets[item.datasetIndex].label + ': ' + Math.round(item.yLabel) + ' ' + unit } },
               onClick: (event, elements) => { if (elements.length > 0) { window.open(entries[elements[0]._index].commit.url, '_blank'); } }
             }

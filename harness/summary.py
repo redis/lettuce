@@ -8,7 +8,7 @@ kinds of pairs are compared:
   cost of a setting:    cand OFF  vs cand <setting>  what turning that setting on costs in the candidate
 Per side, every fork counts as one sample: the mean of its measured iterations. For time, the difference is the
 ratio of the two sides' means minus 1, with a 95% bootstrap interval that resamples whole forks; a pair with a
-budget gets a verdict by the rule below. Bytes per operation are exact, so they are compared directly.
+limit gets a verdict by the rule below. Bytes per operation are exact, so they are compared directly.
 
 Usage: summary.py --results results --base-name main --base-sha <sha> --cand-name <name> --cand-sha <sha>
                   --cpu <model> --cores <n> [--harness-sha <sha>] [--chart-data chart-data.json]
@@ -21,11 +21,13 @@ import os
 import random
 import statistics
 
-# Budget per pair: (time limit in percent, extra bytes per operation). A time difference counts only beyond the
-# limit, and only if the interval excludes zero. A setting without a budget is reported without a verdict.
-# Same-code runs differed by up to about 4% with 10 forks per side and 10 iterations each.
-ENGINE_BUDGET = (3.0, 0)
-SETTING_BUDGETS = {}
+# Limits per benchmark for the engine cost (main OFF vs feature OFF): (time limit in percent, extra bytes per
+# operation), None where that benchmark gives no verdict. Time is judged through localhost, whose same-code runs
+# stayed within about +-1%, while in memory 2 of 6 same-code runs left their range; bytes are judged in memory,
+# where they are exact. A time difference counts only beyond the limit, and only if its range excludes zero.
+ENGINE_LIMITS = {'CommandPathBenchmark.asyncGet': (None, 0), 'LocalhostCommandBenchmark.syncGet': (3.0, None)}
+# limits for the cost of a setting (cand OFF vs cand <setting>), by setting; none are set yet
+SETTING_LIMITS = {}
 RESAMPLES = 10000
 SEED = 1  # fixed, so the same results always give the same interval
 
@@ -58,7 +60,7 @@ def interval(base, cand):
 
 def time_verdict(estimate, low, high, limit):
     if limit is None:
-        return 'no budget: ' + ('beyond the noise' if low > 0 or high < 0 else 'within the noise')
+        return 'no limit: ' + ('beyond the noise' if low > 0 or high < 0 else 'within the noise')
     if low > 0 and estimate > limit:
         return 'regression: slower beyond the noise and the %g%% limit' % limit
     if high < 0 and estimate < -limit:
@@ -70,7 +72,7 @@ def time_verdict(estimate, low, high, limit):
 
 def bytes_verdict(extra, limit):
     if limit is None:
-        return 'no budget'
+        return 'no limit'
     if extra > limit:
         return 'regression: %s B/op over the limit of +%d B' % (signed(extra - limit, 0), limit)
     return 'no change' if extra == 0 else ('within the limit of +%d B' % limit if extra > 0 else 'fewer bytes')
@@ -118,8 +120,9 @@ def series(name, unit, forks, index, sha, machine, versus):
 def comparison_series(benchmark, record, machine):
     """One point per comparison: the time ratio (candidate / base, so never 0 or negative), its interval as the
     range, and the verdict, the extra bytes and the budget as text the charts page reads."""
-    budget = 'no budget' if record['time_limit'] is None else 'time limit: %g%%\nbytes limit: %d B' % (
-        record['time_limit'], record['bytes_limit'])
+    limits = ['time limit: %g%%' % record['time_limit']] if record['time_limit'] is not None else []
+    limits += ['bytes limit: %d B' % record['bytes_limit']] if record['bytes_limit'] is not None else []
+    budget = '\n'.join(limits) or 'no limit'
     extra = 'time verdict: %s\nextra bytes: %s B/op\nbytes verdict: %s\n%s\n%s' % (
         record['time_verdict'], signed(record['extra_bytes'], 0), record['bytes_verdict'], budget, machine)
     return {'name': '%s %s' % (benchmark, record['name'][0].lower() + record['name'][1:]), 'value': record['ratio'],
@@ -187,9 +190,9 @@ def summarise(benchmark, sides, args):
 
     lines = ['### %s' % benchmark, '']
     records = []
-    pairs = [('Engine cost', base_label, base, cand_label + ' OFF', off, ENGINE_BUDGET)]
+    pairs = [('Engine cost', base_label, base, cand_label + ' OFF', off, ENGINE_LIMITS.get(benchmark))]
     pairs += [('Cost of %s' % setting, cand_label + ' OFF', off, cand_label + ' ' + setting, sides[('cand', setting)],
-               SETTING_BUDGETS.get(setting)) for setting in settings]
+               SETTING_LIMITS.get(setting)) for setting in settings]
     for pair in pairs:
         record, table = compare(*pair)
         records.append(record)
@@ -198,7 +201,8 @@ def summarise(benchmark, sides, args):
     lines += [
         '%d forks per side, rotated in one job, on %s (%s cores), harness `%s`. Each fork is one sample; the interval '
         'comes from %d bootstrap resamples of whole forks. A time difference is a regression only if the interval is '
-        'above 0 and the difference is above the limit; bytes only if the extra bytes are above the limit.'
+        'above 0 and the difference is above the limit; bytes only if the extra bytes are above the limit. Time is '
+        'judged through localhost, bytes in memory.'
         % (len(base), args.cpu, args.cores, args.harness_sha[:9] or 'unknown', RESAMPLES),
         '',
     ]

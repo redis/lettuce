@@ -13,6 +13,7 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
+import org.openjdk.jmh.annotations.Warmup;
 
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisClient;
@@ -30,6 +31,8 @@ import io.lettuce.core.resource.ClientResources;
  */
 // as CommandPathBenchmark: keep the JIT from removing short-lived objects in some forks only
 @Fork(jvmArgsAppend = "-XX:-EliminateAllocations")
+// 5 one-second warm-up iterations: over 100,000 round trips, enough for the JIT, and 5 s less per fork
+@Warmup(iterations = 5, time = 1)
 @State(Scope.Benchmark)
 public class LocalhostCommandBenchmark {
 

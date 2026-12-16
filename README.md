@@ -32,7 +32,7 @@ JOB ── one GitHub runner
 │   │     │     exit
 │   │     ├─ child JVM #2 ── LocalhostCommandBenchmark
 │   │     │     setup     stand-in Redis + real client, connect
-│   │     │     warm-up   10 × 1 s
+│   │     │     warm-up   5 × 1 s 
 │   │     │     measure    3 × 1 s
 │   │     │     exit
 │   │     └─ writes base-OFF-1.json
@@ -56,7 +56,7 @@ speed affects them alike and cancels out of every comparison.
 
 | comparison | question | limit |
 |---|---|---|
-| main OFF vs feature OFF | does the feature's code cost anything when nothing is turned on? | time 3%, 0 extra bytes |
+| main OFF vs feature OFF | does the feature's code cost anything when nothing is turned on? | time 3%, judged through localhost; 0 extra bytes, judged in memory |
 | feature OFF vs feature *setting* | what does turning the setting on cost? | none set yet: reported only |
 
 The **range** next to a time difference is where the real difference very likely is (95% of 10,000
