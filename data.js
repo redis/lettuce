@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797421870630,
+  "lastUpdate": 1797424443209,
   "repoUrl": "https://github.com/redis/lettuce",
   "entries": {
     "CommandPathBenchmark": [
@@ -1246,6 +1246,130 @@ window.BENCHMARK_DATA = {
             "range": "1.0107..1.0417",
             "unit": "ratio",
             "extra": "time verdict: no limit: beyond the noise\nextra bytes: +1489 B/op\nbytes verdict: no limit\nno limit\ncpu: INTEL(R) XEON(R) PLATINUM 8573C (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "a_t_todorov@yahoo.com",
+            "name": "aleksandar.todorov",
+            "username": "a-TODO-rov"
+          },
+          "committer": {
+            "email": "a_t_todorov@yahoo.com",
+            "name": "aleksandar.todorov",
+            "username": "a-TODO-rov"
+          },
+          "distinct": true,
+          "id": "f9e19f218532ea83b9edf2f2341a7e1b25b9a7c5",
+          "message": "[bench] Add a benchmark gate for the observability feature branch\n\nTooling only, not part of the observability feature: remove this\nworkflow before the branch is delivered to main.\n\nOn every push and pull request into feature/observability, the workflow\nchecks out the harness from the observability-benchmark-results branch\nand runs its harness/gate.sh. That script measures one GET in memory and\nthrough a localhost socket, on main and on the feature, with every\nsetting, in rotated forks on one runner, and reports each comparison\nwith a range and a verdict. Push runs store the results on that branch.\nHow we measure and report lives there; this branch keeps only the\nworkflow.",
+          "timestamp": "2026-12-16T14:13:01+02:00",
+          "tree_id": "29a4d70b1e973fa92abc92c602b0de0d812cb457",
+          "url": "https://github.com/redis/lettuce/commit/f9e19f218532ea83b9edf2f2341a7e1b25b9a7c5"
+        },
+        "date": 1797424442902,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "CommandPathBenchmark.asyncGet time (main)",
+            "value": 181.24395320672087,
+            "unit": "ns/op",
+            "extra": "commit: e862d640a\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 190.2 / 178.9 / 176.9 / 173.8 / 184.9 / 174.4 / 189.4 / 171.8 / 176.5 / 173.8 / 184.8 / 183.6 / 189.1 / 184.7 / 185.8 ns/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet time (feature)",
+            "value": 182.03219010356264,
+            "unit": "ns/op",
+            "extra": "commit: f9e19f218\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 189.1 / 189.6 / 184.3 / 181.9 / 185.3 / 184.3 / 182.1 / 179.1 / 176.5 / 179.7 / 182.9 / 177.5 / 183 / 177.8 / 177.6 ns/op\nvs main: +0.4%"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (main)",
+            "value": 336.01373029719787,
+            "unit": "B/op",
+            "extra": "commit: e862d640a\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (feature)",
+            "value": 336.0137888730634,
+            "unit": "B/op",
+            "extra": "commit: f9e19f218\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 / 336 B/op\nvs main: 0 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet time (feature, TRACING)",
+            "value": 996.8938456506572,
+            "unit": "ns/op",
+            "extra": "commit: f9e19f218\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 998 / 1041.4 / 1026.1 / 984.7 / 1006.2 / 984.8 / 1039 / 996.2 / 962.8 / 1018.5 / 1008.7 / 979.5 / 949.9 / 970 / 987.5 ns/op\nvs feature OFF: +447.6%"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet allocation (feature, TRACING)",
+            "value": 2448.075980327211,
+            "unit": "B/op",
+            "extra": "commit: f9e19f218\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 / 2448.1 B/op\nvs feature OFF: +2112 B/op"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet engine cost",
+            "value": 1.0043490383149098,
+            "range": "0.9843..1.0247",
+            "unit": "ratio",
+            "extra": "time verdict: no limit: within the noise\nextra bytes: 0 B/op\nbytes verdict: no change\nbytes limit: 0 B\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c"
+          },
+          {
+            "name": "CommandPathBenchmark.asyncGet cost of TRACING",
+            "value": 5.4764700962148485,
+            "range": "5.3828..5.5715",
+            "unit": "ratio",
+            "extra": "time verdict: no limit: beyond the noise\nextra bytes: +2112 B/op\nbytes verdict: no limit\nno limit\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet time (main)",
+            "value": 39754.00413097263,
+            "unit": "ns/op",
+            "extra": "commit: e862d640a\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 39940.3 / 39759.9 / 40751.7 / 39563 / 41283.1 / 39050.5 / 39427.1 / 39496.7 / 38966.9 / 39469.4 / 38863.6 / 38828.8 / 40465.1 / 40602.6 / 39841.3 ns/op"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet time (feature)",
+            "value": 39441.91134795425,
+            "unit": "ns/op",
+            "extra": "commit: f9e19f218\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 40360.6 / 39635.3 / 38577.8 / 39531.3 / 40078 / 39866.5 / 38481.4 / 39753.1 / 38206.1 / 38385.3 / 41430.4 / 39106.7 / 39808 / 39176 / 39232.2 ns/op\nvs main: -0.8%"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet allocation (main)",
+            "value": 924.1155335390424,
+            "unit": "B/op",
+            "extra": "commit: e862d640a\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 923.8 / 923.7 / 925.2 / 924.4 / 925.4 / 923.5 / 924 / 923.2 / 924.1 / 923.5 / 923.7 / 924 / 924.7 / 924.3 / 924 B/op"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet allocation (feature)",
+            "value": 923.9884086776608,
+            "unit": "B/op",
+            "extra": "commit: f9e19f218\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 924.3 / 924.2 / 923.3 / 924.1 / 924.2 / 924 / 923.5 / 924.7 / 923.8 / 923 / 924.1 / 923.8 / 924 / 924.4 / 924.3 B/op\nvs main: 0 B/op"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet time (feature, TRACING)",
+            "value": 41139.002335014164,
+            "unit": "ns/op",
+            "extra": "commit: f9e19f218\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 41300.4 / 41212.8 / 42203.6 / 41029.3 / 40570 / 40837.7 / 41362.6 / 40263.6 / 40695.5 / 39396.7 / 41213.5 / 40965 / 41100.3 / 41262.4 / 43671.5 ns/op\nvs feature OFF: +4.3%"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet allocation (feature, TRACING)",
+            "value": 2415.647706858496,
+            "unit": "B/op",
+            "extra": "commit: f9e19f218\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c\nper fork: 2413.4 / 2412.5 / 2412.7 / 2411.9 / 2460.6 / 2413.4 / 2412.6 / 2411.9 / 2413 / 2411.3 / 2412.4 / 2412.4 / 2412.4 / 2412.2 / 2412 B/op\nvs feature OFF: +1492 B/op"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet engine cost",
+            "value": 0.9921494000455862,
+            "range": "0.9782..1.0058",
+            "unit": "ratio",
+            "extra": "time verdict: no change: the difference is within the noise\nextra bytes: 0 B/op\nbytes verdict: no limit\ntime limit: 3%\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c"
+          },
+          {
+            "name": "LocalhostCommandBenchmark.syncGet cost of TRACING",
+            "value": 1.0430276051301945,
+            "range": "1.0278..1.0592",
+            "unit": "ratio",
+            "extra": "time verdict: no limit: beyond the noise\nextra bytes: +1492 B/op\nbytes verdict: no limit\nno limit\ncpu: AMD EPYC 9V45 96-Core Processor (4 cores)\nforks: 15 per side, rotated in one job, same JMH version\nharness: 781d7180c"
           }
         ]
       }
