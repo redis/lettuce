@@ -154,6 +154,7 @@
           const datasets = sideLabels.map((label, i) => {
             const points = entries.map(e => sides(e, prefix).find(side => side.label === label));
             return { label: label, data: points.map(side => side && pick(side) ? pick(side).value : null),
+              source: points.map(side => side && pick(side)),
               borderColor: sideColor(label, i), backgroundColor: sideColor(label, i), fill: false, lineTension: 0 };
           });
           new Chart(section.querySelector('.' + id), {
@@ -164,7 +165,16 @@
                 yAxes: [{ scaleLabel: { display: true, labelString: unit }, ticks: { beginAtZero: true } }] },
               tooltips: { mode: 'index', intersect: false,
                 callbacks: { title: items => 'commit ' + entries[items[0].index].commit.id.slice(0, 9) + ', run ' + new Date(entries[items[0].index].date).toLocaleString(),
-                  label: item => datasets[item.datasetIndex].label + ': ' + Math.round(item.yLabel) + ' ' + unit } },
+                  label: item => datasets[item.datasetIndex].label + ': ' + Math.round(item.yLabel) + ' ' + unit,
+                  // the run's machine once, then each side's per-fork values, from the stored point's text
+                  footer: items => {
+                    const points = items.map(item => datasets[item.datasetIndex].source[item.index]).filter(Boolean);
+                    if (points.length === 0) { return ''; }
+                    const run = ['cpu', 'forks', 'harness'].map(key => field(points[0].extra, key) && key + ': ' + field(points[0].extra, key)).filter(Boolean);
+                    const forks = items.filter(item => datasets[item.datasetIndex].source[item.index]).map(item =>
+                      datasets[item.datasetIndex].label + ' per fork: ' + field(datasets[item.datasetIndex].source[item.index].extra, 'per fork'));
+                    return ['', ...run, ...forks];
+                  } } },
               onClick: (event, elements) => { if (elements.length > 0) { window.open(entries[elements[0]._index].commit.url, '_blank'); } }
             }
           });
