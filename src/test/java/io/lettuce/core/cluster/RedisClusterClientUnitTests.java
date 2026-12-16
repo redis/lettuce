@@ -205,14 +205,32 @@ class RedisClusterClientUnitTests {
     }
 
     @Test
-    void topologyUpdateShouldRefreshForUnknownDestination() {
+    void topologyUpdateShouldLoadTopologyFromUnknownDestination() {
 
-        assertRefreshedWithoutMove(clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199),
-                smigrated(1, "10.0.0.1:6379", "10.0.0.9:6379", "10-19"));
+        CountingClusterClient clusterClient = clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199);
+        clusterClient.topologyViews.add(view("10.0.0.9", masters("10.0.0.1", 0, 9, "10.0.0.2", 100, 199, "10.0.0.9", 10, 99)));
+
+        try {
+            CompletionStage<Void> update = clusterClient
+                    .applyTopologyUpdate(events(smigrated(1, "10.0.0.1:6379", "10.0.0.9:6379", "10-99")));
+
+            assertThat(update.toCompletableFuture()).isCompleted();
+            assertThat(clusterClient.topologyLoads).hasSize(1);
+            TopologyLoad load = clusterClient.topologyLoads.get(0);
+            assertThat(load.discovery).isFalse();
+            assertThat(load.seeds).hasSize(1);
+            assertThat(load.seeds.get(0).getHost()).isEqualTo("10.0.0.9");
+            assertThat(load.seeds.get(0).getPort()).isEqualTo(6379);
+            assertThat(clusterClient.getPartitions()).hasSize(3);
+            assertThat(clusterClient.getPartitions().getMasterBySlot(10).getUri().getHost()).isEqualTo("10.0.0.9");
+            assertThat(clusterClient.connectionUpdates).hasValue(1);
+        } finally {
+            FastShutdown.shutdown(clusterClient);
+        }
     }
 
     @Test
-    void topologyUpdateShouldRefreshForReplicaDestination() {
+    void topologyUpdateShouldLoadTopologyFromReplicaDestination() {
 
         CountingClusterClient clusterClient = clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199);
         Partitions partitions = clusterClient.getPartitions();
@@ -220,55 +238,150 @@ class RedisClusterClientUnitTests {
                 Collections.emptyList(), Collections.singleton(RedisClusterNode.NodeFlag.REPLICA)));
         partitions.updateCache();
 
-        assertRefreshedWithoutMove(clusterClient, smigrated(1, "10.0.0.1:6379", "10.0.0.3:6379", "10-19"));
+        assertLoadedFromDestinationsWithoutMove(clusterClient, new String[] { "10.0.0.3" },
+                smigrated(1, "10.0.0.1:6379", "10.0.0.3:6379", "10-19"));
     }
 
     @Test
-    void topologyUpdateShouldRefreshForSlotsOwnedByThirdNode() {
+    void topologyUpdateShouldLoadTopologyForSlotsOwnedByThirdNode() {
 
-        assertRefreshedWithoutMove(clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199, "10.0.0.3", 200, 299),
+        assertLoadedFromDestinationsWithoutMove(
+                clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199, "10.0.0.3", 200, 299), new String[] { "10.0.0.2" },
                 smigrated(1, "10.0.0.3:6379", "10.0.0.2:6379", "10-19"));
     }
 
     @Test
     void topologyUpdateShouldNotMoveAnySlotsIfOneMigrationCannotBeMoved() {
 
-        assertRefreshedWithoutMove(clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199),
+        assertLoadedFromDestinationsWithoutMove(clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199),
+                new String[] { "10.0.0.2", "10.0.0.9" },
                 smigrated(1, "10.0.0.1:6379", "10.0.0.2:6379", "10-19", "10.0.0.1:6379", "10.0.0.9:6379", "20-29"));
     }
 
     @Test
-    void topologyUpdateShouldNotMoveAnySlotsIfOneEventCannotBeMoved() {
+    void topologyUpdateShouldNotMoveSlotsOfEventBeforeOneThatCannotBeMoved() {
 
-        assertRefreshedWithoutMove(clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199),
-                smigrated(1, "10.0.0.1:6379", "10.0.0.2:6379", "10-19"),
+        assertLoadedFromDestinationsWithoutMove(clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199),
+                new String[] { "10.0.0.9" }, smigrated(1, "10.0.0.1:6379", "10.0.0.2:6379", "10-19"),
                 smigrated(2, "10.0.0.1:6379", "10.0.0.9:6379", "20-29"));
     }
 
     @Test
-    void topologyUpdateShouldRefreshForEventWithoutMigrations() {
+    void topologyUpdateShouldLoadTopologyFromDestinationsOfLastEventOnly() {
 
-        assertRefreshedWithoutMove(clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199),
-                smigrated(1, "10.0.0.1:6379", "10.0.0.2:6379", "10-19"), smigrated(2));
+        assertLoadedFromDestinationsWithoutMove(clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199),
+                new String[] { "10.0.0.2" }, smigrated(1, "10.0.0.1:6379", "10.0.0.9:6379", "20-29"),
+                smigrated(2, "10.0.0.1:6379", "10.0.0.2:6379", "10-19"));
+    }
+
+    @Test
+    void topologyUpdateShouldRunRegularRefreshIfLastEventHasNoMigrations() {
+
+        CountingClusterClient clusterClient = clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199);
+
+        try {
+            clusterClient.applyTopologyUpdate(events(smigrated(1, "10.0.0.1:6379", "10.0.0.2:6379", "10-19"), smigrated(2)));
+
+            assertThat(clusterClient.getPartitions().getMasterBySlot(10).getUri().getHost()).isEqualTo("10.0.0.1");
+            assertThat(clusterClient.topologyLoads).isNotEmpty();
+            assertThat(clusterClient.topologyLoads.get(0).discovery).isTrue();
+        } finally {
+            FastShutdown.shutdown(clusterClient);
+        }
+    }
+
+    @Test
+    void topologyUpdateShouldRunRegularRefreshIfDestinationCannotBeLoaded() {
+
+        CountingClusterClient clusterClient = clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199);
+        clusterClient.topologyViews.add(Futures.failed(new RedisException("destination not reachable")));
+        clusterClient.topologyViews.add(view("10.0.0.1", masters("10.0.0.1", 0, 9, "10.0.0.2", 10, 199)));
+
+        try {
+            CompletionStage<Void> update = clusterClient
+                    .applyTopologyUpdate(events(smigrated(1, "10.0.0.1:6379", "10.0.0.9:6379", "10-19")));
+
+            assertThat(update.toCompletableFuture()).isCompleted();
+            assertThat(clusterClient.topologyLoads).hasSize(2);
+            assertThat(clusterClient.topologyLoads.get(0).discovery).isFalse();
+            assertThat(clusterClient.topologyLoads.get(1).discovery).isTrue();
+            assertThat(clusterClient.topologyLoads.get(1).seeds).extracting(RedisURI::getHost).contains("10.0.0.1", "10.0.0.2");
+            assertThat(clusterClient.getPartitions().getMasterBySlot(10).getUri().getHost()).isEqualTo("10.0.0.2");
+        } finally {
+            FastShutdown.shutdown(clusterClient);
+        }
+    }
+
+    @Test
+    void topologyUpdateShouldFailIfRegularRefreshFailsToo() {
+
+        CountingClusterClient clusterClient = clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199);
+
+        try {
+            CompletionStage<Void> update = clusterClient
+                    .applyTopologyUpdate(events(smigrated(1, "10.0.0.1:6379", "10.0.0.9:6379", "10-19")));
+
+            assertThat(update.toCompletableFuture()).isCompletedExceptionally();
+            assertThat(clusterClient.getPartitions().getMasterBySlot(10).getUri().getHost()).isEqualTo("10.0.0.1");
+        } finally {
+            FastShutdown.shutdown(clusterClient);
+        }
+    }
+
+    @Test
+    void topologyLoadedFromDestinationShouldPassTheNodeFilter() {
+
+        CountingClusterClient clusterClient = clientWithMasters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199);
+        clusterClient.setOptions(
+                ClusterClientOptions.builder().nodeFilter(node -> !node.getUri().getHost().equals("10.0.0.2")).build());
+        clusterClient.topologyViews.add(view("10.0.0.9", masters("10.0.0.1", 0, 9, "10.0.0.2", 100, 199, "10.0.0.9", 10, 99)));
+
+        try {
+            clusterClient.applyTopologyUpdate(events(smigrated(1, "10.0.0.1:6379", "10.0.0.9:6379", "10-99")));
+
+            assertThat(clusterClient.getPartitions()).extracting(node -> node.getUri().getHost())
+                    .containsExactlyInAnyOrder("10.0.0.1", "10.0.0.9");
+        } finally {
+            FastShutdown.shutdown(clusterClient);
+        }
+    }
+
+    @Test
+    void topologyLoadFromDestinationShouldUseConnectionSettingsOfTheClient() {
+
+        CountingClusterClient clusterClient = new CountingClusterClient(RedisURI.create("rediss://foo"));
+        clusterClient.setPartitions(masters("10.0.0.1", 0, 99, "10.0.0.2", 100, 199));
+
+        try {
+            clusterClient.applyTopologyUpdate(events(smigrated(1, "10.0.0.1:6379", "10.0.0.9:6379", "10-19")));
+
+            assertThat(clusterClient.topologyLoads.get(0).seeds.get(0).isSsl()).isTrue();
+        } finally {
+            FastShutdown.shutdown(clusterClient);
+        }
     }
 
     /**
-     * Assert that the update leaves the slots where they are and loads the topology from the regular refresh sources.
+     * Assert that the update leaves the slots where they are and loads the topology from the given destinations only.
      */
-    private static void assertRefreshedWithoutMove(CountingClusterClient clusterClient, SlotsMigrated... events) {
+    private static void assertLoadedFromDestinationsWithoutMove(CountingClusterClient clusterClient, String[] destinations,
+            SlotsMigrated... events) {
 
         try {
             clusterClient.applyTopologyUpdate(events(events));
 
             assertThat(clusterClient.getPartitions().getMasterBySlot(10).getUri().getHost()).isEqualTo("10.0.0.1");
             assertThat(clusterClient.connectionUpdates).hasValue(0);
-            assertThat(clusterClient.topologyLoads).isNotEmpty();
             TopologyLoad load = clusterClient.topologyLoads.get(0);
-            assertThat(load.discovery).isTrue();
-            assertThat(load.seeds).extracting(RedisURI::getHost).contains("10.0.0.1", "10.0.0.2");
+            assertThat(load.discovery).isFalse();
+            assertThat(load.seeds).extracting(RedisURI::getHost).containsExactly(destinations);
         } finally {
             FastShutdown.shutdown(clusterClient);
         }
+    }
+
+    private static CompletionStage<Map<RedisURI, Partitions>> view(String viewedBy, Partitions partitions) {
+        return CompletableFuture.completedFuture(Collections.singletonMap(RedisURI.create(viewedBy, 6379), partitions));
     }
 
     private static List<SlotsMigrated> events(SlotsMigrated... events) {
@@ -337,7 +450,11 @@ class RedisClusterClientUnitTests {
         final Deque<CompletionStage<Map<RedisURI, Partitions>>> topologyViews = new ArrayDeque<>();
 
         CountingClusterClient() {
-            super(TestClientResources.get(), Collections.singletonList(RedisURI.create("redis://foo")));
+            this(RedisURI.create("redis://foo"));
+        }
+
+        CountingClusterClient(RedisURI initialUri) {
+            super(TestClientResources.get(), Collections.singletonList(initialUri));
         }
 
         @Override

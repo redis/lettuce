@@ -28,8 +28,10 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -1022,8 +1024,8 @@ public class RedisClusterClient extends AbstractRedisClient {
 
     /**
      * Update the cluster topology for the slot migrations of {@code SMIGRATED} notifications. Slots that moved between known
-     * upstream nodes are moved without a topology refresh. Otherwise nothing is moved and the topology is refreshed from the
-     * regular refresh sources. Run through {@link ClusterTopologyRefreshScheduler#requestTopologyUpdate}.
+     * upstream nodes are moved without a topology refresh. Otherwise nothing is moved and the topology is loaded from the
+     * destinations of the last notification. Run through {@link ClusterTopologyRefreshScheduler#requestTopologyUpdate}.
      *
      * @param events the notifications in the order of their sequence ids, not empty
      * @return completes when the topology was updated or the refresh ended
@@ -1034,7 +1036,67 @@ public class RedisClusterClient extends AbstractRedisClient {
             return CompletableFuture.completedFuture(null);
         }
 
-        return refreshPartitionsAsync();
+        return refreshPartitionsAsync(destinations(events.get(events.size() - 1)));
+    }
+
+    /**
+     * Reload partitions from the given nodes only, without discovering further nodes. Falls back to
+     * {@link #refreshPartitionsAsync()} if there are no nodes or they do not provide a topology.
+     */
+    private CompletionStage<Void> refreshPartitionsAsync(Collection<RedisURI> seeds) {
+
+        if (seeds.isEmpty()) {
+            return refreshPartitionsAsync();
+        }
+
+        EventRecorder.RecordableEvent event = EventRecorder.getInstance()
+                .start(new TopologyRefreshEvent(new ArrayList<>(seeds)));
+        CompletableFuture<Void> result = new CompletableFuture<>();
+
+        filterNodes(fetchPartitions(seeds, false).toCompletableFuture()).thenAccept(this::usePartitions)
+                .whenComplete((unused, throwable) -> {
+
+                    event.record();
+
+                    if (throwable == null) {
+                        result.complete(null);
+                        return;
+                    }
+
+                    logger.debug("Cannot load the cluster topology from {}, using the regular refresh sources", seeds,
+                            throwable);
+                    refreshPartitionsAsync().whenComplete((ignore, fallbackFailure) -> {
+                        if (fallbackFailure != null) {
+                            result.completeExceptionally(fallbackFailure);
+                        } else {
+                            result.complete(null);
+                        }
+                    });
+                });
+
+        return result;
+    }
+
+    /**
+     * @return the destinations of the migrations, with the connection settings of the client
+     */
+    private Set<RedisURI> destinations(SlotsMigrated event) {
+
+        Set<RedisURI> destinations = new LinkedHashSet<>();
+        Iterator<RedisURI> initial = initialUris.iterator();
+        RedisURI settings = initial.hasNext() ? initial.next() : null;
+
+        for (SlotMigration migration : event.getMigrations()) {
+
+            HostAndPort destination = migration.getDestination();
+            RedisURI uri = RedisURI.create(destination.getHostText(), destination.getPort());
+            if (settings != null) {
+                RedisClusterURIUtil.applyUriConnectionSettings(settings, uri);
+            }
+            destinations.add(uri);
+        }
+
+        return destinations;
     }
 
     /**
@@ -1230,6 +1292,14 @@ public class RedisClusterClient extends AbstractRedisClient {
             }
         });
 
+        return filterNodes(future);
+    }
+
+    /**
+     * Remove the nodes rejected by {@link ClusterClientOptions#getNodeFilter()} from the loaded topology.
+     */
+    private CompletableFuture<Partitions> filterNodes(CompletableFuture<Partitions> future) {
+
         Predicate<RedisClusterNode> nodeFilter = getClusterClientOptions().getNodeFilter();
 
         if (nodeFilter != ClusterClientOptions.DEFAULT_NODE_FILTER) {
@@ -1251,9 +1321,13 @@ public class RedisClusterClient extends AbstractRedisClient {
     }
 
     private CompletionStage<Partitions> fetchPartitions(Iterable<RedisURI> topologyRefreshSource) {
+        return fetchPartitions(topologyRefreshSource, useDynamicRefreshSources());
+    }
+
+    private CompletionStage<Partitions> fetchPartitions(Iterable<RedisURI> topologyRefreshSource, boolean discovery) {
 
         CompletionStage<Map<RedisURI, Partitions>> topology = refresh.loadViews(topologyRefreshSource,
-                getClusterClientOptions().getSocketOptions().getConnectTimeout(), useDynamicRefreshSources());
+                getClusterClientOptions().getSocketOptions().getConnectTimeout(), discovery);
 
         return topology.thenApply(partitions -> {
 
