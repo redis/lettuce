@@ -1,0 +1,127 @@
+# Benchmark gate for the observability feature branch. Only this trigger lives on feature/observability,
+# and it is removed before the branch is merged into main. It checks out the harness from the
+# observability-benchmark-results branch and runs its harness/gate.sh, which holds everything about how
+# we measure and report (see that branch's README):
+#   push to feature/observability:  base = main,           candidate = the pushed commit
+#   pull request into it:           base = the PR's base,   candidate = the PR's head
+#   manual run:                     base and candidate as given
+# Push runs, and manual runs comparing main with feature/observability, also store their results on the
+# results branch; pull request runs and other manual runs keep only the summary and the artifact.
+name: Observability benchmark
+
+on:
+  push:
+    branches:
+      - feature/observability
+  pull_request:
+    branches:
+      - feature/observability
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Base: branch, tag or commit'
+        required: false
+        default: 'main'
+      candidate:
+        description: 'Candidate: branch, tag or commit'
+        required: false
+        default: 'feature/observability'
+      forks:
+        description: 'Rounds: forks per side and benchmark'
+        required: false
+        default: '15'
+
+permissions:
+  # storing runs write their results to the observability-benchmark-results branch
+  contents: write
+
+jobs:
+
+  compare:
+    name: Benchmark gate, base and candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Choose base and candidate
+        id: sides
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          INPUT_BASE: ${{ inputs.base }}
+          INPUT_CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          case "$EVENT" in
+            push)
+              echo "base=main"                   >> "$GITHUB_OUTPUT"
+              echo "baseName=main"               >> "$GITHUB_OUTPUT"
+              echo "cand=$GITHUB_SHA"            >> "$GITHUB_OUTPUT"
+              echo "candName=$GITHUB_REF_NAME"   >> "$GITHUB_OUTPUT"
+              echo "candRepo=$GITHUB_REPOSITORY" >> "$GITHUB_OUTPUT" ;;
+            pull_request)
+              echo "base=$PR_BASE_SHA"           >> "$GITHUB_OUTPUT"
+              echo "baseName=$PR_BASE_REF"       >> "$GITHUB_OUTPUT"
+              echo "cand=$PR_HEAD_SHA"           >> "$GITHUB_OUTPUT"
+              echo "candName=$PR_HEAD_REF"       >> "$GITHUB_OUTPUT"
+              echo "candRepo=$PR_HEAD_REPO"      >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "base=$INPUT_BASE"            >> "$GITHUB_OUTPUT"
+              echo "baseName=$INPUT_BASE"        >> "$GITHUB_OUTPUT"
+              echo "cand=$INPUT_CANDIDATE"       >> "$GITHUB_OUTPUT"
+              echo "candName=$INPUT_CANDIDATE"   >> "$GITHUB_OUTPUT"
+              echo "candRepo=$GITHUB_REPOSITORY" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Check out the harness
+        uses: actions/checkout@v4
+        with:
+          # the benchmarks, the settings and the scripts live with their results
+          ref: observability-benchmark-results
+          path: harness
+      - name: Check out the base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.sides.outputs.base }}
+          path: base
+      - name: Check out the candidate
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.sides.outputs.candRepo }}
+          ref: ${{ steps.sides.outputs.cand }}
+          path: cand
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          java-version: 8
+          distribution: temurin
+          cache: maven
+          cache-dependency-path: '*/pom.xml'
+      - name: Run the benchmark gate
+        env:
+          BASE_NAME: ${{ steps.sides.outputs.baseName }}
+          CAND_NAME: ${{ steps.sides.outputs.candName }}
+          FORKS: ${{ inputs.forks || '15' }}
+        run: bash harness/harness/gate.sh
+      - name: Keep the raw results
+        # also when the gate fails, to see why
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: observability-benchmark-${{ github.run_id }}
+          path: results/
+      - name: Store the results on the results branch
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.base == 'main' && inputs.candidate == 'feature/observability') }}
+        uses: benchmark-action/github-action-benchmark@v1
+        with:
+          name: 'CommandPathBenchmark'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          tool: 'customSmallerIsBetter'
+          auto-push: true
+          # clone the results branch into the action's own folder: the job's top folder is not a checkout
+          gh-repository: 'github.com/redis/lettuce'
+          gh-pages-branch: 'observability-benchmark-results'
+          benchmark-data-dir-path: '.'
+          output-file-path: chart-data.json
+          fail-on-alert: false
