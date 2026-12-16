@@ -7,118 +7,169 @@
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; margin: 2rem auto; max-width: 1000px; color: #24292f; padding: 0 1rem; }
     h1 { font-size: 1.5rem; margin-bottom: .25rem; }
-    p.note { color: #57606a; margin-top: 0; }
-    section { margin: 2.5rem 0; }
-    h2 { font-size: 1.1rem; margin-bottom: .25rem; }
-    p.help { color: #57606a; font-size: .9rem; margin: 0 0 .75rem; }
+    h2 { font-size: 1.2rem; margin: 2.5rem 0 .25rem; border-bottom: 1px solid #d0d7de; padding-bottom: .25rem; }
+    h3 { font-size: 1rem; margin: 1.5rem 0 .25rem; }
+    p.note, p.help { color: #57606a; margin: 0 0 .75rem; }
+    p.help { font-size: .9rem; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: .5rem 0 1rem; }
+    th, td { border: 1px solid #d0d7de; padding: .35rem .6rem; text-align: left; vertical-align: top; }
+    th { background: #f6f8fa; }
+    td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .bad { color: #cf222e; font-weight: 600; }
+    .ok { color: #1a7f37; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    .grid > div { min-width: 0; position: relative; }  /* lets each chart shrink to its column */
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <h1>CommandPathBenchmark.asyncGet: main vs feature/observability</h1>
   <p class="note" id="meta"></p>
 
-  <section>
-    <h2>Feature compared to main</h2>
-    <p class="help">Per run: feature time ÷ main time − 1, both measured in the same job on the same machine, so the machine's speed cancels out. Around 0% means no cost; same-code runs have stayed within about ±4%. Dashed: the ±5% band; above +5% is a regression to look at.</p>
-    <canvas id="diff" height="110"></canvas>
-  </section>
+  <h2>Latest run</h2>
+  <p class="help" id="latest-meta"></p>
+  <table id="verdicts">
+    <thead><tr><th>comparison</th><th>time difference</th><th>95% interval</th><th>time verdict</th><th>extra bytes</th><th>bytes verdict</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="grid">
+    <div><h3>Time per operation</h3><canvas id="latest-time" height="150"></canvas></div>
+    <div><h3>Bytes per operation</h3><canvas id="latest-bytes" height="150"></canvas></div>
+  </div>
 
-  <section>
-    <h2>Time per operation</h2>
-    <p class="help">Both lines move together when a run lands on a faster or slower machine; a gap between them is a real difference.</p>
-    <canvas id="time" height="110"></canvas>
-  </section>
-
-  <section>
-    <h2>Bytes allocated per operation</h2>
-    <p class="help">Exact in every fork; any step is a real change. Dashed: the limit, main's bytes plus 0 (with observability off, the feature may not allocate anything extra).</p>
-    <canvas id="bytes" height="110"></canvas>
-  </section>
+  <h2>History</h2>
+  <p class="help">One point per run and side. All lines move up and down together with the machine each run lands on; only the gaps between the lines matter. The table above gives the gaps of the latest run with their range and verdict.</p>
+  <h3>Time per operation</h3>
+  <canvas id="history-time" height="110"></canvas>
+  <h3>Bytes per operation</h3>
+  <canvas id="history-bytes" height="110"></canvas>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.2/dist/Chart.min.js"></script>
   <script src="data.js"></script>
   <script>
     (function () {
-      const entries = (window.BENCHMARK_DATA.entries.CommandPathBenchmark || []);
-      const find = (entry, suffix) => entry.benches.find(b => b.name.endsWith(suffix));
-      const runs = entries.map(e => ({
-        commit: e.commit,
-        date: new Date(e.commit.timestamp || e.date),
-        timeMain: find(e, 'time (main)'),
-        timeFeature: find(e, 'time (feature)'),
-        bytesMain: find(e, 'allocation (main)'),
-        bytesFeature: find(e, 'allocation (feature)')
-      })).filter(r => r.timeMain && r.timeFeature);
+      Chart.defaults.global.animation.duration = 0;  // draw at once: the value labels sit at the bars' final ends
+      const PREFIX = 'CommandPathBenchmark.asyncGet ';
+      const entries = window.BENCHMARK_DATA.entries.CommandPathBenchmark || [];
+      const colors = { main: '#0969da', feature: '#cf222e', other: ['#8250df', '#bf8700', '#1a7f37', '#953800'], limit: '#8c959f', interval: 'rgba(207, 34, 46, 0.25)' };
 
-      document.getElementById('meta').textContent = runs.length + ' runs. Last update: '
+      // ---- reading one run -------------------------------------------------------------------------------------
+      function bench(entry, name) { return entry.benches.find(b => b.name === PREFIX + name); }
+      function field(text, key) { const m = (text || '').match(new RegExp('^' + key + ': (.*)$', 'm')); return m ? m[1] : null; }
+
+      // the sides of a run: main OFF, feature OFF, then feature with each other setting
+      function sides(entry) {
+        const result = [];
+        if (bench(entry, 'time (main)')) { result.push({ label: 'main OFF', time: bench(entry, 'time (main)'), bytes: bench(entry, 'allocation (main)') }); }
+        if (bench(entry, 'time (feature)')) { result.push({ label: 'feature OFF', time: bench(entry, 'time (feature)'), bytes: bench(entry, 'allocation (feature)') }); }
+        entry.benches.forEach(b => {
+          const m = b.name.match(/time \(feature, (\w+)\)$/);
+          if (m) { result.push({ label: 'feature ' + m[1], time: b, bytes: bench(entry, 'allocation (feature, ' + m[1] + ')') }); }
+        });
+        return result;
+      }
+
+      // the comparisons of a run; runs from before the stored comparisons get the difference of the means, without interval or verdict
+      function comparisons(entry) {
+        const all = sides(entry), off = all.find(s => s.label === 'feature OFF'), main = all.find(s => s.label === 'main OFF');
+        const pairs = [];
+        if (main && off) { pairs.push({ name: 'engine cost', title: 'Engine cost: main OFF vs feature OFF', base: main, cand: off }); }
+        all.filter(s => s.label.startsWith('feature ') && s !== off).forEach(s => {
+          const setting = s.label.slice('feature '.length);
+          pairs.push({ name: 'cost of ' + setting, title: 'Cost of ' + setting + ': feature OFF vs feature ' + setting, base: off, cand: s });
+        });
+        return pairs.map(p => {
+          const stored = bench(entry, p.name);
+          const range = stored && stored.range ? stored.range.split('..').map(Number) : null;
+          const timeLimit = field(stored && stored.extra, 'time limit'), bytesLimit = field(stored && stored.extra, 'bytes limit');
+          return {
+            name: p.name, title: p.title,
+            percent: ((stored ? stored.value : p.cand.time.value / p.base.time.value) - 1) * 100,
+            low: range ? (range[0] - 1) * 100 : null, high: range ? (range[1] - 1) * 100 : null,
+            extraBytes: p.cand.bytes && p.base.bytes ? Math.round(p.cand.bytes.value) - Math.round(p.base.bytes.value) : null,
+            timeVerdict: field(stored && stored.extra, 'time verdict'), bytesVerdict: field(stored && stored.extra, 'bytes verdict'),
+            timeLimit: timeLimit ? parseFloat(timeLimit) : null, bytesLimit: bytesLimit ? parseInt(bytesLimit, 10) : null
+          };
+        });
+      }
+
+      const round1 = v => Math.round(v * 10) / 10;
+      const signed = (v, unit) => v == null ? '–' : (v > 0 ? '+' : '') + round1(v) + unit;
+      const short = entry => entry.commit.id.slice(0, 7);
+
+      document.getElementById('meta').textContent = entries.length + ' runs. Last update: '
         + new Date(window.BENCHMARK_DATA.lastUpdate).toLocaleString() + '. Click a point to open its commit.';
 
-      const labels = runs.map(r => r.commit.id.slice(0, 7));
-      const main = '#0969da', feature = '#cf222e', limitColor = '#8c959f';
+      // ---- latest run: verdict table and bars ------------------------------------------------------------------
+      const latest = entries[entries.length - 1];
+      document.getElementById('latest-meta').textContent = 'Commit ' + latest.commit.id.slice(0, 9) + ', '
+        + new Date(latest.commit.timestamp || latest.date).toLocaleString() + '. '
+        + (field(latest.benches[0].extra, 'forks') || '') + ', ' + (field(latest.benches[0].extra, 'cpu') || '') + '.';
 
-      // the boundaries the feature should stay within, drawn as dashed lines
-      const TIME_LIMIT_PERCENT = 5;  // feature at most 5% slower than main (same-code runs stay within about ±4%)
-      const EXTRA_BYTES_LIMIT = 0;   // the spec's budget with observability off: no extra bytes per command
+      const verdictClass = v => !v ? '' : (v.startsWith('regression') ? 'bad' : (v.startsWith('no change') || v.startsWith('no relevant') ? 'ok' : ''));
+      const tbody = document.querySelector('#verdicts tbody');
+      comparisons(latest).forEach(c => {
+        const row = document.createElement('tr');
+        row.innerHTML = '<td>' + c.title + '</td>'
+          + '<td class="num">' + signed(c.percent, '%') + '</td>'
+          + '<td class="num">' + (c.low == null ? '–' : signed(c.low, '%') + ' to ' + signed(c.high, '%')) + '</td>'
+          + '<td class="' + verdictClass(c.timeVerdict) + '">' + (c.timeVerdict || '–') + '</td>'
+          + '<td class="num">' + signed(c.extraBytes, ' B') + '</td>'
+          + '<td class="' + verdictClass(c.bytesVerdict) + '">' + (c.bytesVerdict || '–') + '</td>';
+        tbody.appendChild(row);
+      });
 
-      function chart(id, unit, datasets, ticks) {
+      // writes each bar's value at its end, so a small bar next to a big one can still be read
+      const valueLabels = {
+        afterDatasetsDraw: chart => {
+          const ctx = chart.ctx;
+          ctx.save(); ctx.fillStyle = '#24292f'; ctx.font = '12px sans-serif'; ctx.textBaseline = 'middle';
+          chart.data.datasets.forEach((ds, i) => chart.getDatasetMeta(i).data.forEach((bar, j) => {
+            ctx.fillText(Math.round(ds.data[j]) + ' ' + ds.unit, bar._model.x + 4, bar._model.y);
+          }));
+          ctx.restore();
+        }
+      };
+      function sideColor(label, i) { return label === 'main OFF' ? colors.main : (label === 'feature OFF' ? colors.feature : colors.other[(i - 2) % colors.other.length]); }
+      function bars(id, unit, values) {
+        const all = sides(latest);
+        new Chart(document.getElementById(id), {
+          type: 'horizontalBar',
+          data: { labels: all.map(s => s.label), datasets: [{ data: values(all), unit: unit, backgroundColor: all.map((s, i) => sideColor(s.label, i)) }] },
+          options: { legend: { display: false }, layout: { padding: { right: 70 } },
+            scales: { xAxes: [{ ticks: { beginAtZero: true }, scaleLabel: { display: true, labelString: unit } }] },
+            tooltips: { callbacks: { label: item => round1(item.xLabel) + ' ' + unit } } },
+          plugins: [valueLabels]
+        });
+      }
+      bars('latest-time', 'ns/op', all => all.map(s => s.time.value));
+      bars('latest-bytes', 'B/op', all => all.map(s => s.bytes ? s.bytes.value : null));
+
+      // ---- history: one line per side ---------------------------------------------------------------------
+      const labels = entries.map(short);
+      const sideLabels = [];
+      entries.forEach(e => sides(e).forEach(side => { if (!sideLabels.includes(side.label)) { sideLabels.push(side.label); } }));
+      function history(id, unit, pick) {
+        const datasets = sideLabels.map((label, i) => {
+          const points = entries.map(e => sides(e).find(side => side.label === label));
+          return { label: label, data: points.map(side => side && pick(side) ? pick(side).value : null), source: points.map(side => side && pick(side)),
+            borderColor: sideColor(label, i), backgroundColor: sideColor(label, i), fill: false, lineTension: 0 };
+        });
         new Chart(document.getElementById(id), {
           type: 'line',
           data: { labels: labels, datasets: datasets },
           options: {
-            scales: {
-              xAxes: [{ scaleLabel: { display: true, labelString: 'commit' } }],
-              yAxes: [{ scaleLabel: { display: true, labelString: unit }, ticks: ticks }]
-            },
-            tooltips: {
-              mode: 'index', intersect: false,
-              filter: item => !datasets[item.datasetIndex].limit,
-              callbacks: {
-                title: items => { const r = runs[items[0].index]; return r.commit.id.slice(0, 9) + '  ' + r.date.toLocaleString(); },
-                label: item => {
-                  const ds = datasets[item.datasetIndex];
-                  return ds.label + ': ' + (Math.round(item.yLabel * 10) / 10) + ' ' + unit;
-                },
-                footer: items => {
-                  const ds = datasets[items[items.length - 1].datasetIndex];
-                  const src = ds.source && ds.source[items[0].index];
-                  return src && src.extra ? '\n' + src.extra : '';
-                }
-              }
-            },
-            onClick: (event, elements) => {
-              if (elements.length > 0) { window.open(runs[elements[0]._index].commit.url, '_blank'); }
-            }
+            scales: { xAxes: [{ scaleLabel: { display: true, labelString: 'commit' } }],
+              yAxes: [{ scaleLabel: { display: true, labelString: unit }, ticks: { beginAtZero: true } }] },
+            tooltips: { mode: 'index', intersect: false,
+              callbacks: { title: items => entries[items[0].index].commit.id.slice(0, 9) + '  ' + new Date(entries[items[0].index].commit.timestamp || entries[items[0].index].date).toLocaleString(),
+                label: item => datasets[item.datasetIndex].label + ': ' + Math.round(item.yLabel) + ' ' + unit } },
+            onClick: (event, elements) => { if (elements.length > 0) { window.open(entries[elements[0]._index].commit.url, '_blank'); } }
           }
         });
       }
-
-      function line(label, color, values, source) {
-        return { label: label, data: values, borderColor: color, backgroundColor: color, fill: false, lineTension: 0, source: source };
-      }
-
-      function limit(label, values) {
-        return { label: label, data: values, borderColor: limitColor, backgroundColor: limitColor, borderDash: [6, 4],
-          borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0, fill: false, lineTension: 0, limit: true };
-      }
-
-      chart('diff', '%', [line('feature vs main', feature,
-        runs.map(r => (r.timeFeature.value / r.timeMain.value - 1) * 100), runs.map(r => r.timeFeature)),
-        limit('limit: +' + TIME_LIMIT_PERCENT + '%', runs.map(() => TIME_LIMIT_PERCENT)),
-        limit('noise: −' + TIME_LIMIT_PERCENT + '%', runs.map(() => -TIME_LIMIT_PERCENT))],
-        // a fixed ±10% range, so noise of a few percent looks as small as it is
-        { suggestedMin: -10, suggestedMax: 10 });
-
-      chart('time', 'ns/op', [
-        line('main', main, runs.map(r => r.timeMain.value), runs.map(r => r.timeMain)),
-        line('feature/observability', feature, runs.map(r => r.timeFeature.value), runs.map(r => r.timeFeature))
-      ], { beginAtZero: true });
-
-      chart('bytes', 'B/op', [
-        // whole bytes: the measured values carry a few thousandths of a byte of profiler noise
-        line('main', main, runs.map(r => r.bytesMain && Math.round(r.bytesMain.value)), runs.map(r => r.bytesMain)),
-        line('feature/observability', feature, runs.map(r => r.bytesFeature && Math.round(r.bytesFeature.value)), runs.map(r => r.bytesFeature)),
-        limit('limit: main + ' + EXTRA_BYTES_LIMIT + ' B', runs.map(r => r.bytesMain && Math.round(r.bytesMain.value) + EXTRA_BYTES_LIMIT))
-      ], { beginAtZero: true });
+      history('history-time', 'ns/op', side => side.time);
+      history('history-bytes', 'B/op', side => side.bytes);
     })();
   </script>
 </body>
