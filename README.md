@@ -2,7 +2,8 @@
 
 This branch holds the benchmark gate for `feature/observability`: the harness (`harness/`), the
 results (`data.js`) and the page that shows them (`charts.html`). The feature branch keeps only the
-trigger, `.github/workflows/observability-benchmark.yml`, which checks out this branch's harness.
+trigger, `.github/workflows/observability-benchmark.yml`, which checks out this branch and runs
+`harness/gate.sh`.
 
 ## What we measure
 
@@ -71,10 +72,11 @@ reliable the result. Bytes are exact, so they are compared directly.
 | `harness/LocalhostCommandBenchmark.java`, `harness/LocalhostRedis.java` | the localhost benchmark and its stand-in Redis |
 | `harness/Setting.java` | the settings both benchmarks run with; built by main and the feature, so main's API only |
 | `harness/candidate/` | optional: files that replace their copies in the feature tree only, for settings main cannot build |
+| `harness/gate.sh` | the whole gate the workflow calls: machine, build, settings, rounds, summary |
 | `harness/run-sides.sh` | runs every side, round by round, in rotated order |
 | `harness/summary.py` | turns the result files into the run's summary and the chart data |
 | `charts.html` | the page: latest run (verdicts, bars) and history per benchmark |
 | `data.js` | every stored run, written by the workflow's store step |
 
 Push runs on `feature/observability`, and manual runs of main against it, store a point here. Pull
-request runs show their summary in the run only. Each point records the harness commit it ran with.
+request runs show their summary in the run only. Each point records the harness version it ran with: the ID of the `harness/` folder's content.

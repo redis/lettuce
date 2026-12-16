@@ -38,7 +38,7 @@
         { prefix: 'LocalhostCommandBenchmark.syncGet ', title: 'Through localhost: a whole command' }
       ];
       const entries = window.BENCHMARK_DATA.entries.CommandPathBenchmark || [];
-      const colors = { main: '#0969da', feature: '#cf222e', other: ['#8250df', '#bf8700', '#1a7f37', '#953800'], limit: '#8c959f', interval: 'rgba(207, 34, 46, 0.25)' };
+      const colors = { main: '#0969da', feature: '#cf222e', other: ['#8250df', '#bf8700', '#1a7f37', '#953800'] };
 
       // ---- reading one run -------------------------------------------------------------------------------------
       function bench(entry, name, prefix) { return entry.benches.find(b => b.name === prefix + name); }
@@ -68,14 +68,12 @@
         return pairs.map(p => {
           const stored = bench(entry, p.name, prefix);
           const range = stored && stored.range ? stored.range.split('..').map(Number) : null;
-          const timeLimit = field(stored && stored.extra, 'time limit'), bytesLimit = field(stored && stored.extra, 'bytes limit');
           return {
             name: p.name, title: p.title,
             percent: ((stored ? stored.value : p.cand.time.value / p.base.time.value) - 1) * 100,
             low: range ? (range[0] - 1) * 100 : null, high: range ? (range[1] - 1) * 100 : null,
             extraBytes: p.cand.bytes && p.base.bytes ? Math.round(p.cand.bytes.value) - Math.round(p.base.bytes.value) : null,
-            timeVerdict: field(stored && stored.extra, 'time verdict'), bytesVerdict: field(stored && stored.extra, 'bytes verdict'),
-            timeLimit: timeLimit ? parseFloat(timeLimit) : null, bytesLimit: bytesLimit ? parseInt(bytesLimit, 10) : null
+            timeVerdict: field(stored && stored.extra, 'time verdict'), bytesVerdict: field(stored && stored.extra, 'bytes verdict')
           };
         });
       }
@@ -155,7 +153,7 @@
         function history(id, unit, pick) {
           const datasets = sideLabels.map((label, i) => {
             const points = entries.map(e => sides(e, prefix).find(side => side.label === label));
-            return { label: label, data: points.map(side => side && pick(side) ? pick(side).value : null), source: points.map(side => side && pick(side)),
+            return { label: label, data: points.map(side => side && pick(side) ? pick(side).value : null),
               borderColor: sideColor(label, i), backgroundColor: sideColor(label, i), fill: false, lineTension: 0 };
           });
           new Chart(section.querySelector('.' + id), {

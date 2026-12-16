@@ -83,12 +83,12 @@ def signed(value, digits=1):
     return ('+' if value > 0 else '') + ('%.*f' % (digits, value))
 
 
-def compare(name, base_label, base, cand_label, cand, budget):
+def compare(name, base_label, base, cand_label, cand, limits):
     base_time, cand_time = [t for t, _ in base], [t for t, _ in cand]
     base_bytes, cand_bytes = round(statistics.mean(b for _, b in base)), round(statistics.mean(b for _, b in cand))
     estimate = (statistics.mean(cand_time) / statistics.mean(base_time) - 1) * 100
     low, high = interval(base_time, cand_time)
-    time_limit, bytes_limit = budget if budget else (None, None)
+    time_limit, bytes_limit = limits if limits else (None, None)
     record = {'name': name, 'ratio': 1 + estimate / 100, 'low': 1 + low / 100, 'high': 1 + high / 100,
               'extra_bytes': cand_bytes - base_bytes, 'time_limit': time_limit, 'bytes_limit': bytes_limit,
               'time_verdict': time_verdict(estimate, low, high, time_limit),
@@ -119,12 +119,12 @@ def series(name, unit, forks, index, sha, machine, versus):
 
 def comparison_series(benchmark, record, machine):
     """One point per comparison: the time ratio (candidate / base, so never 0 or negative), its interval as the
-    range, and the verdict, the extra bytes and the budget as text the charts page reads."""
+    range, and the verdict, the extra bytes and the limits as text the charts page reads."""
     limits = ['time limit: %g%%' % record['time_limit']] if record['time_limit'] is not None else []
     limits += ['bytes limit: %d B' % record['bytes_limit']] if record['bytes_limit'] is not None else []
-    budget = '\n'.join(limits) or 'no limit'
+    limit_text = '\n'.join(limits) or 'no limit'
     extra = 'time verdict: %s\nextra bytes: %s B/op\nbytes verdict: %s\n%s\n%s' % (
-        record['time_verdict'], signed(record['extra_bytes'], 0), record['bytes_verdict'], budget, machine)
+        record['time_verdict'], signed(record['extra_bytes'], 0), record['bytes_verdict'], limit_text, machine)
     return {'name': '%s %s' % (benchmark, record['name'][0].lower() + record['name'][1:]), 'value': record['ratio'],
             'unit': 'ratio', 'range': '%.4f..%.4f' % (record['low'], record['high']), 'extra': extra}
 
