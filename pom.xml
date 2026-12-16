@@ -68,7 +68,7 @@
         <kotlin.version>2.4.21</kotlin.version>
         <kotlinx-coroutines.version>1.11.0</kotlinx-coroutines.version>
         <latencyutils.version>2.0.3</latencyutils.version>
-        <log4j2-version>2.24.0</log4j2-version>
+        <log4j2-version>2.26.1</log4j2-version>
         <micrometer.version>1.14.2</micrometer.version>
         <micrometer-tracing.version>1.2.4</micrometer-tracing.version>
         <mockito.version>4.9.0</mockito.version>
