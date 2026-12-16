@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,7 @@ import io.lettuce.core.codec.StringCodec;
 import io.lettuce.core.event.jfr.EventRecorder;
 import io.lettuce.core.internal.Exceptions;
 import io.lettuce.core.internal.Futures;
+import io.lettuce.core.internal.HostAndPort;
 import io.lettuce.core.internal.LettuceAssert;
 import io.lettuce.core.internal.LettuceLists;
 import io.lettuce.core.json.JsonParser;
@@ -66,6 +68,8 @@ import io.lettuce.core.protocol.CommandHandler;
 import io.lettuce.core.protocol.DefaultEndpoint;
 import io.lettuce.core.protocol.MaintenanceAwareComponent;
 import io.lettuce.core.protocol.MaintenanceEventDispatcher;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotMigration;
+import io.lettuce.core.protocol.MaintenanceNotification.SlotRange;
 import io.lettuce.core.protocol.MaintenanceNotification.SlotsMigrated;
 import io.lettuce.core.protocol.PushHandler;
 import io.lettuce.core.pubsub.PubSubCommandHandler;
@@ -987,38 +991,140 @@ public class RedisClusterClient extends AbstractRedisClient {
                     .whenComplete((unused, throwable) -> event.record());
         }
 
-        return loadPartitionsAsync().thenAccept(loadedPartitions -> {
-
-            ClusterTopologyChangedEvent topologyChangedEvent = null;
-
-            if (TopologyComparators.isChanged(getPartitions(), loadedPartitions)) {
-
-                logger.debug("Using a new cluster topology");
-
-                List<RedisClusterNode> before = new ArrayList<>(getPartitions());
-                List<RedisClusterNode> after = new ArrayList<>(loadedPartitions);
-
-                topologyChangedEvent = new ClusterTopologyChangedEvent(before, after);
-            }
-
-            this.partitions.reload(loadedPartitions.getPartitions());
-            updatePartitionsInConnections();
-
-            if (topologyChangedEvent != null) {
-                getResources().eventBus().publish(topologyChangedEvent);
-            }
-        }).whenComplete((unused, throwable) -> event.record());
+        return loadPartitionsAsync().thenAccept(this::usePartitions).whenComplete((unused, throwable) -> event.record());
     }
 
     /**
-     * Update the cluster topology for the slot migrations of {@code SMIGRATED} notifications by refreshing it from the regular
-     * refresh sources. Run through {@link ClusterTopologyRefreshScheduler#requestTopologyUpdate}.
+     * Make the given topology the current one: update the cluster connections and publish a {@link ClusterTopologyChangedEvent}
+     * if it differs from the current topology.
+     */
+    private void usePartitions(Partitions loadedPartitions) {
+
+        ClusterTopologyChangedEvent topologyChangedEvent = null;
+
+        if (TopologyComparators.isChanged(getPartitions(), loadedPartitions)) {
+
+            logger.debug("Using a new cluster topology");
+
+            List<RedisClusterNode> before = new ArrayList<>(getPartitions());
+            List<RedisClusterNode> after = new ArrayList<>(loadedPartitions);
+
+            topologyChangedEvent = new ClusterTopologyChangedEvent(before, after);
+        }
+
+        this.partitions.reload(loadedPartitions.getPartitions());
+        updatePartitionsInConnections();
+
+        if (topologyChangedEvent != null) {
+            getResources().eventBus().publish(topologyChangedEvent);
+        }
+    }
+
+    /**
+     * Update the cluster topology for the slot migrations of {@code SMIGRATED} notifications. Slots that moved between known
+     * upstream nodes are moved without a topology refresh. Otherwise nothing is moved and the topology is refreshed from the
+     * regular refresh sources. Run through {@link ClusterTopologyRefreshScheduler#requestTopologyUpdate}.
      *
      * @param events the notifications in the order of their sequence ids, not empty
-     * @return completes when the refresh ended
+     * @return completes when the topology was updated or the refresh ended
      */
     CompletionStage<Void> applyTopologyUpdate(List<SlotsMigrated> events) {
+
+        if (applySlotMigrations(events)) {
+            return CompletableFuture.completedFuture(null);
+        }
+
         return refreshPartitionsAsync();
+    }
+
+    /**
+     * Move the migrated slots to their destinations without a topology refresh. The slots are moved in a copy of the topology
+     * that is then applied like a refreshed topology. Nothing is changed unless every destination is a known upstream node and
+     * every listed slot is owned by its source or already by its destination. Nodes are neither added nor removed.
+     *
+     * @param events the notifications in the order of their sequence ids
+     * @return {@code true} if the topology now reflects all migrations
+     */
+    private boolean applySlotMigrations(List<SlotsMigrated> events) {
+
+        Partitions current = this.partitions;
+        Partitions updated = current.clone();
+
+        if (!moveSlots(updated, events)) {
+            return false;
+        }
+
+        if (TopologyComparators.isChanged(current, updated)) {
+            usePartitions(updated);
+            logger.debug("Applied slot migrations {} to the cluster topology", events);
+        }
+
+        return true;
+    }
+
+    private static boolean moveSlots(Partitions partitions, List<SlotsMigrated> events) {
+
+        // upstream node of each slot, with the migrations seen so far applied
+        RedisClusterNode[] owners = new RedisClusterNode[SlotHash.SLOT_COUNT];
+        for (int slot = 0; slot < owners.length; slot++) {
+            owners[slot] = partitions.getMasterBySlot(slot);
+        }
+
+        // slots of the nodes that gave away or received a slot
+        Map<RedisClusterNode, List<Integer>> changed = new HashMap<>();
+
+        for (SlotsMigrated event : events) {
+
+            if (event.getMigrations().isEmpty()) {
+                return false;
+            }
+
+            for (SlotMigration migration : event.getMigrations()) {
+
+                HostAndPort to = migration.getDestination();
+                HostAndPort from = migration.getSource();
+                RedisClusterNode destination = partitions.getPartition(to.getHostText(), to.getPort());
+                RedisClusterNode source = partitions.getPartition(from.getHostText(), from.getPort());
+
+                if (destination == null || !destination.is(RedisClusterNode.NodeFlag.UPSTREAM)) {
+                    return false;
+                }
+
+                for (SlotRange range : migration.getSlots()) {
+                    for (int slot = range.getFrom(); slot <= range.getTo(); slot++) {
+
+                        RedisClusterNode owner = owners[slot];
+
+                        if (owner == destination) {
+                            continue;
+                        }
+
+                        if (owner == null || owner != source) {
+                            return false;
+                        }
+
+                        owners[slot] = destination;
+                        changed.put(source, new ArrayList<>());
+                        changed.put(destination, new ArrayList<>());
+                    }
+                }
+            }
+        }
+
+        if (changed.isEmpty()) {
+            return true;
+        }
+
+        for (int slot = 0; slot < owners.length; slot++) {
+            List<Integer> slots = changed.get(owners[slot]);
+            if (slots != null) {
+                slots.add(slot);
+            }
+        }
+
+        changed.forEach(RedisClusterNode::setSlots);
+        partitions.updateCache();
+        return true;
     }
 
     /**

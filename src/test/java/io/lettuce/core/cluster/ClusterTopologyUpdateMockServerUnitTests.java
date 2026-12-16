@@ -31,7 +31,7 @@ import io.lettuce.test.server.mock.ReplyGate;
 import io.lettuce.test.server.mock.Resp;
 
 /**
- * Tests the topology refresh a real {@link RedisClusterClient} runs on {@code SMIGRATED} against a {@link MockRedisCluster}.
+ * Tests the topology update a real {@link RedisClusterClient} runs on {@code SMIGRATED} against a {@link MockRedisCluster}.
  * Periodic refresh is off and adaptive refresh is on only where a test says so, so every other refresh counted here was caused
  * by a notification.
  */
@@ -82,40 +82,39 @@ class ClusterTopologyUpdateMockServerUnitTests {
     }
 
     @Test
-    void shouldRefreshOncePerSlotMigration() throws Exception {
+    void shouldMoveSlotsWithoutRefreshOnSlotMigration() throws Exception {
 
         connect(MaintNotificationsConfig.enabled(EndpointType.EXTERNAL_IP));
         String key = cluster.keyIn(firstSlot, lastSlot);
         assertThat(get(key)).isEqualTo("from-source");
         long refreshes = refreshes();
 
-        // a migration, reported by both nodes: one refresh
+        // a migration between two nodes the client knows, reported by both
         migrateSlots(1L, firstSlot, lastSlot);
 
         Wait.untilEquals(TARGET, () -> nodeServing(firstSlot)).waitOrTimeout();
-        assertThat(refreshes()).isEqualTo(refreshes + 1);
         assertThat(get(key)).isEqualTo("from-target");
+        assertThat(nodeServing(nextFirstSlot)).isEqualTo(SOURCE);
 
-        // the next migration: one more
+        // the next migration
         migrateSlots(2L, nextFirstSlot, nextLastSlot);
 
         Wait.untilEquals(TARGET, () -> nodeServing(nextFirstSlot)).waitOrTimeout();
-        assertThat(refreshes()).isEqualTo(refreshes + 2);
 
-        // a late copy of the first migration and a notification without a sequence id: none
+        // a late copy of the first migration and a notification without a sequence id
         cluster.node(SOURCE).push(slotsMigrated(1L, firstSlot, lastSlot));
         cluster.node(SOURCE).push(slotsMigrated(null, nextFirstSlot, nextLastSlot));
 
         Thread.sleep(QUIET_PERIOD.toMillis());
-        assertThat(refreshes()).isEqualTo(refreshes + 2);
+        assertThat(refreshes()).isEqualTo(refreshes);
     }
 
     /**
-     * A {@code SMIGRATED} that arrives while a topology refresh is still running is not dropped: its refresh runs after the
-     * running one.
+     * A {@code SMIGRATED} that arrives while a topology refresh is still running is not dropped: its slots are moved after the
+     * running refresh, which would otherwise overwrite the move with the topology it loaded.
      */
     @Test
-    void shouldRunUpdateRequestedDuringRefresh() throws Exception {
+    void shouldMoveSlotsAfterRunningRefresh() throws Exception {
 
         connect(MaintNotificationsConfig.enabled(EndpointType.EXTERNAL_IP), RefreshTrigger.MOVED_REDIRECT);
         MaintenanceNotificationRecorder notifications = MaintenanceNotificationRecorder.listen(connection);
@@ -130,13 +129,17 @@ class ClusterTopologyUpdateMockServerUnitTests {
         assertThat(get(key)).isEqualTo("from-target");
         Wait.untilEquals(refreshes + 1, this::refreshes).waitOrTimeout();
 
-        // a migration completes meanwhile: its refresh runs after the adaptive one
-        migrateSlots(1L, nextFirstSlot, nextLastSlot);
+        // a migration completes meanwhile; the nodes still report its slots on the source
+        cluster.node(SOURCE).push(slotsMigrated(1L, nextFirstSlot, nextLastSlot));
         notifications.await("SMIGRATED");
+        Thread.sleep(QUIET_PERIOD.toMillis());
+        assertThat(nodeServing(nextFirstSlot)).isEqualTo(SOURCE);
+
         refreshGate.open();
-        Wait.untilEquals(refreshes + 2, this::refreshes).waitOrTimeout();
 
         Wait.untilEquals(TARGET, () -> nodeServing(nextFirstSlot)).waitOrTimeout();
+        assertThat(nodeServing(firstSlot)).isEqualTo(TARGET);
+        assertThat(refreshes()).isEqualTo(refreshes + 1);
     }
 
     @Test
