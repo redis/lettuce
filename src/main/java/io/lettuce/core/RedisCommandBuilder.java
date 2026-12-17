@@ -3698,6 +3698,16 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         return createCommand(XGROUP, new StatusOutput<>(codec), args);
     }
 
+    Command<K, V, String> xgroupSetid(StreamOffset<K> offset, K group, long entriesRead) {
+        LettuceAssert.notNull(offset, "StreamOffset " + MUST_NOT_BE_NULL);
+        LettuceAssert.notNull(group, "Group " + MUST_NOT_BE_NULL);
+
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add("SETID").addKey(offset.getName()).addKey(group)
+                .add(offset.getOffset()).add(CommandKeyword.ENTRIESREAD).add(entriesRead);
+
+        return createCommand(XGROUP, new StatusOutput<>(codec), args);
+    }
+
     public Command<K, V, List<Object>> xinfoStream(K key) {
         notNullKey(key);
 

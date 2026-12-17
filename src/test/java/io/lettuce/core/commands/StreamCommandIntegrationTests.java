@@ -969,6 +969,21 @@ public class StreamCommandIntegrationTests extends TestSupport {
         assertThat(redis.xgroupSetid(StreamOffset.latest(key), "group")).isEqualTo("OK");
     }
 
+    @Test
+    @EnabledOnCommand("EVAL_RO") // Redis 7.0
+    void xgroupSetidWithEntriesRead() {
+
+        redis.xgroupCreate(StreamOffset.latest(key), "group", XGroupCreateArgs.Builder.mkstream());
+        redis.xadd(key, Collections.singletonMap("key", "value"));
+        redis.xadd(key, Collections.singletonMap("key", "value"));
+
+        assertThat(redis.xgroupSetid(StreamOffset.latest(key), "group", 2)).isEqualTo("OK");
+
+        List<List<Object>> group = (List) redis.xinfoGroups(key);
+
+        assertThat(group.get(0)).containsSequence("entries-read", 2L, "lag");
+    }
+
     // Idempotent Producer Tests
 
     @Test

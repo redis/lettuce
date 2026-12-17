@@ -884,8 +884,8 @@ class RedisCommandBuilderUnitTests {
 
     @Test
     void xackdelShouldRejectNullMessageIds() {
-        assertThatThrownBy(() -> sut.xackdel(STREAM_KEY, GROUP_NAME, (String[]) null))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("MessageIds must not be empty");
+        assertThatThrownBy(() -> sut.xackdel(STREAM_KEY, GROUP_NAME, null)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("MessageIds must not be empty");
     }
 
     @Test
@@ -1019,6 +1019,18 @@ class RedisCommandBuilderUnitTests {
     void xnackSingleMessageIdShouldRejectNullMessageId() {
         assertThatThrownBy(() -> sut.xnack(STREAM_KEY, GROUP_NAME, XNackMode.FAIL, (String) null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("MessageId must not be null");
+    }
+
+    @Test
+    void shouldCorrectlyConstructXGroupSetId() {
+        Command<String, String, String> command = sut.xgroupSetid(XReadArgs.StreamOffset.from(STREAM_KEY, MESSAGE_ID1),
+                GROUP_NAME, 100);
+        ByteBuf buf = Unpooled.directBuffer();
+        command.encode(buf);
+
+        assertThat(buf.toString(StandardCharsets.UTF_8)).isEqualTo("*7\r\n" + "$6\r\n" + "XGROUP\r\n" + "$5\r\n" + "SETID\r\n"
+                + "$11\r\n" + "test-stream\r\n" + "$10\r\n" + "test-group\r\n" + "$12\r\n" + "1234567890-0\r\n" + "$11\r\n"
+                + "ENTRIESREAD\r\n" + "$3\r\n" + "100\r\n");
     }
 
     @Test

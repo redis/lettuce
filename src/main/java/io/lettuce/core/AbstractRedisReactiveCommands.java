@@ -3587,6 +3587,11 @@ public abstract class AbstractRedisReactiveCommands<K, V>
     }
 
     @Override
+    public Mono<String> xgroupSetid(XReadArgs.StreamOffset<K> streamOffset, K group, long entriesRead) {
+        return createMono(() -> commandBuilder.xgroupSetid(streamOffset, group, entriesRead));
+    }
+
+    @Override
     public Flux<Object> xinfoStream(K key) {
         return createDissolvingFlux(() -> commandBuilder.xinfoStream(key));
     }

@@ -1,6 +1,7 @@
 package io.lettuce.core;
 
 import io.lettuce.core.protocol.CommandArgs;
+import io.lettuce.core.protocol.CommandKeyword;
 
 /**
  * Argument list builder for the Redis <a href="https://redis.io/commands/xgroup">XGROUP</a> CREATE command. Static import the
@@ -64,7 +65,7 @@ public class XGroupCreateArgs implements CompositeArgument {
     }
 
     /**
-     * Make a stream if it does not exists.
+     * Make a stream if it does not exist.
      *
      * @param mkstream whether to apply {@literal MKSTREAM}
      * @return {@code this}
@@ -96,7 +97,7 @@ public class XGroupCreateArgs implements CompositeArgument {
         }
 
         if (entriesRead != null) {
-            args.add("ENTRIESREAD").add(entriesRead);
+            args.add(CommandKeyword.ENTRIESREAD).add(entriesRead);
         }
     }
 

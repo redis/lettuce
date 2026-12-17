@@ -274,6 +274,17 @@ interface RedisStreamCoroutinesCommands<K : Any, V : Any> {
     suspend fun xgroupSetid(streamOffset: StreamOffset<K>, group: K): String?
 
     /**
+     * Set the current `group` id.
+     *
+     * @param streamOffset name of the stream containing the offset to set.
+     * @param group name of the consumer group.
+     * @param entriesRead number of read entries for lag tracking.
+     * @return simple-reply OK.
+     * @since 8.0
+     */
+    suspend fun xgroupSetid(streamOffset: StreamOffset<K>, group: K, entriesRead: Long): String?
+
+    /**
      * Retrieve information about the stream at `key`.
      *
      * @param key the stream key.
