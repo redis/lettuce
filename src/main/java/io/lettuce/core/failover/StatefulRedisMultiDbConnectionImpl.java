@@ -363,7 +363,7 @@ class StatefulRedisMultiDbConnectionImpl<C extends StatefulRedisConnection<K, V>
      * @return
      */
     private RedisDatabaseImpl<C> getNextHealthyDatabase(RedisDatabaseImpl<C> dbToExclude) {
-        return databases.values().stream().filter(RedisDatabaseImpl::isHealthy).filter(DatabasePredicates.isNot(dbToExclude))
+        return databases.values().stream().filter(DatabasePredicates.isNot(dbToExclude)).filter(RedisDatabaseImpl::isHealthy)
                 .max(DatabaseComparators.byWeight).orElse(null);
     }
 

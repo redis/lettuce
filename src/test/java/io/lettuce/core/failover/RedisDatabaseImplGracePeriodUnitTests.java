@@ -179,6 +179,77 @@ class RedisDatabaseImplGracePeriodUnitTests {
             assertThat(database.isInGracePeriod()).isTrue();
         }
 
+        @Test
+        @DisplayName("Should close open circuit breaker when grace period is disabled with zero duration")
+        void shouldCloseCircuitBreakerWhenGracePeriodIsZero() {
+            // Given: Circuit breaker is OPEN
+            circuitBreaker.transitionTo(CircuitBreaker.State.OPEN);
+            assertThat(circuitBreaker.getCurrentState()).isEqualTo(CircuitBreaker.State.OPEN);
+
+            // When: Start grace period with zero duration
+            database.startGracePeriod(Duration.ZERO);
+
+            // Then: Circuit breaker remains OPEN until grace period is checked
+            assertThat(circuitBreaker.getCurrentState()).isEqualTo(CircuitBreaker.State.OPEN);
+
+            // And: Checking health exits the expired grace period, closes the circuit breaker, and reports healthy
+            assertThat(database.isHealthy()).isTrue();
+            assertThat(circuitBreaker.getCurrentState()).isEqualTo(CircuitBreaker.State.CLOSED);
+        }
+
+        @Test
+        @DisplayName("Should remain unhealthy when health check is unhealthy even with zero grace period")
+        void shouldRemainUnhealthyWhenHealthCheckUnhealthyWithZeroGracePeriod() {
+            // Given: Circuit breaker is OPEN and health check is UNHEALTHY
+            when(healthCheck.getStatus()).thenReturn(HealthStatus.UNHEALTHY);
+            circuitBreaker.transitionTo(CircuitBreaker.State.OPEN);
+
+            // When: Start grace period with zero duration
+            database.startGracePeriod(Duration.ZERO);
+
+            // Then: Circuit breaker closes, but database stays unhealthy until health check recovers
+            assertThat(database.isHealthy()).isFalse();
+            assertThat(circuitBreaker.getCurrentState()).isEqualTo(CircuitBreaker.State.CLOSED);
+
+            // When: Health check recovers
+            when(healthCheck.getStatus()).thenReturn(HealthStatus.HEALTHY);
+
+            // Then: Database becomes healthy
+            assertThat(database.isHealthy()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Should close open circuit breaker when grace period is negative")
+        void shouldCloseCircuitBreakerWhenGracePeriodIsNegative() {
+            // Given: Circuit breaker is OPEN
+            circuitBreaker.transitionTo(CircuitBreaker.State.OPEN);
+
+            // When: Start grace period with negative duration
+            database.startGracePeriod(Duration.ofMillis(-1000L));
+
+            // Then: Not in grace period, circuit breaker closes, and database is healthy
+            assertThat(database.isInGracePeriod()).isFalse();
+            assertThat(circuitBreaker.getCurrentState()).isEqualTo(CircuitBreaker.State.CLOSED);
+            assertThat(database.isHealthy()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Should override active grace period when restarted with zero duration")
+        void shouldOverrideActiveGracePeriodWithZeroDuration() {
+            // Given: Database is in an active grace period with an open circuit breaker
+            circuitBreaker.transitionTo(CircuitBreaker.State.OPEN);
+            database.startGracePeriod(Durations.TEN_SECONDS);
+            assertThat(database.isInGracePeriod()).isTrue();
+
+            // When: Restart grace period with zero duration
+            database.startGracePeriod(Duration.ZERO);
+
+            // Then: Grace period ends immediately and circuit breaker closes
+            assertThat(database.isInGracePeriod()).isFalse();
+            assertThat(circuitBreaker.getCurrentState()).isEqualTo(CircuitBreaker.State.CLOSED);
+            assertThat(database.isHealthy()).isTrue();
+        }
+
     }
 
     @Nested
