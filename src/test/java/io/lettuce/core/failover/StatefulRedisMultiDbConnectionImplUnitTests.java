@@ -35,6 +35,7 @@ import io.lettuce.core.api.reactive.RedisReactiveCommands;
 import io.lettuce.core.api.push.PushListener;
 import io.lettuce.core.codec.RedisCodec;
 import io.lettuce.core.codec.StringCodec;
+import io.lettuce.core.failover.api.CircuitBreakerConfig;
 import io.lettuce.core.failover.api.CircuitBreakerStateChangeEvent;
 import io.lettuce.core.failover.api.CircuitBreakerStateListener;
 import io.lettuce.core.failover.api.DatabaseConfig;
@@ -681,6 +682,42 @@ class StatefulRedisMultiDbConnectionImplUnitTests {
             assertThat(event.getFromDb()).isEqualTo(uri1);
             assertThat(event.getToDb()).isEqualTo(uri2); // Should failover to second highest weight
             assertThat(event.getSource()).isSameAs(connection);
+        }
+
+        @Test
+        @DisplayName("Should recover database after circuit breaker failover when grace period is zero")
+        void shouldRecoverDatabaseAfterCircuitBreakerFailoverWhenGracePeriodIsZero() {
+            CircuitBreakerImpl realCb1 = new CircuitBreakerImpl(CircuitBreakerConfig.DEFAULT);
+            CircuitBreakerImpl realCb2 = new CircuitBreakerImpl(CircuitBreakerConfig.DEFAULT);
+
+            RedisDatabaseImpl<StatefulRedisConnection<String, String>> realDb1 = new RedisDatabaseImpl<>(
+                    DatabaseConfig.builder(uri1).weight(1.0f).build(), connection1, endpoint1, realCb1, healthCheck1);
+            RedisDatabaseImpl<StatefulRedisConnection<String, String>> realDb2 = new RedisDatabaseImpl<>(
+                    DatabaseConfig.builder(uri2).weight(0.5f).build(), connection2, endpoint2, realCb2, healthCheck2);
+
+            Map<RedisURI, RedisDatabaseImpl<StatefulRedisConnection<String, String>>> twoDbs = new ConcurrentHashMap<>();
+            twoDbs.put(uri1, realDb1);
+            twoDbs.put(uri2, realDb2);
+
+            MultiDbOptions zeroGraceOptions = MultiDbOptions.builder().gracePeriod(Duration.ZERO).failbackSupported(false)
+                    .build();
+            StatefulRedisMultiDbConnectionImpl<StatefulRedisConnection<String, String>, String, String> zeroGraceConnection = new StatefulRedisMultiDbConnectionImpl<>(
+                    null, twoDbs, clientResources, codec, connectionFactory, healthStatusManager, null, zeroGraceOptions);
+
+            assertThat(zeroGraceConnection.getCurrentEndpoint()).isEqualTo(uri1);
+
+            // Failover from uri1 to uri2 via circuit breaker
+            realCb1.transitionTo(CircuitBreaker.State.OPEN);
+            assertThat(zeroGraceConnection.getCurrentEndpoint()).isEqualTo(uri2);
+            assertThat(realCb1.getCurrentState()).isEqualTo(CircuitBreaker.State.OPEN);
+
+            // Health check closes the breaker immediately since grace period is disabled
+            assertThat(zeroGraceConnection.isHealthy(uri1)).isTrue();
+            assertThat(realCb1.getCurrentState()).isEqualTo(CircuitBreaker.State.CLOSED);
+
+            // Subsequent circuit breaker trip on uri2 can fail back to recovered uri1
+            realCb2.transitionTo(CircuitBreaker.State.OPEN);
+            assertThat(zeroGraceConnection.getCurrentEndpoint()).isEqualTo(uri1);
         }
 
         @Test

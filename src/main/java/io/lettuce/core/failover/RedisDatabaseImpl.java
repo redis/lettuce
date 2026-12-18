@@ -33,6 +33,10 @@ class RedisDatabaseImpl<C extends StatefulRedisConnection<?, ?>> implements Redi
 
     private static final AtomicInteger ID_COUNTER = new AtomicInteger(1);
 
+    private static final long NO_GRACE_PERIOD = 0;
+
+    private static final long GRACE_PERIOD_EXPIRED = -1;
+
     private float weight;
 
     private final C connection;
@@ -50,10 +54,11 @@ class RedisDatabaseImpl<C extends StatefulRedisConnection<?, ?>> implements Redi
     private final Clock clock;
 
     /**
-     * Timestamp (in milliseconds) when the grace period ends. A value of 0 means no grace period is active. During the grace
-     * period, this database cannot be selected for failover or failback.
+     * Timestamp (in milliseconds) when the grace period ends. A value of {@value #NO_GRACE_PERIOD} means no grace period is
+     * active; {@value #GRACE_PERIOD_EXPIRED} marks a zero or non-positive grace period that ended immediately. During an active
+     * grace period, this database cannot be selected for failover or failback.
      */
-    private volatile long gracePeriodEndTime = 0;
+    private volatile long gracePeriodEndTime = NO_GRACE_PERIOD;
 
     public RedisDatabaseImpl(DatabaseConfig config, C connection, DatabaseEndpoint databaseEndpoint,
             CircuitBreaker circuitBreaker, HealthCheck healthCheck) {
@@ -163,6 +168,8 @@ class RedisDatabaseImpl<C extends StatefulRedisConnection<?, ?>> implements Redi
             // this is against a possible overflow
             this.gracePeriodEndTime = endTime < 0 ? Long.MAX_VALUE : endTime;
             logger.info("Started grace period of {}ms for database {}", durationMillis, getId());
+        } else {
+            this.gracePeriodEndTime = GRACE_PERIOD_EXPIRED;
         }
     }
 
@@ -173,10 +180,10 @@ class RedisDatabaseImpl<C extends StatefulRedisConnection<?, ?>> implements Redi
      */
     boolean isInGracePeriod() {
         long endTime = this.gracePeriodEndTime;
-        if (endTime == 0) {
+        if (endTime == NO_GRACE_PERIOD) {
             return false;
         }
-        boolean inGracePeriod = clock.millis() < endTime;
+        boolean inGracePeriod = endTime > 0 && clock.millis() < endTime;
         if (!inGracePeriod) {
             // Grace period has ended, reset the end time
             clearGracePeriod();
@@ -189,7 +196,7 @@ class RedisDatabaseImpl<C extends StatefulRedisConnection<?, ?>> implements Redi
      * Clears the grace period for this database.
      */
     void clearGracePeriod() {
-        this.gracePeriodEndTime = 0;
+        this.gracePeriodEndTime = NO_GRACE_PERIOD;
     }
 
 }

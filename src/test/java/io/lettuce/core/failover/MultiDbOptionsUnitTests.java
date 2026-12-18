@@ -154,7 +154,7 @@ class MultiDbOptionsUnitTests {
             // When: Build with defaults
             MultiDbOptions options = MultiDbOptions.builder().build();
 
-            // Then: Grace period should be 30000ms (30 seconds)
+            // Then: Grace period should be 60000ms (60 seconds)
             assertThat(options.getGracePeriod()).isEqualTo(Duration.ofSeconds(60));
         }
 
