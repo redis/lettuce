@@ -17,6 +17,7 @@ import io.lettuce.core.failover.api.MultiDbOptions;
 import io.lettuce.core.failover.api.StatefulRedisMultiDbConnection;
 import io.lettuce.core.failover.api.StatefulRedisMultiDbPubSubConnection;
 import io.lettuce.core.internal.Exceptions;
+import io.lettuce.core.internal.Futures;
 import io.lettuce.core.internal.LettuceAssert;
 import io.lettuce.core.protocol.DefaultEndpoint;
 import io.lettuce.core.pubsub.PubSubEndpoint;
@@ -130,6 +131,8 @@ class MultiDbClientImpl extends RedisClient implements MultiDbClient {
             return connectionFuture.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            // Do not cancel: a racy completion would drop the connection without a close hook.
+            Futures.closeWhenComplete(connectionFuture);
             throw RedisConnectionException.create(e);
         } catch (Exception e) {
             throw RedisConnectionException.create(Exceptions.unwrap(e));
@@ -218,6 +221,8 @@ class MultiDbClientImpl extends RedisClient implements MultiDbClient {
             return (StatefulRedisMultiDbPubSubConnection<K, V>) connectionFuture.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            // Do not cancel: a racy completion would drop the connection without a close hook.
+            Futures.closeWhenComplete(connectionFuture);
             throw RedisConnectionException.create(e);
         } catch (Exception e) {
             throw RedisConnectionException.create(Exceptions.unwrap(e));
