@@ -59,8 +59,6 @@ class FieldArgsUnitTests {
 
         assertThat(field.getName()).isEqualTo("test_field");
         assertThat(field.getAs()).isEmpty();
-        assertThat(field.isSortable()).isFalse();
-        assertThat(field.isUnNormalizedForm()).isFalse();
         assertThat(field.isNoIndex()).isFalse();
         assertThat(field.isIndexEmpty()).isFalse();
         assertThat(field.isIndexMissing()).isFalse();
@@ -73,22 +71,6 @@ class FieldArgsUnitTests {
 
         assertThat(field.getName()).isEqualTo("complex_field_name");
         assertThat(field.getAs()).hasValue("simple_alias");
-    }
-
-    @Test
-    void testFieldArgsWithSortable() {
-        TestFieldArgs field = TestFieldArgs.builder().name("sortable_field").sortable().build();
-
-        assertThat(field.isSortable()).isTrue();
-        assertThat(field.isUnNormalizedForm()).isFalse();
-    }
-
-    @Test
-    void testFieldArgsWithSortableAndUnnormalized() {
-        TestFieldArgs field = TestFieldArgs.builder().name("sortable_field").sortable().unNormalizedForm().build();
-
-        assertThat(field.isSortable()).isTrue();
-        assertThat(field.isUnNormalizedForm()).isTrue();
     }
 
     @Test
@@ -114,13 +96,11 @@ class FieldArgsUnitTests {
 
     @Test
     void testFieldArgsWithAllOptions() {
-        TestFieldArgs field = TestFieldArgs.builder().name("full_field").as("alias").sortable().unNormalizedForm().noIndex()
-                .indexEmpty().indexMissing().build();
+        TestFieldArgs field = TestFieldArgs.builder().name("full_field").as("alias").noIndex().indexEmpty().indexMissing()
+                .build();
 
         assertThat(field.getName()).isEqualTo("full_field");
         assertThat(field.getAs()).hasValue("alias");
-        assertThat(field.isSortable()).isTrue();
-        assertThat(field.isUnNormalizedForm()).isTrue();
         assertThat(field.isNoIndex()).isTrue();
         assertThat(field.isIndexEmpty()).isTrue();
         assertThat(field.isIndexMissing()).isTrue();
@@ -128,8 +108,8 @@ class FieldArgsUnitTests {
 
     @Test
     void testFieldArgsBuild() {
-        TestFieldArgs field = TestFieldArgs.builder().name("test_field").as("alias").sortable().unNormalizedForm().noIndex()
-                .indexEmpty().indexMissing().build();
+        TestFieldArgs field = TestFieldArgs.builder().name("test_field").as("alias").noIndex().indexEmpty().indexMissing()
+                .build();
 
         CommandArgs<String, String> commandArgs = new CommandArgs<>(StringCodec.UTF8);
         field.build(commandArgs);
@@ -139,8 +119,6 @@ class FieldArgsUnitTests {
         assertThat(argsString).contains("AS");
         assertThat(argsString).contains("alias");
         assertThat(argsString).contains("TEST"); // Field type
-        assertThat(argsString).contains("SORTABLE");
-        assertThat(argsString).contains("UNF");
         assertThat(argsString).contains("NOINDEX");
         assertThat(argsString).contains("INDEXEMPTY");
         assertThat(argsString).contains("INDEXMISSING");
@@ -165,27 +143,13 @@ class FieldArgsUnitTests {
     }
 
     @Test
-    void testFieldArgsSortableWithoutUnnormalized() {
-        TestFieldArgs field = TestFieldArgs.builder().name("sortable_field").sortable().build();
-
-        CommandArgs<String, String> commandArgs = new CommandArgs<>(StringCodec.UTF8);
-        field.build(commandArgs);
-
-        String argsString = commandArgs.toString();
-        assertThat(argsString).contains("SORTABLE");
-        assertThat(argsString).doesNotContain("UNF"); // UNF should only appear with SORTABLE
-    }
-
-    @Test
     void testBuilderMethodChaining() {
         // Test that builder methods return the correct type for method chaining
-        TestFieldArgs field = TestFieldArgs.builder().name("chained_field").as("chained_alias").sortable().unNormalizedForm()
-                .noIndex().indexEmpty().indexMissing().build();
+        TestFieldArgs field = TestFieldArgs.builder().name("chained_field").as("chained_alias").noIndex().indexEmpty()
+                .indexMissing().build();
 
         assertThat(field.getName()).isEqualTo("chained_field");
         assertThat(field.getAs()).hasValue("chained_alias");
-        assertThat(field.isSortable()).isTrue();
-        assertThat(field.isUnNormalizedForm()).isTrue();
         assertThat(field.isNoIndex()).isTrue();
         assertThat(field.isIndexEmpty()).isTrue();
         assertThat(field.isIndexMissing()).isTrue();
