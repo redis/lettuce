@@ -32,13 +32,16 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 import io.lettuce.core.ClientOptions;
+import io.lettuce.core.ConnectionBuilder;
 import io.lettuce.core.RedisConnectionException;
 import io.lettuce.core.RedisException;
+import io.lettuce.core.RedisURI;
 import io.lettuce.core.api.push.PushListener;
 import io.lettuce.core.api.push.PushMessage;
 import io.lettuce.core.datastructure.queue.HashIndexedQueue;
@@ -137,6 +140,8 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
     private boolean pristine;
 
     private Tracing.Endpoint tracedEndpoint;
+
+    private String tracedEndpointUsername;
 
     /**
      * Initialize a new instance that handles commands from the supplied queue.
@@ -326,7 +331,7 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
 
         setState(LifecycleState.CONNECTED);
 
-        tracedEndpoint = clientResources.tracing().createEndpoint(ctx.channel().remoteAddress());
+        updateTracedEndpoint(ctx.channel());
 
         endpoint.notifyChannelActive(ctx.channel());
         super.channelActive(ctx);
@@ -365,6 +370,7 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
         }
 
         tracedEndpoint = null;
+        tracedEndpointUsername = null;
         setState(LifecycleState.DISCONNECTED);
         setState(LifecycleState.DEACTIVATING);
 
@@ -488,11 +494,8 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
             Tracer.Span span = tracer.nextSpan(context);
             span.name(command.getType().toString());
 
-            if (tracedEndpoint != null) {
-                span.remoteEndpoint(tracedEndpoint);
-            } else {
-                span.remoteEndpoint(clientResources.tracing().createEndpoint(ctx.channel().remoteAddress()));
-            }
+            // handshake commands are written before channelActive reaches this handler
+            span.remoteEndpoint(updateTracedEndpoint(ctx.channel()));
 
             span.start(command);
 
@@ -500,6 +503,37 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
                 traced.setSpan(span);
             }
         }
+    }
+
+    private Tracing.Endpoint updateTracedEndpoint(Channel channel) {
+
+        String username = channel.hasAttr(ConnectionBuilder.HANDSHAKE_USERNAME)
+                ? channel.attr(ConnectionBuilder.HANDSHAKE_USERNAME).get()
+                : null;
+
+        // the RESP2 fallback of the handshake can authenticate with another username than the rejected HELLO
+        if (tracedEndpoint == null || !Objects.equals(username, tracedEndpointUsername)) {
+            tracedEndpoint = createTracedEndpoint(channel, username);
+            tracedEndpointUsername = username;
+        }
+
+        return tracedEndpoint;
+    }
+
+    private Tracing.Endpoint createTracedEndpoint(Channel channel, String username) {
+
+        Tracing tracing = clientResources.tracing();
+
+        if (channel.hasAttr(ConnectionBuilder.REDIS_URI_INSTANCE)) {
+
+            RedisURI redisURI = channel.attr(ConnectionBuilder.REDIS_URI_INSTANCE).get();
+
+            if (redisURI != null) {
+                return tracing.createEndpoint(channel.remoteAddress(), redisURI, username);
+            }
+        }
+
+        return tracing.createEndpoint(channel.remoteAddress());
     }
 
     private void addToStack(RedisCommand<?, ?, ?> command, ChannelPromise promise) {
