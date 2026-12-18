@@ -28,6 +28,7 @@ import org.mockito.quality.Strictness;
 import io.lettuce.core.ConnectionFuture;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisConnectionException;
+import io.lettuce.core.RedisException;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.codec.StringCodec;
 import io.lettuce.core.pubsub.RedisPubSubListener;
@@ -56,6 +57,8 @@ class SentinelTopologyRefreshUnitTests {
     private static final RedisURI host1 = RedisURI.create("localhost", 1234);
 
     private static final RedisURI host2 = RedisURI.create("localhost", 3456);
+
+    private static final RedisURI host3 = RedisURI.create("localhost", 5678);
 
     @Mock
     private RedisClient redisClient;
@@ -226,6 +229,61 @@ class SentinelTopologyRefreshUnitTests {
         verify(redisClient, times(2)).connectPubSubAsync(any(), eq(host2));
         assertThat(connections).containsKey(host1).containsKey(host2).hasSize(2);
         verify(refreshRunnable, never()).run();
+    }
+
+    @Test
+    void reconnectShouldNotCloseExistingConnectionsWhenMissingSentinelFails() {
+
+        StatefulRedisPubSubConnection<String, String> connection2 = mock(StatefulRedisPubSubConnection.class);
+        RedisPubSubAsyncCommands<String, String> async2 = mock(RedisPubSubAsyncCommands.class);
+        when(connection2.async()).thenReturn(async2);
+
+        AsyncCommand<String, String, Void> command = new AsyncCommand<>(new Command<>(CommandType.SUBSCRIBE, null));
+        command.complete();
+
+        when(async2.subscribe(any())).thenReturn(command);
+        when(redisClient.connectPubSubAsync(any(StringCodec.class), eq(host2)))
+                .thenReturn(ConnectionFuture.completed(null, connection2));
+        when(redisClient.connectPubSubAsync(any(StringCodec.class), eq(host3)))
+                .thenReturn(ConnectionFuture.from(null, Futures.failed(new RedisConnectionException("err"))))
+                .thenReturn(ConnectionFuture.from(null, Futures.failed(new RedisConnectionException("err"))));
+
+        sut = new SentinelTopologyRefresh(redisClient, "mymaster", Arrays.asList(host1, host2, host3));
+
+        sut.bind(refreshRunnable).toCompletableFuture().join();
+
+        Map<RedisURI, StatefulRedisPubSubConnection<String, String>> connections = (Map) ReflectionTestUtils.getField(sut,
+                "pubSubConnections");
+        assertThat(connections).containsKeys(host1, host2).hasSize(2);
+
+        PubSubMessageHandler adapter = getMessageHandler();
+        adapter.handle("*", "+sentinel",
+                "sentinel c14cc895bb0479c91312cee0e0440b7d99ad367b 127.0.0.1 26380 @ mymaster 127.0.0.1 6483");
+
+        verify(eventExecutors, times(1)).schedule(captor.capture(), anyLong(), any());
+        captor.getValue().run();
+
+        verify(redisClient, times(2)).connectPubSubAsync(any(), eq(host3));
+        verify(connection, never()).closeAsync();
+        verify(connection2, never()).closeAsync();
+        assertThat(connections).containsKeys(host1, host2).hasSize(2);
+        assertThat((Boolean) ReflectionTestUtils.getField(sut, "closed")).isFalse();
+    }
+
+    @Test
+    void bindShouldCloseConnectionsWhenAllSentinelsFail() {
+
+        when(redisClient.connectPubSubAsync(any(StringCodec.class), eq(host1)))
+                .thenReturn(ConnectionFuture.from(null, Futures.failed(new RedisConnectionException("err"))));
+        when(redisClient.connectPubSubAsync(any(StringCodec.class), eq(host2)))
+                .thenReturn(ConnectionFuture.from(null, Futures.failed(new RedisConnectionException("err"))));
+
+        sut = new SentinelTopologyRefresh(redisClient, "mymaster", Arrays.asList(host1, host2));
+
+        CompletableFuture<Void> bindFuture = sut.bind(refreshRunnable).toCompletableFuture();
+
+        assertThatThrownBy(bindFuture::join).hasCauseInstanceOf(RedisException.class);
+        assertThat((Boolean) ReflectionTestUtils.getField(sut, "closed")).isTrue();
     }
 
     @Test
