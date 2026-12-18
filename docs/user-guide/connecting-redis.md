@@ -133,6 +133,16 @@ RedisCredentialsProvider adapted = RedisCredentialsProvider.adapt(credentialsPro
 
 - Usernames are supported as of Redis 6.
 
+- `RedisURI.toString()`, which Lettuce also uses for connection logs and
+  events, masks credentials. Static credentials (from the URI string,
+  `setAuthentication(...)`, `withAuthentication(username, password)`,
+  `withPassword(...)` or a `StaticCredentialsProvider`) render as the
+  username and one `*` per password character, for example
+  `redis://alice:******@localhost`. Any other `CredentialsProvider`
+  renders as the placeholder `**credentialsProvider**`, for example
+  `redis://**credentialsProvider**@localhost`, and is not called:
+  credentials are resolved only to authenticate a connection.
+
 - Library name and library version are automatically set on Redis 7.2 or
   greater.
 

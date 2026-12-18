@@ -34,13 +34,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringTokenizer;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.LongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import io.lettuce.core.internal.Exceptions;
-import io.lettuce.core.internal.Futures;
 import io.lettuce.core.internal.HostAndPort;
 import io.lettuce.core.internal.LettuceAssert;
 import io.lettuce.core.internal.LettuceSets;
@@ -522,7 +519,7 @@ public class RedisURI implements Serializable, ConnectionPoint {
     public void setAuthentication(String username, char[] password) {
         LettuceAssert.notNull(password, "Password must not be null");
 
-        this.setCredentialsProvider(() -> CompletableFuture.completedFuture(RedisCredentials.just(username, password)));
+        this.setCredentialsProvider(new StaticCredentialsProvider(RedisCredentials.just(username, password)));
     }
 
     /**
@@ -539,7 +536,7 @@ public class RedisURI implements Serializable, ConnectionPoint {
     public void setAuthentication(String username, CharSequence password) {
         LettuceAssert.notNull(password, "Password must not be null");
 
-        this.setCredentialsProvider(() -> CompletableFuture.completedFuture(RedisCredentials.just(username, password)));
+        this.setCredentialsProvider(new StaticCredentialsProvider(RedisCredentials.just(username, password)));
     }
 
     /**
@@ -1005,18 +1002,14 @@ public class RedisURI implements Serializable, ConnectionPoint {
         }
 
         if (credentialsProvider != null) {
-            if (!maskCredentials) {
+            if (!maskCredentials || !(credentialsProvider instanceof StaticCredentialsProvider)) {
+                // Never resolve a dynamic provider just to render the URI: resolution may fetch a token or block.
                 authority = urlEncode("**credentialsProvider**") + "@" + authority;
             } else {
                 // compatibility with versions before 7.0 - in previous versions of the Lettuce driver there was an option to
                 // have a username and password pair as part of the RedisURI; in these cases when we were masking credentials we
                 // would get asterix for each character of the password.
-                RedisCredentials creds;
-                try {
-                    creds = Futures.unwrapExceptions(credentialsProvider.resolveCredentialsAsync()).join();
-                } catch (Exception e) {
-                    throw Exceptions.bubble(e);
-                }
+                RedisCredentials creds = ((StaticCredentialsProvider) credentialsProvider).resolveCredentialsNow();
                 if (creds != null) {
                     String credentials = "";
 
@@ -1131,6 +1124,11 @@ public class RedisURI implements Serializable, ConnectionPoint {
     }
 
     /**
+     * Render this {@link RedisURI} in a URI-like form with credentials masked. Static credentials (configured through
+     * {@code setAuthentication(…)}, {@code Builder.withAuthentication(username, password)}, {@code Builder.withPassword(…)},
+     * the URI string, or a {@link StaticCredentialsProvider}) render the username and a mask of the password. Any other
+     * {@link CredentialsProvider} renders a fixed placeholder and is not invoked.
+     *
      * @return the RedisURL in a URI-like form.
      */
     @Override
@@ -1793,7 +1791,7 @@ public class RedisURI implements Serializable, ConnectionPoint {
             LettuceAssert.notNull(username, "User name must not be null");
             LettuceAssert.notNull(password, "Password must not be null");
 
-            return withAuthentication(() -> CompletableFuture.completedFuture(RedisCredentials.just(username, password)));
+            return withAuthentication(new StaticCredentialsProvider(RedisCredentials.just(username, password)));
         }
 
         /**
@@ -1823,7 +1821,7 @@ public class RedisURI implements Serializable, ConnectionPoint {
             LettuceAssert.notNull(username, "User name must not be null");
             LettuceAssert.notNull(password, "Password must not be null");
 
-            return withAuthentication(() -> CompletableFuture.completedFuture(RedisCredentials.just(username, password)));
+            return withAuthentication(new StaticCredentialsProvider(RedisCredentials.just(username, password)));
         }
 
         /**
@@ -1881,7 +1879,7 @@ public class RedisURI implements Serializable, ConnectionPoint {
          * @since 4.4
          */
         public Builder withPassword(char[] password) {
-            return withAuthentication(() -> CompletableFuture.completedFuture(RedisCredentials.just(null, password)));
+            return withAuthentication(new StaticCredentialsProvider(RedisCredentials.just(null, password)));
         }
 
         /**
