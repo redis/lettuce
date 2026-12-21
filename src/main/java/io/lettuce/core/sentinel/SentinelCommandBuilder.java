@@ -53,17 +53,17 @@ class SentinelCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     }
 
     public Command<K, V, SocketAddress> getMasterAddrByKey(K key) {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("get-master-addr-by-name").addKey(key);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(GET_MASTER_ADDR_BY_NAME).addKey(key);
         return createCommand(SENTINEL, new SocketAddressOutput<>(codec), args);
     }
 
     public Command<K, V, List<Map<K, V>>> masters() {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("masters");
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(MASTERS);
         return createCommand(SENTINEL, new ListOfMapsOutput<>(codec), args);
     }
 
     public Command<K, V, Map<K, V>> master(K key) {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("master").addKey(key);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(MASTER).addKey(key);
         return createCommand(SENTINEL, new MapOutput<>(codec), args);
     }
 
@@ -88,12 +88,12 @@ class SentinelCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     }
 
     public Command<K, V, String> monitor(K key, String ip, int port, int quorum) {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(MONITOR).addKey(key).add(ip).add(port).add(quorum);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.MONITOR).addKey(key).add(ip).add(port).add(quorum);
         return createCommand(SENTINEL, new StatusOutput<>(codec), args);
     }
 
     public Command<K, V, String> set(K key, String option, V value) {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(SET).addKey(key).add(option).addValue(value);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.SET).addKey(key).add(option).addValue(value);
         return createCommand(SENTINEL, new StatusOutput<>(codec), args);
     }
 

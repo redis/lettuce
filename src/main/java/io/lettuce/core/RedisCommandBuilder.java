@@ -49,7 +49,15 @@ import static io.lettuce.core.protocol.CommandKeyword.*;
 import static io.lettuce.core.protocol.CommandType.*;
 import static io.lettuce.core.protocol.CommandType.COPY;
 import static io.lettuce.core.protocol.CommandType.DEL;
+import static io.lettuce.core.protocol.CommandType.DISCARD;
+import static io.lettuce.core.protocol.CommandType.DUMP;
+import static io.lettuce.core.protocol.CommandType.EXISTS;
+import static io.lettuce.core.protocol.CommandType.GET;
+import static io.lettuce.core.protocol.CommandType.OBJECT;
+import static io.lettuce.core.protocol.CommandType.RESTORE;
 import static io.lettuce.core.protocol.CommandType.SAVE;
+import static io.lettuce.core.protocol.CommandType.SCAN;
+import static io.lettuce.core.protocol.CommandType.SET;
 
 /**
  * @param <K>
@@ -558,12 +566,12 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     }
 
     Command<K, V, String> clientNoEvict(boolean on) {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("NO-EVICT").add(on ? ON : OFF);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(NO_EVICT).add(on ? ON : OFF);
         return createCommand(CLIENT, new StatusOutput<>(codec), args);
     }
 
     Command<K, V, String> clientNoTouch(boolean on) {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("NO-TOUCH").add(on ? ON : OFF);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(NO_TOUCH).add(on ? ON : OFF);
         return createCommand(CLIENT, new StatusOutput<>(codec), args);
     }
 
@@ -641,7 +649,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     Command<K, V, Long> clusterCountFailureReports(String nodeId) {
         assertNodeId(nodeId);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("COUNT-FAILURE-REPORTS").add(nodeId);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(COUNT_FAILURE_REPORTS).add(nodeId);
         return createCommand(CLUSTER, new IntegerOutput<>(codec), args);
     }
 
@@ -707,7 +715,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     }
 
     Command<K, V, String> clusterInfo() {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandType.INFO);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.INFO);
 
         return createCommand(CLUSTER, new StatusOutput<>(codec), args);
     }
@@ -726,13 +734,13 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     }
 
     Command<K, V, String> clusterMyId() {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(MYID);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.MYID);
 
         return createCommand(CLUSTER, new StatusOutput<>(codec), args);
     }
 
     Command<K, V, String> clusterMyShardId() {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(MYSHARDID);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.MYSHARDID);
 
         return createCommand(CLUSTER, new StatusOutput<>(codec), args);
     }
@@ -774,7 +782,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     }
 
     Command<K, V, String> clusterSetConfigEpoch(long configEpoch) {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("SET-CONFIG-EPOCH").add(configEpoch);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(SET_CONFIG_EPOCH).add(configEpoch);
         return createCommand(CLUSTER, new StatusOutput<>(codec), args);
     }
 
@@ -852,7 +860,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         LettuceAssert.notNull(parameter, "Parameter " + MUST_NOT_BE_NULL);
         LettuceAssert.notEmpty(parameter, "Parameter " + MUST_NOT_BE_EMPTY);
 
-        CommandArgs<String, String> args = new CommandArgs<>(StringCodec.UTF8).add(GET).add(parameter);
+        CommandArgs<String, String> args = new CommandArgs<>(StringCodec.UTF8).add(CommandKeyword.GET).add(parameter);
         return Command.class.cast(new Command<>(CONFIG, new MapOutput<>(StringCodec.UTF8), args));
     }
 
@@ -860,7 +868,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         LettuceAssert.notNull(parameters, "Parameters " + MUST_NOT_BE_NULL);
         LettuceAssert.notEmpty(parameters, "Parameters " + MUST_NOT_BE_EMPTY);
 
-        CommandArgs<String, String> args = new CommandArgs<>(StringCodec.UTF8).add(GET);
+        CommandArgs<String, String> args = new CommandArgs<>(StringCodec.UTF8).add(CommandKeyword.GET);
         for (String parameter : parameters) {
             args.add(parameter);
         }
@@ -882,7 +890,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         LettuceAssert.notEmpty(parameter, "Parameter " + MUST_NOT_BE_EMPTY);
         LettuceAssert.notNull(value, "Value " + MUST_NOT_BE_NULL);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(SET).add(parameter).add(value);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.SET).add(parameter).add(value);
         return createCommand(CONFIG, new StatusOutput<>(codec), args);
     }
 
@@ -890,7 +898,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         LettuceAssert.notNull(configValues, "ConfigValues " + MUST_NOT_BE_NULL);
         LettuceAssert.isTrue(!configValues.isEmpty(), "ConfigValues " + MUST_NOT_BE_EMPTY);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(SET);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.SET);
         configValues.forEach((parameter, value) -> {
             args.add(parameter);
             args.add(value);
@@ -903,7 +911,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     }
 
     Command<K, V, String> debugCrashAndRecover(Long delay) {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("CRASH-AND-RECOVER");
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CRASH_AND_RECOVER);
         if (delay != null) {
             args.add(delay);
         }
@@ -918,12 +926,12 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     Command<K, V, String> debugObject(K key) {
         notNullKey(key);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(OBJECT).addKey(key);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.OBJECT).addKey(key);
         return createCommand(DEBUG, new StatusOutput<>(codec), args);
     }
 
     Command<K, V, Void> debugOom() {
-        return createCommand(DEBUG, null, new CommandArgs<>(codec).add("OOM"));
+        return createCommand(DEBUG, null, new CommandArgs<>(codec).add(OOM));
     }
 
     Command<K, V, String> debugReload() {
@@ -941,7 +949,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     Command<K, V, String> debugSdslen(K key) {
         notNullKey(key);
 
-        return createCommand(DEBUG, new StatusOutput<>(codec), new CommandArgs<>(codec).add("SDSLEN").addKey(key));
+        return createCommand(DEBUG, new StatusOutput<>(codec), new CommandArgs<>(codec).add(SDSLEN).addKey(key));
     }
 
     Command<K, V, Void> debugSegfault() {
@@ -1217,7 +1225,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
 
     Command<K, V, HotkeysReply> hotkeysGet() {
         return new Command<>(HOTKEYS, new ComplexOutput<>(codec, HotkeysReplyParser.INSTANCE),
-                new CommandArgs<>(codec).add("GET"));
+                new CommandArgs<>(codec).add(CommandKeyword.GET));
     }
 
     <T> Command<K, V, T> fcall(String function, ScriptOutputType type, boolean readonly, K[] keys, V... values) {
@@ -1246,13 +1254,13 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     }
 
     Command<K, V, byte[]> functionDump() {
-        return createCommand(FUNCTION, new ByteArrayOutput<>(codec), new CommandArgs<>(codec).add(DUMP));
+        return createCommand(FUNCTION, new ByteArrayOutput<>(codec), new CommandArgs<>(codec).add(CommandKeyword.DUMP));
     }
 
     Command<K, V, String> functionRestore(byte dump[], FunctionRestoreMode mode) {
 
         LettuceAssert.notNull(dump, "Function dump " + MUST_NOT_BE_NULL);
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(RESTORE).add(dump);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.RESTORE).add(dump);
 
         if (mode != null) {
             args.add(mode);
@@ -1892,7 +1900,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
                     + ") must match the number of fields in the fieldset (" + fieldset.size() + ")");
         }
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandType.SET).addKey(key).addKey(fieldset.name())
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.SET).addKey(key).addKey(fieldset.name())
                 .addValues(values);
         return new HashImportSetCommand<>(HIMPORT, new StatusOutput<>(codec), args, fieldset, codec);
     }
@@ -1900,7 +1908,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     Command<K, V, Boolean> himportDiscard(HashImport<K> fieldset) {
         LettuceAssert.notNull(fieldset, "HashImport " + MUST_NOT_BE_NULL);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandType.DISCARD).addKey(fieldset.name());
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.DISCARD).addKey(fieldset.name());
         return createCommand(HIMPORT, new BooleanOutput<>(codec), args);
     }
 
@@ -2732,7 +2740,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         notNullKey(key);
         LettuceAssert.notNull(flag, "BlessFlag " + MUST_NOT_BE_NULL);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandType.SET).addKey(key).add(flag.getToken());
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.SET).addKey(key).add(flag.getToken());
         return createCommand(BLESS, new BooleanOutput<>(codec), args);
     }
 
@@ -2747,7 +2755,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     Command<K, V, List<BlessFlag>> blessGet(K key) {
         notNullKey(key);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandType.GET).addKey(key);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.GET).addKey(key);
         return createCommand(BLESS, new BlessFlagListOutput<>(codec), args);
     }
 
@@ -2768,7 +2776,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         LettuceAssert.isTrue(!scanCursor.isFinished(), "ScanCursor must not be finished");
         LettuceAssert.notNull(flag, "BlessFlag " + MUST_NOT_BE_NULL);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandType.SCAN).add(scanCursor.getCursor())
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.SCAN).add(scanCursor.getCursor())
                 .add(flag.getToken());
 
         if (scanArgs != null) {
@@ -2821,7 +2829,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         LettuceAssert.notEmpty(digests, "Digests " + MUST_NOT_BE_EMPTY);
         LettuceAssert.noNullElements(digests, "Digests " + MUST_NOT_CONTAIN_NULL_ELEMENTS);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(EXISTS);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.EXISTS);
         for (String sha : digests) {
             args.add(sha);
         }
@@ -3043,12 +3051,12 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
     }
 
     Command<K, V, List<Object>> slowlogGet() {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(GET);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.GET);
         return createCommand(SLOWLOG, new NestedMultiOutput<>(codec), args);
     }
 
     Command<K, V, List<Object>> slowlogGet(int count) {
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add(GET).add(count);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CommandKeyword.GET).add(count);
         return createCommand(SLOWLOG, new NestedMultiOutput<>(codec), args);
     }
 
@@ -3663,7 +3671,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         notNullKey(key);
         LettuceAssert.notNull(consumer, "Consumer " + MUST_NOT_BE_NULL);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("CREATECONSUMER").addKey(key).addKey(consumer.getGroup())
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(CREATECONSUMER).addKey(key).addKey(consumer.getGroup())
                 .addKey(consumer.getName());
 
         return createCommand(XGROUP, new BooleanOutput<>(codec), args);
@@ -3673,7 +3681,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         notNullKey(key);
         LettuceAssert.notNull(consumer, "Consumer " + MUST_NOT_BE_NULL);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("DELCONSUMER").addKey(key).addKey(consumer.getGroup())
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(DELCONSUMER).addKey(key).addKey(consumer.getGroup())
                 .addKey(consumer.getName());
 
         return createCommand(XGROUP, new IntegerOutput<>(codec), args);
@@ -3683,7 +3691,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         notNullKey(key);
         LettuceAssert.notNull(group, "Group " + MUST_NOT_BE_NULL);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("DESTROY").addKey(key).addKey(group);
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(DESTROY).addKey(key).addKey(group);
 
         return createCommand(XGROUP, new BooleanOutput<>(codec), args);
     }
@@ -3692,7 +3700,7 @@ class RedisCommandBuilder<K, V> extends BaseRedisCommandBuilder<K, V> {
         LettuceAssert.notNull(offset, "StreamOffset " + MUST_NOT_BE_NULL);
         LettuceAssert.notNull(group, "Group " + MUST_NOT_BE_NULL);
 
-        CommandArgs<K, V> args = new CommandArgs<>(codec).add("SETID").addKey(offset.getName()).addKey(group)
+        CommandArgs<K, V> args = new CommandArgs<>(codec).add(SETID).addKey(offset.getName()).addKey(group)
                 .add(offset.getOffset());
 
         return createCommand(XGROUP, new StatusOutput<>(codec), args);

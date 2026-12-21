@@ -205,7 +205,7 @@ public class SortArgs implements CompositeArgument {
 
         if (get != null) {
             for (String pattern : get) {
-                args.add(GET);
+                args.add(CommandKeyword.GET);
                 args.add(pattern);
             }
         }
