@@ -22,7 +22,8 @@ import java.util.Set;
  * This class is used to identify the client library and any upstream drivers (such as Spring Data Redis or Spring Session) when
  * connecting to Redis. The information is sent via the {@code CLIENT SETINFO} command.
  * <p>
- * The formatted name follows the pattern: {@code name(driver1_vVersion1;driver2_vVersion2)}
+ * The formatted name follows the pattern: {@code name(driver1_vVersion1;driver2_vVersion2)}. An upstream driver added without a
+ * version is represented by its name alone: {@code name(driver1;driver2_vVersion2)}.
  *
  * @author Viktoriya Kutsarova
  * @since 7.2
@@ -89,6 +90,7 @@ public final class DriverInfo implements Serializable {
      * <li>{@code "Lettuce"} - no upstream drivers</li>
      * <li>{@code "Lettuce(spring-data-redis_v3.2.0)"} - one upstream driver</li>
      * <li>{@code "Lettuce(spring-session_v3.3.0;spring-data-redis_v3.2.0)"} - multiple upstream drivers</li>
+     * <li>{@code "Lettuce(spring-data-redis)"} - one upstream driver without a version</li>
      * </ul>
      *
      * @return the formatted name for use in CLIENT SETINFO
@@ -159,6 +161,8 @@ public final class DriverInfo implements Serializable {
          * <p>
          * Both values must not contain spaces, newlines, non-printable characters, or brace characters as these would violate
          * the format of the Redis CLIENT LIST reply.
+         * <p>
+         * Use {@link #addUpstreamDriver(String)} when the version of the upstream driver cannot be determined.
          *
          * @param driverName the name of the upstream driver (e.g., "spring-data-redis"), must not be {@code null}
          * @param driverVersion the version of the upstream driver (e.g., "3.2.0"), must not be {@code null}
@@ -174,6 +178,32 @@ public final class DriverInfo implements Serializable {
             validateDriverVersion(driverVersion);
             String formattedDriverInfo = formatDriverInfo(driverName, driverVersion);
             this.upstreamDrivers.add(0, formattedDriverInfo);
+            return this;
+        }
+
+        /**
+         * Adds an upstream driver without a version to the driver information.
+         * <p>
+         * Use this method when the version of the upstream driver cannot be determined. The driver is then represented by its
+         * name alone, without a version suffix, for example {@code Lettuce(spring-data-redis)}.
+         * <p>
+         * Upstream drivers are prepended to the list, so the most recently added driver appears first in the formatted output.
+         * <p>
+         * The driver name must follow Maven artifactId naming conventions: lowercase letters, digits, hyphens, and underscores
+         * only, starting with a lowercase letter.
+         *
+         * @param driverName the name of the upstream driver (e.g., "spring-data-redis"), must not be {@code null}
+         * @return this builder
+         * @throws IllegalArgumentException if the driver name is {@code null} or has invalid format
+         * @since 8.0
+         * @see #addUpstreamDriver(String, String)
+         * @see <a href="https://maven.apache.org/guides/mini/guide-naming-conventions.html">Maven Naming Conventions</a>
+         * @see <a href="https://redis.io/docs/latest/commands/client-setinfo/">CLIENT SETINFO</a>
+         */
+        public Builder addUpstreamDriver(String driverName) {
+            LettuceAssert.notNull(driverName, "Driver name must not be null");
+            validateDriverName(driverName);
+            this.upstreamDrivers.add(0, driverName);
             return this;
         }
 

@@ -130,6 +130,14 @@ class RedisURIBuilderUnitTests {
     }
 
     @Test
+    void redisWithDriverInfoWithoutVersion() {
+        DriverInfo driverInfo = DriverInfo.builder().addUpstreamDriver("spring-data-redis").build();
+        RedisURI result = RedisURI.Builder.redis("localhost").withDriverInfo(driverInfo).build();
+
+        assertThat(result.getLibraryName()).isEqualTo("Lettuce(spring-data-redis)");
+    }
+
+    @Test
     void redisWithDriverInfoNullShouldFail() {
         assertThatThrownBy(() -> RedisURI.Builder.redis("localhost").withDriverInfo(null))
                 .isInstanceOf(IllegalArgumentException.class);
