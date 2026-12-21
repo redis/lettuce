@@ -140,6 +140,7 @@ public class ClusterClientOptions extends ClientOptions {
                 .requestQueueSize(clientOptions.getRequestQueueSize()).scriptCharset(clientOptions.getScriptCharset())
                 .socketOptions(clientOptions.getSocketOptions()).sslOptions(clientOptions.getSslOptions())
                 .suspendReconnectOnProtocolFailure(clientOptions.isSuspendReconnectOnProtocolFailure())
+                .connectionInitializationTimeout(clientOptions.getConnectionInitializationTimeout())
                 .timeoutOptions(clientOptions.getTimeoutOptions());
 
         return builder;
@@ -265,6 +266,12 @@ public class ClusterClientOptions extends ClientOptions {
         }
 
         @Override
+        public Builder connectionInitializationTimeout(Duration timeout) {
+            super.connectionInitializationTimeout(timeout);
+            return this;
+        }
+
+        @Override
         public Builder timeoutOptions(TimeoutOptions timeoutOptions) {
             super.timeoutOptions(timeoutOptions);
             return this;
@@ -343,6 +350,7 @@ public class ClusterClientOptions extends ClientOptions {
                 .readOnlyCommands(getReadOnlyCommands()).requestQueueSize(getRequestQueueSize())
                 .scriptCharset(getScriptCharset()).socketOptions(getSocketOptions()).sslOptions(getSslOptions())
                 .suspendReconnectOnProtocolFailure(isSuspendReconnectOnProtocolFailure()).timeoutOptions(getTimeoutOptions())
+                .connectionInitializationTimeout(getConnectionInitializationTimeout())
                 .topologyRefreshOptions(getTopologyRefreshOptions())
                 .validateClusterNodeMembership(isValidateClusterNodeMembership()).nodeFilter(getNodeFilter());
 

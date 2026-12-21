@@ -138,7 +138,9 @@ public class ConnectionBuilder {
     }
 
     protected ChannelHandler getHandshakeHandler() {
-        return new RedisHandshakeHandler(connectionInitializer, clientResources, timeout);
+        Duration initializationTimeout = clientOptions.getConnectionInitializationTimeout();
+        return new RedisHandshakeHandler(connectionInitializer, clientResources,
+                initializationTimeout != null ? initializationTimeout : timeout);
     }
 
     protected ConnectionWatchdog createConnectionWatchdog() {

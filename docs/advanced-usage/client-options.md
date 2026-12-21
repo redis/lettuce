@@ -179,16 +179,35 @@ kept to Redis servers.</p></td>
 store/trust store.</p></td>
 </tr>
 <tr>
+<td>Connection Initialization Timeout</td>
+<td><code>connectionInitializationTimeout</code></td>
+<td><code>RedisURI.getTimeout()</code></td>
+</tr>
+<tr>
+<td colspan="3"><p>Since: 8.0</p>
+<p>Limit the total time from channel registration through TCP connect, TLS
+negotiation (if enabled), and the Redis handshake, including commands such
+as <code>HELLO</code> and <code>AUTH</code>. Each reconnect starts a new timer.
+The socket connect and TLS handshake timeouts still apply independently.</p>
+<p>Use a positive duration. Pass <code>null</code> to restore the default,
+which uses <code>RedisURI.getTimeout()</code> for each connection.</p>
+<p>For example, with a one-second <code>RedisURI</code> timeout, use
+<code>ClientOptions.builder().connectionInitializationTimeout(Duration.ofSeconds(10)).build()</code>
+to allow ten seconds for initialization while keeping the one-second command
+timeout. This setting does not extend the separate time limits for cluster
+topology refresh.</p></td>
+</tr>
+<tr>
 <td>Timeout Options</td>
 <td><code>timeoutOptions</code></td>
-<td><code>Do not timeout commands.</code></td>
+<td><code>TimeoutOptions.enabled()</code></td>
 </tr>
 <tr>
 <td colspan="3"><p>Since: 5.1</p>
-<p>Options to configure command timeouts applied to timeout commands
-after dispatching these (active connections, queued while disconnected,
-batch buffer). By default, the synchronous API times out commands using
-<code>RedisURI.getTimeout()</code>.</p></td>
+<p>Configure timeouts for dispatched commands, including commands queued
+while disconnected or buffered in a batch. By default, commands use the
+timeout from <code>RedisURI.getTimeout()</code>.
+Changing <code>timeoutOptions</code> does not change the initialization timeout.</p></td>
 </tr>
 <tr>
 <td>Publish Reactive Signals on Scheduler</td>
