@@ -528,6 +528,73 @@ class RedisURIUnitTests {
     }
 
     @Test
+    void setDriverInfoUpstreamDriverWithoutVersion() {
+        RedisURI redisURI = RedisURI.create("redis://localhost");
+        DriverInfo driverInfo = DriverInfo.builder().addUpstreamDriver("spring-data-redis").build();
+        redisURI.setDriverInfo(driverInfo);
+
+        // No version suffix and no placeholder
+        assertThat(redisURI.getLibraryName()).isEqualTo("Lettuce(spring-data-redis)");
+        assertThat(driverInfo.getName()).isEqualTo("Lettuce");
+    }
+
+    @Test
+    void setDriverInfoUpstreamDriversWithAndWithoutVersion() {
+        RedisURI redisURI = RedisURI.create("redis://localhost");
+
+        redisURI.setDriverInfo(DriverInfo.builder().addUpstreamDriver("spring-data-redis")
+                .addUpstreamDriver("spring-session", "3.3.0").build());
+        assertThat(redisURI.getLibraryName()).isEqualTo("Lettuce(spring-session_v3.3.0;spring-data-redis)");
+
+        redisURI.setDriverInfo(DriverInfo.builder().addUpstreamDriver("spring-data-redis", "3.2.0")
+                .addUpstreamDriver("spring-session").build());
+        assertThat(redisURI.getLibraryName()).isEqualTo("Lettuce(spring-session;spring-data-redis_v3.2.0)");
+    }
+
+    @Test
+    void driverInfoChainingWithoutVersion() {
+        RedisURI redisURI = RedisURI.create("redis://localhost");
+
+        // Spring Data Redis adds itself without a version
+        redisURI.setDriverInfo(DriverInfo.builder().addUpstreamDriver("spring-data-redis").build());
+
+        // Spring Session chains onto it, also without a version
+        DriverInfo withSession = DriverInfo.builder(redisURI.getDriverInfo()).addUpstreamDriver("spring-session").build();
+        redisURI.setDriverInfo(withSession);
+
+        assertThat(redisURI.getLibraryName()).isEqualTo("Lettuce(spring-session;spring-data-redis)");
+    }
+
+    @Test
+    void driverInfoBuilderWithoutVersionInvalidNameShouldFail() {
+        assertThatThrownBy(() -> DriverInfo.builder().addUpstreamDriver(null)).isInstanceOf(IllegalArgumentException.class);
+        // Empty name
+        assertThatThrownBy(() -> DriverInfo.builder().addUpstreamDriver("")).isInstanceOf(IllegalArgumentException.class);
+        // Name starting with a number
+        assertThatThrownBy(() -> DriverInfo.builder().addUpstreamDriver("123driver"))
+                .isInstanceOf(IllegalArgumentException.class);
+        // Name with dots (not allowed in Maven artifactId)
+        assertThatThrownBy(() -> DriverInfo.builder().addUpstreamDriver("com.example.driver"))
+                .isInstanceOf(IllegalArgumentException.class);
+        // Name with uppercase letters
+        assertThatThrownBy(() -> DriverInfo.builder().addUpstreamDriver("Spring-Data-Redis"))
+                .isInstanceOf(IllegalArgumentException.class);
+        // Name with spaces
+        assertThatThrownBy(() -> DriverInfo.builder().addUpstreamDriver("spring data"))
+                .isInstanceOf(IllegalArgumentException.class);
+        // Name with braces, which delimit the upstream drivers in the formatted name
+        assertThatThrownBy(() -> DriverInfo.builder().addUpstreamDriver("spring(data)"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void driverInfoBuilderNullVersionShouldFail() {
+        // The version stays mandatory here; addUpstreamDriver(String) is the variant without a version
+        assertThatThrownBy(() -> DriverInfo.builder().addUpstreamDriver("spring-data-redis", null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void defaultLibraryName() {
         // Requirement 4: Default behavior - library name defaults to "Lettuce"
         RedisURI redisURI = RedisURI.create("redis://localhost");

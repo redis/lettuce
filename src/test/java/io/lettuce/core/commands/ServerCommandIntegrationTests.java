@@ -661,6 +661,27 @@ public class ServerCommandIntegrationTests extends TestSupport {
     }
 
     @Test
+    @EnabledOnCommand("WAITAOF")
+    // Redis 7.2
+    void clientSetinfoWithUpstreamDriverWithoutVersion() {
+        redis.clientSetinfo("lib-name", "lettuce(spring-data-redis)");
+
+        assertThat(redis.clientInfo().contains("lib-name=lettuce(spring-data-redis)")).isTrue();
+    }
+
+    @Test
+    @EnabledOnCommand("WAITAOF")
+    // Redis 7.2
+    void connectWithUpstreamDriverWithoutVersion() {
+        DriverInfo driverInfo = DriverInfo.builder().addUpstreamDriver("spring-data-redis").build();
+        RedisURI redisURI = RedisURI.Builder.redis(host, port).withDriverInfo(driverInfo).build();
+
+        try (StatefulRedisConnection<String, String> connection = client.connect(redisURI)) {
+            assertThat(connection.sync().clientInfo()).contains("lib-name=Lettuce(spring-data-redis)");
+        }
+    }
+
+    @Test
     void testReadOnlyCommands() {
         for (ProtocolKeyword readOnlyCommand : ClusterReadOnlyCommands.getReadOnlyCommands()) {
             assertThat(isCommandReadOnly(readOnlyCommand.toString())).isTrue();
