@@ -22,6 +22,7 @@ package io.lettuce.core;
 import java.io.Serializable;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Iterator;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
@@ -46,8 +47,10 @@ import io.lettuce.core.resource.ClientResources;
  * @author Jim Brunner
  * @author Vaibhav Vashisht
  */
-@SuppressWarnings("serial")
 public class ClientOptions implements Serializable {
+
+    // Preserve the serial version generated for ClientOptions in 7.9.0.
+    private static final long serialVersionUID = 59363968370597604L;
 
     public static final boolean DEFAULT_AUTO_RECONNECT = true;
 
@@ -128,6 +131,8 @@ public class ClientOptions implements Serializable {
 
     private final boolean suspendReconnectOnProtocolFailure;
 
+    private final Duration connectionInitializationTimeout;
+
     private final TimeoutOptions timeoutOptions;
 
     private final boolean useHashIndexedQueue;
@@ -149,6 +154,7 @@ public class ClientOptions implements Serializable {
         this.socketOptions = builder.socketOptions;
         this.sslOptions = builder.sslOptions;
         this.suspendReconnectOnProtocolFailure = builder.suspendReconnectOnProtocolFailure;
+        this.connectionInitializationTimeout = builder.connectionInitializationTimeout;
         this.timeoutOptions = builder.timeoutOptions;
         this.useHashIndexedQueue = builder.useHashIndexedQueue;
     }
@@ -170,6 +176,7 @@ public class ClientOptions implements Serializable {
         this.socketOptions = original.getSocketOptions();
         this.sslOptions = original.getSslOptions();
         this.suspendReconnectOnProtocolFailure = original.isSuspendReconnectOnProtocolFailure();
+        this.connectionInitializationTimeout = original.getConnectionInitializationTimeout();
         this.timeoutOptions = original.getTimeoutOptions();
         this.useHashIndexedQueue = original.isUseHashIndexedQueue();
     }
@@ -236,6 +243,8 @@ public class ClientOptions implements Serializable {
         private SslOptions sslOptions = DEFAULT_SSL_OPTIONS;
 
         private boolean suspendReconnectOnProtocolFailure = DEFAULT_SUSPEND_RECONNECT_PROTO_FAIL;
+
+        private Duration connectionInitializationTimeout;
 
         private TimeoutOptions timeoutOptions = DEFAULT_TIMEOUT_OPTIONS;
 
@@ -483,6 +492,29 @@ public class ClientOptions implements Serializable {
         }
 
         /**
+         * Set the overall timeout from channel registration through TCP connect, TLS negotiation and Redis handshake
+         * completion. The individual socket connect and TLS handshake timeouts still apply. This option does not change command
+         * timeouts.
+         *
+         * @param timeout a positive duration, or {@code null} to restore the default of {@link RedisURI#getTimeout()}.
+         * @return {@code this}
+         * @throws IllegalArgumentException if the timeout is not positive or cannot be represented in nanoseconds.
+         * @since 8.0
+         */
+        public Builder connectionInitializationTimeout(Duration timeout) {
+
+            if (timeout != null) {
+                LettuceAssert.isTrue(timeout.compareTo(Duration.ZERO) > 0,
+                        "Connection initialization timeout must be positive");
+                LettuceAssert.isTrue(timeout.compareTo(Duration.ofNanos(Long.MAX_VALUE)) <= 0,
+                        "Connection initialization timeout must fit in a long value in nanoseconds");
+            }
+
+            this.connectionInitializationTimeout = timeout;
+            return this;
+        }
+
+        /**
          * Sets the {@link TimeoutOptions} to expire and cancel commands. See {@link #DEFAULT_TIMEOUT_OPTIONS}.
          *
          * @param timeoutOptions must not be {@code null}.
@@ -539,6 +571,7 @@ public class ClientOptions implements Serializable {
                 .pingBeforeActivateConnection(isPingBeforeActivateConnection()).protocolVersion(getConfiguredProtocolVersion())
                 .requestQueueSize(getRequestQueueSize()).scriptCharset(getScriptCharset()).jsonParser(getJsonParser())
                 .socketOptions(getSocketOptions()).sslOptions(getSslOptions())
+                .connectionInitializationTimeout(getConnectionInitializationTimeout())
                 .suspendReconnectOnProtocolFailure(isSuspendReconnectOnProtocolFailure()).timeoutOptions(getTimeoutOptions());
 
         return builder;
@@ -748,6 +781,16 @@ public class ClientOptions implements Serializable {
      */
     public SslOptions getSslOptions() {
         return sslOptions;
+    }
+
+    /**
+     * Get the configured connection initialization timeout.
+     *
+     * @return the timeout, or {@code null} to use {@link RedisURI#getTimeout()} for each connection.
+     * @since 8.0
+     */
+    public Duration getConnectionInitializationTimeout() {
+        return connectionInitializationTimeout;
     }
 
     /**

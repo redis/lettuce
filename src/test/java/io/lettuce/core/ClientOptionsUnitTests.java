@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 import io.lettuce.core.json.DefaultJsonParser;
 import io.lettuce.core.json.JsonArray;
@@ -40,6 +41,37 @@ class ClientOptionsUnitTests {
         assertThat(options.getReadOnlyCommands().isReadOnly(new Command<>(CommandType.PUBLISH, null))).isFalse();
         assertThat(options.getReadOnlyCommands().isReadOnly(new Command<>(CommandType.GET, null))).isTrue();
         assertThat(options.getJsonParser().get()).isInstanceOf(DefaultJsonParser.class);
+    }
+
+    @Test
+    void shouldPreserveAndResetInitializationTimeout() {
+
+        Duration timeout = Duration.ofSeconds(5);
+        ClientOptions options = ClientOptions.builder().connectionInitializationTimeout(timeout).build();
+
+        assertThat(ClientOptions.copyOf(options).getConnectionInitializationTimeout()).isEqualTo(timeout);
+        assertThat(options.mutate().build().getConnectionInitializationTimeout()).isEqualTo(timeout);
+        assertThat(options.mutate().connectionInitializationTimeout(null).build().getConnectionInitializationTimeout())
+                .isNull();
+    }
+
+    @Test
+    void shouldRejectNonPositiveInitializationTimeout() {
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ClientOptions.builder().connectionInitializationTimeout(Duration.ZERO));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ClientOptions.builder().connectionInitializationTimeout(Duration.ofMillis(-1)));
+    }
+
+    @Test
+    void shouldRejectInitializationTimeoutThatOverflowsNanoseconds() {
+
+        Duration max = Duration.ofNanos(Long.MAX_VALUE);
+        assertThat(ClientOptions.builder().connectionInitializationTimeout(max).build().getConnectionInitializationTimeout())
+                .isEqualTo(max);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ClientOptions.builder().connectionInitializationTimeout(max.plusNanos(1)));
     }
 
     @Test

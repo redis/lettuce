@@ -4,6 +4,7 @@ import static io.lettuce.TestTags.UNIT_TEST;
 import static org.assertj.core.api.Assertions.*;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Tag;
@@ -22,6 +23,21 @@ import io.lettuce.core.protocol.ProtocolVersion;
  */
 @Tag(UNIT_TEST)
 class ClusterClientOptionsUnitTests {
+
+    @Test
+    void shouldPreserveInitializationTimeout() {
+
+        Duration timeout = Duration.ofSeconds(5);
+        ClientOptions standalone = ClientOptions.builder().connectionInitializationTimeout(timeout).build();
+        ClusterClientOptions cluster = ClusterClientOptions.builder(standalone).build();
+
+        assertThat(cluster.getConnectionInitializationTimeout()).isEqualTo(timeout);
+        assertThat(ClusterClientOptions.copyOf(cluster).getConnectionInitializationTimeout()).isEqualTo(timeout);
+        assertThat(cluster.mutate().build().getConnectionInitializationTimeout()).isEqualTo(timeout);
+
+        ClusterClientOptions updated = cluster.mutate().connectionInitializationTimeout(Duration.ofSeconds(2)).build();
+        assertThat(updated.getConnectionInitializationTimeout()).isEqualTo(Duration.ofSeconds(2));
+    }
 
     @Test
     void testCopy() {
