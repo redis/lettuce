@@ -202,9 +202,12 @@ public class MicrometerTracing implements Tracing {
                         + " must implement CompleteableCommand to attach Span completion to command completion");
             }
 
-            this.observation.start();
-            this.observationStarted.set(true);
-            finishIfReady(command);
+            try {
+                this.observation.start();
+            } finally {
+                this.observationStarted.set(true);
+                finishIfReady(command);
+            }
             return this;
         }
 

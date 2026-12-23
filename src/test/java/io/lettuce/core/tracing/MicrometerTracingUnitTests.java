@@ -2,6 +2,7 @@ package io.lettuce.core.tracing;
 
 import static io.lettuce.TestTags.UNIT_TEST;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
@@ -23,6 +24,24 @@ import org.mockito.InOrder;
 
 @Tag(UNIT_TEST)
 class MicrometerTracingUnitTests {
+
+    @Test
+    void shouldFinishCompletedCommandWhenObservationStartThrows() {
+        Observation observation = mock(Observation.class);
+        IllegalStateException failure = new IllegalStateException("start failed");
+        when(observation.start()).thenThrow(failure);
+        AsyncCommand<String, String, String> command = new AsyncCommand<>(
+                new Command<>(CommandType.PING, new StatusOutput<>(StringCodec.UTF8)));
+        assertThat(command.cancel(false)).isTrue();
+
+        MicrometerTracing.MicrometerSpan span = new MicrometerTracing.MicrometerSpan("Redis", context -> observation);
+        assertThatThrownBy(() -> span.start(command)).isSameAs(failure);
+
+        InOrder inOrder = inOrder(observation);
+        inOrder.verify(observation).start();
+        inOrder.verify(observation).error(any(Throwable.class));
+        inOrder.verify(observation).stop();
+    }
 
     @Test
     void shouldCompleteSpanAfterObservationStartWhenCommandWasAlreadyCancelled() {
