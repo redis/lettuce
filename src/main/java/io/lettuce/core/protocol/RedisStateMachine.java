@@ -43,6 +43,7 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
  * @author Helly Guo
  * @author shikharid
  * @author Tihomir Mateev
+ * @author Jinsu Hong
  */
 public class RedisStateMachine {
 
@@ -606,6 +607,15 @@ public class RedisStateMachine {
     private static State.Result handleAttribute(RedisStateMachine rsm, State state, ByteBuf buffer,
             CommandOutput<?, ?, ?> output, Consumer<Throwable> errorHandler) {
         throw new RedisProtocolException("Not implemented");
+    }
+
+    /**
+     * Check whether decoding of an aggregate (multi-element) response is currently in progress.
+     *
+     * @return {@code true} if an aggregate response header has been decoded and its elements are still being decoded.
+     */
+    boolean isAggregateDecodeInProgress() {
+        return stackElements > 1;
     }
 
     /**

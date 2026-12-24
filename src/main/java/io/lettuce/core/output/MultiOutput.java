@@ -27,6 +27,7 @@ import java.util.Queue;
 import io.lettuce.core.internal.ExceptionFactory;
 import io.lettuce.core.TransactionResult;
 import io.lettuce.core.codec.RedisCodec;
+import io.lettuce.core.internal.LettuceAssert;
 import io.lettuce.core.internal.LettuceFactories;
 import io.lettuce.core.protocol.RedisCommand;
 
@@ -37,6 +38,7 @@ import io.lettuce.core.protocol.RedisCommand;
  * @param <V> Value type.
  * @author Will Glozer
  * @author Mark Paluch
+ * @author Jinsu Hong
  */
 public class MultiOutput<K, V> extends CommandOutput<K, V, TransactionResult> {
 
@@ -60,6 +62,36 @@ public class MultiOutput<K, V> extends CommandOutput<K, V, TransactionResult> {
     public void cancel() {
         for (RedisCommand<K, V, ?> c : queue) {
             c.complete();
+        }
+    }
+
+    /**
+     * Complete all pending commands in this transaction exceptionally. If a command throws a runtime exception during
+     * completion, continue with the remaining commands before rethrowing the first exception.
+     *
+     * @param throwable the failure cause, must not be {@code null}.
+     * @throws IllegalArgumentException if {@code throwable} is {@code null}.
+     * @throws RuntimeException if a command throws a runtime exception during completion.
+     * @since 8.0
+     */
+    public void completeExceptionally(Throwable throwable) {
+
+        LettuceAssert.notNull(throwable, "Throwable must not be null");
+
+        RuntimeException failure = null;
+        RedisCommand<K, V, ?> command;
+        while ((command = queue.poll()) != null) {
+            try {
+                command.completeExceptionally(throwable);
+            } catch (RuntimeException ex) {
+                if (failure == null) {
+                    failure = ex;
+                }
+            }
+        }
+
+        if (failure != null) {
+            throw failure;
         }
     }
 

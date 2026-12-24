@@ -46,6 +46,7 @@ import io.lettuce.core.internal.LettuceAssert;
 import io.lettuce.core.internal.LettuceSets;
 import io.lettuce.core.metrics.CommandLatencyRecorder;
 import io.lettuce.core.output.CommandOutput;
+import io.lettuce.core.output.MultiOutput;
 import io.lettuce.core.output.PushOutput;
 import io.lettuce.core.resource.ClientResources;
 import io.lettuce.core.tracing.TraceContext;
@@ -77,6 +78,7 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
  * @author Gavin Cook
  * @author Anuraag Agrawal
  * @author Tihomir Mateev
+ * @author Jinsu Hong
  */
 public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCommands {
 
@@ -127,6 +129,8 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
     private boolean hasDecodeProgress;
 
     private PushOutput<ByteBuffer, ByteBuffer> pushOutput;
+
+    private RedisCommand<?, ?, ?> partiallyDecodedCommand;
 
     private LifecycleState lifecycleState = LifecycleState.NOT_CONNECTED;
 
@@ -286,12 +290,7 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
             }
             logLevel = InternalLogLevel.DEBUG;
 
-            try {
-                command.completeExceptionally(cause);
-            } catch (Exception ex) {
-                logger.warn("{} Unexpected exception during command completion exceptionally: {}", logPrefix, ex.toString(),
-                        ex);
-            }
+            failCommand(command, cause);
         }
 
         if (channel == null || !channel.isActive() || !isConnected()) {
@@ -369,6 +368,7 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
         setState(LifecycleState.DEACTIVATING);
 
         endpoint.notifyChannelInactive(ctx.channel());
+        failPartiallyDecodedCommand();
         endpoint.notifyDrainQueuedCommands(this);
 
         setState(LifecycleState.DEACTIVATED);
@@ -816,7 +816,13 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
 
     private boolean decode0(ChannelHandlerContext ctx, ByteBuf buffer, RedisCommand<?, ?, ?> command) {
 
-        if (!decode(buffer, command, getCommandOutput(command))) {
+        CommandOutput<?, ?, ?> commandOutput = getCommandOutput(command);
+        if (!decode(buffer, command, commandOutput)) {
+
+            if (commandOutput != null && commandOutput == command.getOutput() && rsm != null
+                    && rsm.isAggregateDecodeInProgress()) {
+                partiallyDecodedCommand = command;
+            }
 
             if (command instanceof DemandAware.Sink) {
 
@@ -828,6 +834,8 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
 
             return false;
         }
+
+        partiallyDecodedCommand = null;
 
         if (!ctx.channel().config().isAutoRead()) {
             ctx.channel().config().setAutoRead(true);
@@ -963,7 +971,55 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
         cancelCommands("Reset", drainCommands(stack));
     }
 
+    private void failPartiallyDecodedCommand() {
+
+        RedisCommand<?, ?, ?> command = partiallyDecodedCommand;
+        partiallyDecodedCommand = null;
+
+        if (command == null) {
+            return;
+        }
+
+        if (stack.peek() == command) {
+            stack.poll();
+        }
+
+        if (command instanceof DemandAware.Sink) {
+            ((DemandAware.Sink) command).removeSource();
+        }
+
+        RedisConnectionException exception = new RedisConnectionException(
+                "Connection closed while decoding response for command " + command.getType());
+
+        // A connection reset can fail EXEC in exceptionCaught before channelInactive runs.
+        CommandOutput<?, ?, ?> output = command.getOutput();
+        if (output instanceof MultiOutput) {
+            try {
+                ((MultiOutput<?, ?>) output).completeExceptionally(exception);
+            } catch (Exception ex) {
+                logger.warn("{} Exception while failing pending transaction commands", logPrefix(), ex);
+            }
+        }
+
+        if (!command.isDone()) {
+            if (debugEnabled) {
+                logger.debug("{} Failing partially decoded command {} on disconnect", logPrefix(), command);
+            }
+            failCommand(command, exception);
+        }
+    }
+
+    private void failCommand(RedisCommand<?, ?, ?> command, Throwable cause) {
+        try {
+            command.completeExceptionally(cause);
+        } catch (Exception ex) {
+            logger.warn("{} Exception while failing command", logPrefix(), ex);
+        }
+    }
+
     private void resetInternals() {
+
+        partiallyDecodedCommand = null;
 
         if (rsm != null) {
             rsm.reset();

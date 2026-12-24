@@ -30,11 +30,14 @@ import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 
@@ -49,6 +52,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -57,14 +62,23 @@ import org.mockito.quality.Strictness;
 
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.KeyValue;
+import io.lettuce.core.RedisConnectionException;
 import io.lettuce.core.RedisException;
+import io.lettuce.core.RedisReactiveCommandsImpl;
+import io.lettuce.core.TransactionResult;
+import io.lettuce.core.api.StatefulRedisConnection;
 import io.lettuce.core.api.push.PushListener;
 import io.lettuce.core.api.push.PushMessage;
 import io.lettuce.core.codec.StringCodec;
 import io.lettuce.core.metrics.CommandLatencyCollector;
 import io.lettuce.core.output.KeyValueListOutput;
+import io.lettuce.core.output.MapOutput;
+import io.lettuce.core.output.MultiOutput;
 import io.lettuce.core.output.StatusOutput;
 import io.lettuce.core.output.ValueListOutput;
+import io.lettuce.core.output.ValueOutput;
+import io.lettuce.core.pubsub.PubSubCommandHandler;
+import io.lettuce.core.pubsub.PubSubEndpoint;
 import io.lettuce.core.resource.ClientResources;
 import io.lettuce.core.tracing.Tracing;
 import io.lettuce.test.Delay;
@@ -80,6 +94,7 @@ import io.netty.channel.ChannelPromise;
 import io.netty.channel.DefaultChannelPromise;
 import io.netty.channel.EventLoop;
 import io.netty.util.concurrent.ImmediateEventExecutor;
+import reactor.test.StepVerifier;
 
 /**
  * Unit tests for {@link CommandHandler}.
@@ -88,6 +103,7 @@ import io.netty.util.concurrent.ImmediateEventExecutor;
  * @author Jongyeol Choi
  * @author Gavin Cook
  * @author Shaphan
+ * @author Jinsu Hong
  */
 @Tag(UNIT_TEST)
 @ExtendWith(MockitoExtension.class)
@@ -648,6 +664,261 @@ class CommandHandlerUnitTests {
         assertThat(stack).hasSize(0);
 
         sut.channelUnregistered(context);
+    }
+
+    /**
+     * @see <a href="https://github.com/redis/lettuce/issues/4083">Issue 4083</a>
+     */
+    @ParameterizedTest
+    @ValueSource(strings = { "*2", "%1" })
+    void shouldCompleteHgetallWhenFieldAndValueArriveInSeparateReads(String header) throws Exception {
+
+        AsyncCommand<String, String, Map<String, String>> hgetall = new AsyncCommand<>(new Command<>(CommandType.HGETALL,
+                new MapOutput<>(StringCodec.UTF8), new CommandArgs<>(StringCodec.UTF8).addKey("hash")));
+        connectAndWrite(hgetall);
+
+        sut.channelRead(context, Unpooled.copiedBuffer(header + "\r\n$5\r\ncolor\r\n", StandardCharsets.US_ASCII));
+        assertThat(hgetall).isNotDone();
+
+        sut.channelRead(context, Unpooled.copiedBuffer("$3\r\nred\r\n", StandardCharsets.US_ASCII));
+        assertThat(hgetall).isCompletedWithValue(Collections.singletonMap("color", "red"));
+        assertThat(disconnectAndDrain()).isEmpty();
+    }
+
+    /**
+     * @see <a href="https://github.com/redis/lettuce/issues/4083">Issue 4083</a>
+     */
+    @ParameterizedTest
+    @ValueSource(strings = { "*2\r\n", "*2\r\n$5\r\ncolor\r\n" })
+    void shouldFailPartiallyDecodedCommandOnDisconnectAndDrainRemainingCommands(String reply) throws Exception {
+
+        AsyncCommand<String, String, Map<String, String>> hgetall = new AsyncCommand<>(new Command<>(CommandType.HGETALL,
+                new MapOutput<>(StringCodec.UTF8), new CommandArgs<>(StringCodec.UTF8).addKey("hash")));
+        AsyncCommand<String, String, String> get = new AsyncCommand<>(new Command<>(CommandType.GET,
+                new ValueOutput<>(StringCodec.UTF8), new CommandArgs<>(StringCodec.UTF8).addKey("k")));
+
+        connectAndWrite(hgetall, get);
+        assertThat(stack).hasSize(2);
+
+        sut.channelRead(context, Unpooled.wrappedBuffer(reply.getBytes()));
+        assertThat(hgetall.isDone()).isFalse();
+
+        Collection<RedisCommand<?, ?, ?>> drained = disconnectAndDrain();
+
+        assertThat(hgetall.isCompletedExceptionally()).isTrue();
+        assertThatThrownBy(hgetall::join).hasCauseInstanceOf(RedisConnectionException.class);
+        assertThat(get.isDone()).isFalse();
+        assertThat(drained).containsExactly(get);
+    }
+
+    /**
+     * @see <a href="https://github.com/redis/lettuce/issues/4083">Issue 4083</a>
+     */
+    @ParameterizedTest
+    @ValueSource(strings = { "*2", "%1" })
+    void shouldFailReactiveHgetallWithoutEmittingAPartialResult(String header,
+            @Mock StatefulRedisConnection<String, String> connection) throws Exception {
+
+        when(connection.getResources()).thenReturn(clientResources);
+        when(connection.getOptions()).thenReturn(ClientOptions.create());
+        when(connection.dispatch(any(RedisCommand.class))).thenAnswer(invocation -> {
+            RedisCommand<?, ?, ?> command = invocation.getArgument(0);
+            connectAndWrite(command);
+            return command;
+        });
+
+        RedisReactiveCommandsImpl<String, String> reactive = new RedisReactiveCommandsImpl<>(connection, StringCodec.UTF8);
+        StepVerifier subscriber = StepVerifier.create(reactive.hgetall("hash")).expectError(RedisConnectionException.class)
+                .verifyLater();
+
+        sut.channelRead(context, Unpooled.copiedBuffer(header + "\r\n$5\r\ncolor\r\n", StandardCharsets.US_ASCII));
+
+        assertThat(disconnectAndDrain()).isEmpty();
+        subscriber.verify(Duration.ofSeconds(1));
+    }
+
+    @Test
+    void shouldKeepPendingCommandWhenDisconnectingDuringAnInterleavedPubSubMessage() throws Exception {
+
+        ClientOptions options = ClientOptions.create();
+        PubSubEndpoint<String, String> pubSubEndpoint = new PubSubEndpoint<>(options, clientResources);
+        pubSubEndpoint.setConnectionFacade(mock(ConnectionFacade.class));
+        sut = new PubSubCommandHandler<>(options, clientResources, StringCodec.UTF8, pubSubEndpoint);
+        Command<String, String, String> ping = new Command<>(CommandType.PING, new StatusOutput<>(StringCodec.UTF8));
+
+        connectAndWrite(ping);
+        sut.channelRead(context, Unpooled.copiedBuffer("*3\r\n$7\r\nmessage\r\n", StandardCharsets.US_ASCII));
+        sut.channelInactive(context);
+
+        assertThat(ping.isDone()).isFalse();
+        assertThat(pubSubEndpoint.drainCommands()).containsExactly(ping);
+        sut.channelUnregistered(context);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { ">2\r\n+caching\r\n", "$5\r\nhel" })
+    void shouldDrainGetWhenPartialPushOrBulkStringLeavesOutputUntouched(String reply) throws Exception {
+
+        AsyncCommand<String, String, String> get = new AsyncCommand<>(new Command<>(CommandType.GET,
+                new ValueOutput<>(StringCodec.UTF8), new CommandArgs<>(StringCodec.UTF8).addKey("k")));
+
+        connectAndWrite(get);
+        sut.channelRead(context, Unpooled.copiedBuffer(reply, StandardCharsets.US_ASCII));
+
+        Collection<RedisCommand<?, ?, ?>> drained = disconnectAndDrain();
+
+        assertThat(get).isNotDone();
+        assertThat(drained).containsExactly(get);
+    }
+
+    /**
+     * @see <a href="https://github.com/redis/lettuce/issues/4083">Issue 4083</a>
+     */
+    @Test
+    void shouldDrainTransactionWhenDisconnectOccursDuringPartialMultiReply() throws Exception {
+
+        AsyncCommand<String, String, String> multi = new AsyncCommand<>(
+                new Command<>(CommandType.MULTI, new StatusOutput<>(StringCodec.UTF8)));
+        TransactionalCommand<String, String, String> set = new TransactionalCommand<>(
+                new AsyncCommand<>(new Command<>(CommandType.SET, new StatusOutput<>(StringCodec.UTF8),
+                        new CommandArgs<>(StringCodec.UTF8).addKey("k").addValue("v"))));
+        MultiOutput<String, String> multiOutput = new MultiOutput<>(StringCodec.UTF8);
+        multiOutput.add(set);
+        AsyncCommand<String, String, TransactionResult> exec = new AsyncCommand<>(new Command<>(CommandType.EXEC, multiOutput));
+
+        connectAndWrite(multi, set, exec);
+
+        // Partial simple string reply for MULTI must not fail MULTI and leak SET outside the transaction.
+        sut.channelRead(context, Unpooled.wrappedBuffer("+O".getBytes()));
+
+        Collection<RedisCommand<?, ?, ?>> drained = disconnectAndDrain();
+
+        assertThat(multi.isDone()).isFalse();
+        assertThat(set.isDone()).isFalse();
+        assertThat(exec.isDone()).isFalse();
+        assertThat(drained).containsExactly(multi, set, exec);
+    }
+
+    /**
+     * @see <a href="https://github.com/redis/lettuce/issues/4083">Issue 4083</a>
+     */
+    @Test
+    void shouldFailRemainingTransactionCommandsWhenExecDisconnectsMidReply() throws Exception {
+
+        AsyncCommand<String, String, String> set1 = new AsyncCommand<>(new Command<>(CommandType.SET,
+                new StatusOutput<>(StringCodec.UTF8), new CommandArgs<>(StringCodec.UTF8).addKey("k1").addValue("v1")));
+        AsyncCommand<String, String, String> set2 = new AsyncCommand<>(new Command<>(CommandType.SET,
+                new StatusOutput<>(StringCodec.UTF8), new CommandArgs<>(StringCodec.UTF8).addKey("k2").addValue("v2")));
+        TransactionalCommand<String, String, String> txSet1 = new TransactionalCommand<>(set1);
+        TransactionalCommand<String, String, String> txSet2 = new TransactionalCommand<>(set2);
+
+        // Simulate submission completion (+QUEUED) so only EXEC completion remains.
+        txSet1.complete();
+        txSet2.complete();
+
+        MultiOutput<String, String> multiOutput = new MultiOutput<>(StringCodec.UTF8);
+        multiOutput.add(txSet1);
+        multiOutput.add(txSet2);
+        AsyncCommand<String, String, TransactionResult> exec = new AsyncCommand<>(new Command<>(CommandType.EXEC, multiOutput));
+
+        connectAndWrite(exec);
+
+        // Partial EXEC array reply with only the first inner command's reply before disconnect.
+        sut.channelRead(context, Unpooled.wrappedBuffer("*2\r\n+OK\r\n".getBytes()));
+        assertThat(set1.isDone()).isTrue();
+        assertThat(set1.join()).isEqualTo("OK");
+        assertThat(set2.isDone()).isFalse();
+        assertThat(exec.isDone()).isFalse();
+
+        Collection<RedisCommand<?, ?, ?>> drained = disconnectAndDrain();
+
+        assertThat(exec.isCompletedExceptionally()).isTrue();
+        assertThatThrownBy(exec::join).hasCauseInstanceOf(RedisConnectionException.class);
+        assertThat(set2.isCompletedExceptionally()).isTrue();
+        assertThatThrownBy(set2::join).hasCauseInstanceOf(RedisConnectionException.class);
+        assertThat(drained).isEmpty();
+    }
+
+    /**
+     * @see <a href="https://github.com/redis/lettuce/issues/4083">Issue 4083</a>
+     */
+    @Test
+    void shouldFailPendingTransactionCommandsWhenConnectionResetFailsExecBeforeDisconnect() throws Exception {
+
+        AsyncCommand<String, String, Map<String, String>> hgetall = new AsyncCommand<>(
+                new Command<>(CommandType.HGETALL, new MapOutput<>(StringCodec.UTF8)));
+        TransactionalCommand<String, String, Map<String, String>> queued = new TransactionalCommand<>(hgetall);
+        MultiOutput<String, String> output = new MultiOutput<>(StringCodec.UTF8);
+        output.add(queued);
+        AsyncCommand<String, String, TransactionResult> exec = new AsyncCommand<>(new Command<>(CommandType.EXEC, output));
+        AsyncCommand<String, String, String> get = new AsyncCommand<>(
+                new Command<>(CommandType.GET, new ValueOutput<>(StringCodec.UTF8)));
+
+        connectAndWrite(queued, exec, get);
+        sut.channelRead(context, Unpooled.wrappedBuffer("+QUEUED\r\n*1\r\n*2\r\n$5\r\ncolor\r\n".getBytes()));
+        IOException reset = new IOException("Connection reset");
+        sut.exceptionCaught(context, reset);
+        assertThat(exec.isCompletedExceptionally()).isTrue();
+
+        Collection<RedisCommand<?, ?, ?>> drained = disconnectAndDrain();
+
+        assertThatThrownBy(exec::join).hasCause(reset);
+        assertThat(hgetall.isCompletedExceptionally()).isTrue();
+        assertThatThrownBy(hgetall::join).hasCauseInstanceOf(RedisConnectionException.class);
+        assertThat(get.isDone()).isFalse();
+        assertThat(drained).containsExactly(get);
+    }
+
+    @Test
+    void shouldStillDrainRemainingCommandsWhenFailingPartiallyDecodedCommandThrows() throws Exception {
+
+        CommandWrapper<String, String, Map<String, String>> failingHgetall = new CommandWrapper<String, String, Map<String, String>>(
+                new Command<>(CommandType.HGETALL, new MapOutput<>(StringCodec.UTF8),
+                        new CommandArgs<>(StringCodec.UTF8).addKey("hash"))) {
+
+            @Override
+            public boolean completeExceptionally(Throwable ex) {
+                throw new IllegalStateException("subscriber failure");
+            }
+
+        };
+        AsyncCommand<String, String, String> get = new AsyncCommand<>(new Command<>(CommandType.GET,
+                new ValueOutput<>(StringCodec.UTF8), new CommandArgs<>(StringCodec.UTF8).addKey("k")));
+
+        connectAndWrite(failingHgetall, get);
+
+        sut.channelRead(context, Unpooled.wrappedBuffer("*2\r\n$5\r\ncolor\r\n".getBytes()));
+
+        Collection<RedisCommand<?, ?, ?>> drained = disconnectAndDrain();
+
+        assertThat(get.isDone()).isFalse();
+        assertThat(drained).containsExactly(get);
+    }
+
+    private void connectAndWrite(RedisCommand<?, ?, ?>... commands) throws Exception {
+
+        sut.channelRegistered(context);
+        sut.channelActive(context);
+
+        for (RedisCommand<?, ?, ?> command : commands) {
+            ChannelPromise promise = new DefaultChannelPromise(channel, ImmediateEventExecutor.INSTANCE);
+            sut.write(context, command, promise.setSuccess());
+        }
+    }
+
+    private Collection<RedisCommand<?, ?, ?>> disconnectAndDrain() throws Exception {
+
+        List<RedisCommand<?, ?, ?>> drained = new ArrayList<>();
+        doAnswer(invocation -> {
+            HasQueuedCommands queued = invocation.getArgument(0);
+            drained.addAll(queued.drainQueue());
+            return null;
+        }).when(endpoint).notifyDrainQueuedCommands(any());
+
+        sut.channelInactive(context);
+        verify(endpoint).notifyDrainQueuedCommands(sut);
+        sut.channelUnregistered(context);
+        return drained;
     }
 
 }
