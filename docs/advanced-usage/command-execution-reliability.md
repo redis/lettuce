@@ -148,6 +148,14 @@ Also, executions can fail in specific ways:
   `StreamingChannel` results in an error, or a consumer of Pub/Sub
   events fails while listener notification.
 
+- The connection closes after Lettuce decodes the header of an array,
+  map, or set but before it receives all the elements. Even the header
+  can change the command's output, so Lettuce skips replay for that
+  command and fails it with a `RedisConnectionException` unless it has
+  already failed. For a partial `EXEC` reply, pending commands in the
+  transaction also fail. Commands whose results were already delivered
+  keep those results.
+
 While the first is clearly a matter of configuration, the second
 deserves some thought: The command execution does not get feedback if
 there was a timeout. This is in general not distinguishable from a lost

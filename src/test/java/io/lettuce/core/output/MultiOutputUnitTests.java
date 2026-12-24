@@ -2,6 +2,7 @@ package io.lettuce.core.output;
 
 import static io.lettuce.TestTags.UNIT_TEST;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -26,9 +27,33 @@ import io.lettuce.core.Value;
 
 /**
  * @author Mark Paluch
+ * @author Jinsu Hong
  */
 @Tag(UNIT_TEST)
 class MultiOutputUnitTests {
+
+    @Test
+    void shouldFailRemainingCommandsWhenCommandCompletionThrows() {
+
+        MultiOutput<String, String> output = new MultiOutput<>(StringCodec.UTF8);
+        RuntimeException failure = new IllegalStateException("Subscriber failure");
+        output.add(new Command<String, String, String>(CommandType.SET, new StatusOutput<>(StringCodec.UTF8)) {
+
+            @Override
+            public boolean completeExceptionally(Throwable throwable) {
+                throw failure;
+            }
+
+        });
+        AsyncCommand<String, String, String> pending = new AsyncCommand<>(
+                new Command<>(CommandType.SET, new StatusOutput<>(StringCodec.UTF8)));
+        output.add(pending);
+
+        RuntimeException cause = new IllegalStateException("Connection closed");
+        assertThatThrownBy(() -> output.completeExceptionally(cause)).isSameAs(failure);
+        assertThat(pending.isCompletedExceptionally()).isTrue();
+        assertThatThrownBy(pending::join).hasCause(cause);
+    }
 
     @Test
     void shouldCompleteCommand() {
