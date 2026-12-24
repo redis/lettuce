@@ -368,6 +368,19 @@ public class CommandHandler extends ChannelDuplexHandler implements HasQueuedCom
         setState(LifecycleState.DISCONNECTED);
         setState(LifecycleState.DEACTIVATING);
 
+        if (hasDecodeProgress) {
+
+            // The command at the head of the stack was decoded partially. Its output may hold pending state from the
+            // interrupted response; discard it so the replayed command decodes the fresh response from the start.
+            RedisCommand<?, ?, ?> command = stack.peek();
+            if (command != null) {
+                CommandOutput<?, ?, ?> output = command.getOutput();
+                if (output != null) {
+                    output.reset();
+                }
+            }
+        }
+
         endpoint.notifyChannelInactive(ctx.channel());
         endpoint.notifyDrainQueuedCommands(this);
 

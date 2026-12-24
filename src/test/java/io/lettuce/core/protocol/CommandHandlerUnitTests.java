@@ -35,6 +35,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 
@@ -63,6 +64,7 @@ import io.lettuce.core.api.push.PushMessage;
 import io.lettuce.core.codec.StringCodec;
 import io.lettuce.core.metrics.CommandLatencyCollector;
 import io.lettuce.core.output.KeyValueListOutput;
+import io.lettuce.core.output.MapOutput;
 import io.lettuce.core.output.StatusOutput;
 import io.lettuce.core.output.ValueListOutput;
 import io.lettuce.core.resource.ClientResources;
@@ -648,6 +650,70 @@ class CommandHandlerUnitTests {
         assertThat(stack).hasSize(0);
 
         sut.channelUnregistered(context);
+    }
+
+    /**
+     * A partially decoded reply must not leak its pending output state into the reply of a replayed command.
+     *
+     * @see <a href="https://github.com/redis/lettuce/issues/4083">Issue 4083</a>
+     */
+    @Test
+    void shouldDiscardPartialMapOutputBeforeReplay() throws Exception {
+
+        Command<String, String, Map<String, String>> hgetallCommand = new Command<>(CommandType.HGETALL,
+                new MapOutput<>(StringCodec.UTF8), new CommandArgs<>(StringCodec.UTF8).addKey("key"));
+
+        ChannelPromise channelPromise = new DefaultChannelPromise(channel, ImmediateEventExecutor.INSTANCE);
+
+        sut.channelRegistered(context);
+        sut.channelActive(context);
+        sut.write(context, hgetallCommand, channelPromise);
+        assertThat(stack).hasSize(1);
+
+        // The field name is received, the value is pending. The connection drops at this point.
+        sut.channelRead(context, Unpooled.wrappedBuffer("*2\r\n$5\r\ncolor\r\n".getBytes()));
+        assertThat(hgetallCommand.isDone()).isFalse();
+
+        // The command is replayed on the reconnected channel with the same output; the server sends the full reply again.
+        sut.channelInactive(context);
+        sut.channelRegistered(context);
+        sut.channelActive(context);
+        sut.channelRead(context, Unpooled.wrappedBuffer("*2\r\n$5\r\ncolor\r\n$3\r\nred\r\n".getBytes()));
+
+        assertThat(hgetallCommand.isDone()).isTrue();
+        assertThat(hgetallCommand.get()).containsExactly(Map.entry("color", "red"));
+    }
+
+    /**
+     * A partially decoded reply must not leak its pending output state into the reply of a replayed command.
+     *
+     * @see <a href="https://github.com/redis/lettuce/issues/4083">Issue 4083</a>
+     */
+    @Test
+    void shouldDiscardPartialKeyValueListOutputBeforeReplay() throws Exception {
+
+        Command<String, String, List<KeyValue<String, String>>> hgetallCommand = new Command<>(CommandType.HGETALL,
+                new KeyValueListOutput<>(StringCodec.UTF8), new CommandArgs<>(StringCodec.UTF8).addKey("key"));
+
+        ChannelPromise channelPromise = new DefaultChannelPromise(channel, ImmediateEventExecutor.INSTANCE);
+
+        sut.channelRegistered(context);
+        sut.channelActive(context);
+        sut.write(context, hgetallCommand, channelPromise);
+        assertThat(stack).hasSize(1);
+
+        // The field name is received, the value is pending. The connection drops at this point.
+        sut.channelRead(context, Unpooled.wrappedBuffer("*2\r\n$5\r\ncolor\r\n".getBytes()));
+        assertThat(hgetallCommand.isDone()).isFalse();
+
+        // The command is replayed on the reconnected channel with the same output; the server sends the full reply again.
+        sut.channelInactive(context);
+        sut.channelRegistered(context);
+        sut.channelActive(context);
+        sut.channelRead(context, Unpooled.wrappedBuffer("*2\r\n$5\r\ncolor\r\n$3\r\nred\r\n".getBytes()));
+
+        assertThat(hgetallCommand.isDone()).isTrue();
+        assertThat(hgetallCommand.get()).containsExactly(KeyValue.fromNullable("color", "red"));
     }
 
 }

@@ -80,6 +80,14 @@ public class KeyValueListOutput<K, V> extends CommandOutput<K, V, List<KeyValue<
     }
 
     @Override
+    public void reset() {
+        initialized = false;
+        output = Collections.emptyList();
+        key = null;
+        hasKey = false;
+    }
+
+    @Override
     public void setSubscriber(Subscriber<KeyValue<K, V>> subscriber) {
         LettuceAssert.notNull(subscriber, "Subscriber must not be null");
         this.subscriber = subscriber;

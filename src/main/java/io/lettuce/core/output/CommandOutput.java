@@ -72,6 +72,16 @@ public abstract class CommandOutput<K, V, T> {
     }
 
     /**
+     * Discard any partially decoded response state so a replayed command can decode a fresh response. Implementations that keep
+     * state between elements of a response (such as a pending map key) must reset it to its initial state.
+     *
+     * @since 8.0
+     */
+    public void reset() {
+        // nothing to do by default
+    }
+
+    /**
      * Update the command output with a sequence of bytes, or {@code null}. Concrete {@link CommandOutput} implementations must
      * override this method to decode {@code bulk}/bytes response values.
      *

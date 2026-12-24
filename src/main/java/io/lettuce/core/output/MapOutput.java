@@ -117,4 +117,12 @@ public class MapOutput<K, V> extends CommandOutput<K, V, Map<K, V>> {
         }
     }
 
+    @Override
+    public void reset() {
+        initialized = false;
+        output = Collections.emptyMap();
+        key = null;
+        hasKey = false;
+    }
+
 }
