@@ -155,7 +155,7 @@ public class TextFieldArgs extends FieldArgs {
      * Builder for {@link TextFieldArgs}.
      * 
      */
-    public static class Builder extends FieldArgs.Builder<TextFieldArgs, Builder> {
+    public static class Builder extends FieldArgs.SortableBuilder<TextFieldArgs, Builder> {
 
         public Builder() {
             super(new TextFieldArgs());
@@ -170,6 +170,7 @@ public class TextFieldArgs extends FieldArgs {
          *
          * @return the instance of the {@link Builder} for the purpose of method chaining
          */
+        @Override
         public Builder sortable() {
             instance.sortable = true;
             return self();
@@ -184,6 +185,7 @@ public class TextFieldArgs extends FieldArgs {
          *
          * @return the instance of the {@link Builder} for the purpose of method chaining
          */
+        @Override
         public Builder unNormalizedForm() {
             instance.sortable = true;
             instance.unNormalizedForm = true;

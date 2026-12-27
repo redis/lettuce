@@ -124,7 +124,7 @@ public class TagFieldArgs extends FieldArgs {
      * Builder for {@link TagFieldArgs}.
      * 
      */
-    public static class Builder extends FieldArgs.Builder<TagFieldArgs, Builder> {
+    public static class Builder extends FieldArgs.SortableBuilder<TagFieldArgs, Builder> {
 
         public Builder() {
             super(new TagFieldArgs());
@@ -139,6 +139,7 @@ public class TagFieldArgs extends FieldArgs {
          *
          * @return the instance of the {@link Builder} for the purpose of method chaining
          */
+        @Override
         public Builder sortable() {
             instance.sortable = true;
             return self();
@@ -153,6 +154,7 @@ public class TagFieldArgs extends FieldArgs {
          *
          * @return the instance of the {@link Builder} for the purpose of method chaining
          */
+        @Override
         public Builder unNormalizedForm() {
             instance.sortable = true;
             instance.unNormalizedForm = true;

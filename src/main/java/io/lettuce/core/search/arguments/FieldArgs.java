@@ -132,6 +132,7 @@ public abstract class FieldArgs {
      * override this method.
      *
      * @param args the command arguments to modify
+     * @since 8.0
      */
     protected void buildSortableArgs(CommandArgs<?, ?> args) {
         // Only field types that support SORTABLE override this
@@ -233,6 +234,45 @@ public abstract class FieldArgs {
         public T build() {
             return instance;
         }
+
+    }
+
+    /**
+     * Builder for field arguments whose field type supports the {@code SORTABLE} and {@code UNF} options.
+     * <p>
+     * Before the {@code SORTABLE} option was restricted to the field types that support it, {@code FieldArgs.Builder} declared
+     * {@code sortable()} and {@code unNormalizedForm()} returning {@link Builder}. Declaring them here — instead of on
+     * {@link Builder}, where they would leak to field types that do not support {@code SORTABLE} — keeps that erased
+     * {@code Builder} return type on the supported builders: their covariant overrides generate the bridge methods the JVM
+     * needs to resolve calls compiled against earlier releases.
+     *
+     * @param <T> The concrete field args type
+     * @param <B> The concrete builder type
+     */
+    abstract static class SortableBuilder<T extends FieldArgs, B extends Builder<T, B>> extends Builder<T, B> {
+
+        /**
+         * Constructor for subclasses.
+         *
+         * @param instance the field args instance to build
+         */
+        protected SortableBuilder(T instance) {
+            super(instance);
+        }
+
+        /**
+         * Declared with the erased pre-restriction signature; see the class documentation.
+         *
+         * @return the instance of the builder for the purpose of method chaining
+         */
+        public abstract B sortable();
+
+        /**
+         * Declared with the erased pre-restriction signature; see the class documentation.
+         *
+         * @return the instance of the builder for the purpose of method chaining
+         */
+        public abstract B unNormalizedForm();
 
     }
 

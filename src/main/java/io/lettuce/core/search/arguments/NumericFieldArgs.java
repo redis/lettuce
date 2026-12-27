@@ -9,7 +9,8 @@ package io.lettuce.core.search.arguments;
 
 import io.lettuce.core.protocol.CommandArgs;
 
-import static io.lettuce.core.protocol.CommandKeyword.*;
+import static io.lettuce.core.protocol.CommandKeyword.SORTABLE;
+import static io.lettuce.core.protocol.CommandKeyword.UNF;
 
 /**
  * Field arguments for NUMERIC fields in a RediSearch index.
@@ -81,7 +82,7 @@ public class NumericFieldArgs extends FieldArgs {
     /**
      * Builder for {@link NumericFieldArgs}.
      */
-    public static class Builder extends FieldArgs.Builder<NumericFieldArgs, Builder> {
+    public static class Builder extends FieldArgs.SortableBuilder<NumericFieldArgs, Builder> {
 
         public Builder() {
             super(new NumericFieldArgs());
@@ -96,6 +97,7 @@ public class NumericFieldArgs extends FieldArgs {
          *
          * @return the instance of the {@link Builder} for the purpose of method chaining
          */
+        @Override
         public Builder sortable() {
             instance.sortable = true;
             return self();
@@ -110,6 +112,7 @@ public class NumericFieldArgs extends FieldArgs {
          *
          * @return the instance of the {@link Builder} for the purpose of method chaining
          */
+        @Override
         public Builder unNormalizedForm() {
             instance.sortable = true;
             instance.unNormalizedForm = true;
