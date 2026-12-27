@@ -32,8 +32,6 @@ class GeoshapeFieldArgsUnitTests {
         assertThat(field.getFieldType()).isEqualTo("GEOSHAPE");
         assertThat(field.getCoordinateSystem()).isEmpty();
         assertThat(field.getAs()).isEmpty();
-        assertThat(field.isSortable()).isFalse();
-        assertThat(field.isUnNormalizedForm()).isFalse();
         assertThat(field.isNoIndex()).isFalse();
         assertThat(field.isIndexEmpty()).isFalse();
         assertThat(field.isIndexMissing()).isFalse();
@@ -65,24 +63,13 @@ class GeoshapeFieldArgsUnitTests {
     }
 
     @Test
-    void testGeoshapeFieldArgsWithSortable() {
-        GeoshapeFieldArgs field = GeoshapeFieldArgs.builder().name("sortable_shape").sortable().build();
-
-        assertThat(field.getName()).isEqualTo("sortable_shape");
-        assertThat(field.isSortable()).isTrue();
-        assertThat(field.isUnNormalizedForm()).isFalse();
-    }
-
-    @Test
     void testGeoshapeFieldArgsWithAllOptions() {
-        GeoshapeFieldArgs field = GeoshapeFieldArgs.builder().name("comprehensive_geoshape").as("shape").flat().sortable()
-                .unNormalizedForm().noIndex().indexEmpty().indexMissing().build();
+        GeoshapeFieldArgs field = GeoshapeFieldArgs.builder().name("comprehensive_geoshape").as("shape").flat().noIndex()
+                .indexEmpty().indexMissing().build();
 
         assertThat(field.getName()).isEqualTo("comprehensive_geoshape");
         assertThat(field.getAs()).hasValue("shape");
         assertThat(field.getCoordinateSystem()).hasValue(GeoshapeFieldArgs.CoordinateSystem.FLAT);
-        assertThat(field.isSortable()).isTrue();
-        assertThat(field.isUnNormalizedForm()).isTrue();
         assertThat(field.isNoIndex()).isTrue();
         assertThat(field.isIndexEmpty()).isTrue();
         assertThat(field.isIndexMissing()).isTrue();
@@ -96,8 +83,8 @@ class GeoshapeFieldArgsUnitTests {
 
     @Test
     void testGeoshapeFieldArgsBuildWithSpherical() {
-        GeoshapeFieldArgs field = GeoshapeFieldArgs.builder().name("spherical_shape").as("shape").spherical().sortable()
-                .indexEmpty().build();
+        GeoshapeFieldArgs field = GeoshapeFieldArgs.builder().name("spherical_shape").as("shape").spherical().indexEmpty()
+                .build();
 
         CommandArgs<String, String> commandArgs = new CommandArgs<>(StringCodec.UTF8);
         field.build(commandArgs);
@@ -108,14 +95,13 @@ class GeoshapeFieldArgsUnitTests {
         assertThat(argsString).contains("shape");
         assertThat(argsString).contains("GEOSHAPE");
         assertThat(argsString).contains("SPHERICAL");
-        assertThat(argsString).contains("SORTABLE");
+        assertThat(argsString).doesNotContain("SORTABLE");
         assertThat(argsString).contains("INDEXEMPTY");
     }
 
     @Test
     void testGeoshapeFieldArgsBuildWithFlat() {
-        GeoshapeFieldArgs field = GeoshapeFieldArgs.builder().name("flat_shape").as("cartesian").flat().sortable()
-                .unNormalizedForm().build();
+        GeoshapeFieldArgs field = GeoshapeFieldArgs.builder().name("flat_shape").as("cartesian").flat().build();
 
         CommandArgs<String, String> commandArgs = new CommandArgs<>(StringCodec.UTF8);
         field.build(commandArgs);
@@ -126,8 +112,8 @@ class GeoshapeFieldArgsUnitTests {
         assertThat(argsString).contains("cartesian");
         assertThat(argsString).contains("GEOSHAPE");
         assertThat(argsString).contains("FLAT");
-        assertThat(argsString).contains("SORTABLE");
-        assertThat(argsString).contains("UNF");
+        assertThat(argsString).doesNotContain("SORTABLE");
+        assertThat(argsString).doesNotContain("UNF");
     }
 
     @Test
@@ -186,14 +172,12 @@ class GeoshapeFieldArgsUnitTests {
     @Test
     void testBuilderMethodChaining() {
         // Test that builder methods return the correct type for method chaining
-        GeoshapeFieldArgs field = GeoshapeFieldArgs.builder().name("chained_geoshape").as("chained_alias").spherical()
-                .sortable().unNormalizedForm().noIndex().indexEmpty().indexMissing().build();
+        GeoshapeFieldArgs field = GeoshapeFieldArgs.builder().name("chained_geoshape").as("chained_alias").spherical().noIndex()
+                .indexEmpty().indexMissing().build();
 
         assertThat(field.getName()).isEqualTo("chained_geoshape");
         assertThat(field.getAs()).hasValue("chained_alias");
         assertThat(field.getCoordinateSystem()).hasValue(GeoshapeFieldArgs.CoordinateSystem.SPHERICAL);
-        assertThat(field.isSortable()).isTrue();
-        assertThat(field.isUnNormalizedForm()).isTrue();
         assertThat(field.isNoIndex()).isTrue();
         assertThat(field.isIndexEmpty()).isTrue();
         assertThat(field.isIndexMissing()).isTrue();

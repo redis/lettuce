@@ -33,8 +33,6 @@ class VectorFieldArgsUnitTests {
         assertThat(field.getAlgorithm()).isEmpty();
         assertThat(field.getAttributes()).isEmpty();
         assertThat(field.getAs()).isEmpty();
-        assertThat(field.isSortable()).isFalse();
-        assertThat(field.isUnNormalizedForm()).isFalse();
         assertThat(field.isNoIndex()).isFalse();
         assertThat(field.isIndexEmpty()).isFalse();
         assertThat(field.isIndexMissing()).isFalse();
@@ -99,7 +97,7 @@ class VectorFieldArgsUnitTests {
     void testVectorFieldArgsWithAllFlatOptions() {
         VectorFieldArgs field = VectorFieldArgs.builder().name("flat_vector").as("vector").flat()
                 .type(VectorFieldArgs.VectorType.FLOAT32).dimensions(256).distanceMetric(VectorFieldArgs.DistanceMetric.L2)
-                .attribute("INITIAL_CAP", 2000).attribute("BLOCK_SIZE", 1024).sortable().build();
+                .attribute("INITIAL_CAP", 2000).attribute("BLOCK_SIZE", 1024).build();
 
         assertThat(field.getName()).isEqualTo("flat_vector");
         assertThat(field.getAs()).hasValue("vector");
@@ -109,7 +107,6 @@ class VectorFieldArgsUnitTests {
         assertThat(field.getAttributes()).containsEntry("DISTANCE_METRIC", "L2");
         assertThat(field.getAttributes()).containsEntry("INITIAL_CAP", 2000);
         assertThat(field.getAttributes()).containsEntry("BLOCK_SIZE", 1024);
-        assertThat(field.isSortable()).isTrue();
     }
 
     @Test
@@ -117,7 +114,7 @@ class VectorFieldArgsUnitTests {
         VectorFieldArgs field = VectorFieldArgs.builder().name("hnsw_vector").as("vector").hnsw()
                 .type(VectorFieldArgs.VectorType.FLOAT64).dimensions(512).distanceMetric(VectorFieldArgs.DistanceMetric.IP)
                 .attribute("INITIAL_CAP", 5000).attribute("M", 32).attribute("EF_CONSTRUCTION", 400).attribute("EF_RUNTIME", 20)
-                .attribute("EPSILON", 0.005).sortable().build();
+                .attribute("EPSILON", 0.005).build();
 
         assertThat(field.getName()).isEqualTo("hnsw_vector");
         assertThat(field.getAs()).hasValue("vector");
@@ -130,7 +127,6 @@ class VectorFieldArgsUnitTests {
         assertThat(field.getAttributes()).containsEntry("EF_CONSTRUCTION", 400);
         assertThat(field.getAttributes()).containsEntry("EF_RUNTIME", 20);
         assertThat(field.getAttributes()).containsEntry("EPSILON", 0.005);
-        assertThat(field.isSortable()).isTrue();
     }
 
     @Test
@@ -159,7 +155,7 @@ class VectorFieldArgsUnitTests {
     void testVectorFieldArgsBuildFlat() {
         VectorFieldArgs field = VectorFieldArgs.builder().name("test_vector").as("vector").flat()
                 .type(VectorFieldArgs.VectorType.FLOAT32).dimensions(128).distanceMetric(VectorFieldArgs.DistanceMetric.COSINE)
-                .attribute("INITIAL_CAP", 1000).attribute("BLOCK_SIZE", 512).sortable().build();
+                .attribute("INITIAL_CAP", 1000).attribute("BLOCK_SIZE", 512).build();
 
         CommandArgs<String, String> commandArgs = new CommandArgs<>(StringCodec.UTF8);
         field.build(commandArgs);
@@ -180,7 +176,7 @@ class VectorFieldArgsUnitTests {
         assertThat(argsString).contains("1000");
         assertThat(argsString).contains("BLOCK_SIZE");
         assertThat(argsString).contains("512");
-        assertThat(argsString).contains("SORTABLE");
+        assertThat(argsString).doesNotContain("SORTABLE");
     }
 
     @Test
@@ -236,7 +232,7 @@ class VectorFieldArgsUnitTests {
         // Test that builder methods return the correct type for method chaining
         VectorFieldArgs field = VectorFieldArgs.builder().name("chained_vector").as("chained_alias").flat()
                 .type(VectorFieldArgs.VectorType.FLOAT32).dimensions(64).distanceMetric(VectorFieldArgs.DistanceMetric.IP)
-                .attribute("INITIAL_CAP", 500).attribute("BLOCK_SIZE", 256).sortable().noIndex().build();
+                .attribute("INITIAL_CAP", 500).attribute("BLOCK_SIZE", 256).noIndex().build();
 
         assertThat(field.getName()).isEqualTo("chained_vector");
         assertThat(field.getAs()).hasValue("chained_alias");
@@ -246,7 +242,6 @@ class VectorFieldArgsUnitTests {
         assertThat(field.getAttributes()).containsEntry("DISTANCE_METRIC", "IP");
         assertThat(field.getAttributes()).containsEntry("INITIAL_CAP", 500);
         assertThat(field.getAttributes()).containsEntry("BLOCK_SIZE", 256);
-        assertThat(field.isSortable()).isTrue();
         assertThat(field.isNoIndex()).isTrue();
     }
 
@@ -304,7 +299,7 @@ class VectorFieldArgsUnitTests {
         VectorFieldArgs field = VectorFieldArgs.builder().name("svs_vector").as("vector").svsVamana()
                 .type(VectorFieldArgs.VectorType.FLOAT32).dimensions(384).distanceMetric(VectorFieldArgs.DistanceMetric.COSINE)
                 .attribute("COMPRESSION", "LVQ").attribute("CONSTRUCTION_WINDOW_SIZE", 256).attribute("GRAPH_MAX_DEGREE", 64)
-                .attribute("SEARCH_WINDOW_SIZE", 128).sortable().build();
+                .attribute("SEARCH_WINDOW_SIZE", 128).build();
 
         assertThat(field.getName()).isEqualTo("svs_vector");
         assertThat(field.getAs()).hasValue("vector");
@@ -316,7 +311,6 @@ class VectorFieldArgsUnitTests {
         assertThat(field.getAttributes()).containsEntry("CONSTRUCTION_WINDOW_SIZE", 256);
         assertThat(field.getAttributes()).containsEntry("GRAPH_MAX_DEGREE", 64);
         assertThat(field.getAttributes()).containsEntry("SEARCH_WINDOW_SIZE", 128);
-        assertThat(field.isSortable()).isTrue();
     }
 
     @Test
