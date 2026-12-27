@@ -45,6 +45,7 @@ import io.lettuce.core.resource.ClientResources;
  * @author Gavin Cook
  * @author Jim Brunner
  * @author Vaibhav Vashisht
+ * @author Maksym Veselov
  */
 @SuppressWarnings("serial")
 public class ClientOptions implements Serializable {
@@ -539,7 +540,8 @@ public class ClientOptions implements Serializable {
                 .pingBeforeActivateConnection(isPingBeforeActivateConnection()).protocolVersion(getConfiguredProtocolVersion())
                 .requestQueueSize(getRequestQueueSize()).scriptCharset(getScriptCharset()).jsonParser(getJsonParser())
                 .socketOptions(getSocketOptions()).sslOptions(getSslOptions())
-                .suspendReconnectOnProtocolFailure(isSuspendReconnectOnProtocolFailure()).timeoutOptions(getTimeoutOptions());
+                .suspendReconnectOnProtocolFailure(isSuspendReconnectOnProtocolFailure()).timeoutOptions(getTimeoutOptions())
+                .useHashIndexQueue(isUseHashIndexedQueue());
 
         return builder;
     }

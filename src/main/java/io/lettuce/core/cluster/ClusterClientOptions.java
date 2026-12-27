@@ -37,6 +37,7 @@ import io.lettuce.core.protocol.ReadOnlyCommands;
  * Client Options to control the behavior of {@link RedisClusterClient}.
  *
  * @author Mark Paluch
+ * @author Maksym Veselov
  */
 @SuppressWarnings("serial")
 public class ClusterClientOptions extends ClientOptions {
@@ -141,6 +142,13 @@ public class ClusterClientOptions extends ClientOptions {
                 .socketOptions(clientOptions.getSocketOptions()).sslOptions(clientOptions.getSslOptions())
                 .suspendReconnectOnProtocolFailure(clientOptions.isSuspendReconnectOnProtocolFailure())
                 .timeoutOptions(clientOptions.getTimeoutOptions());
+        builder.jsonParser(clientOptions.getJsonParser()).maintNotificationsConfig(clientOptions.getMaintNotificationsConfig())
+                .replayFilter(clientOptions.getReplayFilter()).useHashIndexQueue(clientOptions.isUseHashIndexedQueue());
+
+        // cluster connections have their own default, keep it unless the predicate was customized
+        if (clientOptions.getReadOnlyCommands() != ClientOptions.DEFAULT_READ_ONLY_COMMANDS) {
+            builder.readOnlyCommands(clientOptions.getReadOnlyCommands());
+        }
 
         return builder;
     }
@@ -345,6 +353,8 @@ public class ClusterClientOptions extends ClientOptions {
                 .suspendReconnectOnProtocolFailure(isSuspendReconnectOnProtocolFailure()).timeoutOptions(getTimeoutOptions())
                 .topologyRefreshOptions(getTopologyRefreshOptions())
                 .validateClusterNodeMembership(isValidateClusterNodeMembership()).nodeFilter(getNodeFilter());
+        builder.jsonParser(getJsonParser()).maintNotificationsConfig(getMaintNotificationsConfig())
+                .replayFilter(getReplayFilter()).useHashIndexQueue(isUseHashIndexedQueue());
 
         return builder;
     }
