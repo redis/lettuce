@@ -30,6 +30,7 @@ import io.lettuce.core.resource.ExtendedKeepAliveSupport;
  *
  * @author Mark Paluch
  * @author Bodong Ybd
+ * @author Maksym Veselov
  * @since 4.3
  */
 public class SocketOptions {
@@ -253,6 +254,8 @@ public class SocketOptions {
         builder.connectTimeout = this.getConnectTimeout();
         builder.keepAlive = this.getKeepAlive();
         builder.tcpNoDelay = this.isTcpNoDelay();
+        builder.extendedKeepAlive = this.isExtendedKeepAlive();
+        builder.tcpUserTimeout = this.getTcpUserTimeout();
 
         return builder;
     }

@@ -22,6 +22,7 @@ import io.lettuce.core.protocol.ProtocolVersion;
  * Unit tests for {@link ClientOptions}.
  *
  * @author Mark Paluch
+ * @author Maksym Veselov
  */
 @Tag(UNIT_TEST)
 class ClientOptionsUnitTests {
@@ -108,6 +109,15 @@ class ClientOptionsUnitTests {
         assertThat(sut.getProtocolVersion()).isEqualTo(ProtocolVersion.RESP3);
         assertThat(sut.isSuspendReconnectOnProtocolFailure()).isFalse();
         assertThat(sut.getDisconnectedBehavior()).isEqualTo(ClientOptions.DisconnectedBehavior.DEFAULT);
+    }
+
+    @Test
+    void mutateShouldPreserveUseHashIndexQueue() {
+
+        boolean useHashIndexQueue = !ClientOptions.DEFAULT_USE_HASH_INDEX_QUEUE;
+        ClientOptions options = ClientOptions.builder().useHashIndexQueue(useHashIndexQueue).build();
+
+        assertThat(options.mutate().build().isUseHashIndexedQueue()).isEqualTo(useHashIndexQueue);
     }
 
 }

@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
  * Unit tests for {@link SocketOptions}.
  *
  * @author Mark Paluch
+ * @author Maksym Veselov
  */
 @Tag(UNIT_TEST)
 class SocketOptionsUnitTests {
@@ -110,6 +111,25 @@ class SocketOptionsUnitTests {
                 .build();
         assertThat(sut.isEnableTcpUserTimeout()).isTrue();
         assertThat(sut.getTcpUserTimeout().getTcpUserTimeout()).isEqualTo(Duration.ofSeconds(60));
+    }
+
+    @Test
+    void mutateShouldPreserveTcpUserTimeout() {
+
+        TcpUserTimeoutOptions tcpUserTimeout = TcpUserTimeoutOptions.builder().enable().build();
+        SocketOptions options = SocketOptions.builder().tcpUserTimeout(tcpUserTimeout).build();
+
+        assertThat(options.mutate().build().getTcpUserTimeout()).isSameAs(tcpUserTimeout);
+    }
+
+    @Test
+    void mutateShouldPreserveExtendedKeepAlive() {
+
+        SocketOptions simple = SocketOptions.builder().keepAlive(true).build();
+        SocketOptions extended = SocketOptions.builder().keepAlive(SocketOptions.KeepAliveOptions.builder().build()).build();
+
+        assertThat(simple.mutate().build().isExtendedKeepAlive()).isFalse();
+        assertThat(extended.mutate().build().isExtendedKeepAlive()).isTrue();
     }
 
 }
