@@ -184,9 +184,9 @@ For Redis Enterprise deployments, use `LagAwareStrategy` which leverages the RES
 ```java
 import io.lettuce.core.failover.health.LagAwareStrategy;
 
-LagAwareStrategy.Config lagConfig = LagAwareStrategy.Config.builder()
-        .restApiUri(URI.create("https://cluster.redis.local:9443"))
-        .credentials(() -> RedisCredentials.just("admin", "password"))
+LagAwareStrategy.Config lagConfig = LagAwareStrategy.Config
+        .builder(URI.create("https://cluster.redis.local:9443"),
+                () -> RedisCredentials.just("admin", "password"))
         .extendedCheckEnabled(true)  // Enable lag-aware checks
         .availabilityLagTolerance(Duration.ofMillis(100))
         .build();
@@ -387,10 +387,10 @@ System.out.println("Current: " + connection.getCurrentEndpoint()); // redis-east
 connection.getDatabase(westUri).setWeight(1.5f);
 
 // After the next failback check (within 30 seconds), Lettuce will automatically
-// fail back to redis-east because it has a higher weight (2.0 > 1.5)
+// fail back to redis-west because it now has a higher weight (1.5 > 1.0)
 // and is healthy
 Thread.sleep(30000);
-System.out.println("After weight change: " + connection.getCurrentEndpoint()); // redis-east
+System.out.println("After weight change: " + connection.getCurrentEndpoint()); // redis-west
 ```
 
 #### Weight Changes Without Automatic Failback
