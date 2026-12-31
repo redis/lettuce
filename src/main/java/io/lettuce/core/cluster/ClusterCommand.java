@@ -96,7 +96,7 @@ class ClusterCommand<K, V, T> extends CommandWrapper<K, V, T> implements RedisCo
 
     @Override
     public boolean isDone() {
-        return isCompleted();
+        return isCompleted() || command.isDone();
     }
 
     public String getError() {

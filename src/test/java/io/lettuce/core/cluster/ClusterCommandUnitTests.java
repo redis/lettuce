@@ -58,6 +58,17 @@ class ClusterCommandUnitTests {
     }
 
     @Test
+    void shouldBeDoneWhenTheCallerCancelsTheWrappedCommand() {
+
+        AsyncCommand<String, String, String> asyncCommand = new AsyncCommand<>(command);
+        ClusterCommand<String, String, String> clusterCommand = new ClusterCommand<>(asyncCommand, writerMock, 1);
+
+        asyncCommand.cancel(true);
+
+        assertThat(clusterCommand.isDone()).isTrue();
+    }
+
+    @Test
     void testComplete() {
 
         sut.complete();
