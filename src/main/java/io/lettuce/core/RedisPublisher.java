@@ -375,6 +375,10 @@ class RedisPublisher<K, V, T> implements Publisher<T> {
             return getDemand() > 0;
         }
 
+        boolean hasDemandOrPendingCompletion() {
+            return hasDemand() || (allDataRead && data.isEmpty());
+        }
+
         private long getDemand() {
             return DEMAND.get(this);
         }
@@ -558,6 +562,15 @@ class RedisPublisher<K, V, T> implements Publisher<T> {
                 }
             }
 
+            @Override
+            void onDataAvailable(RedisSubscription<?> subscription) {
+
+                // Resume reading if demand or completion arrived while the reader was leaving READING.
+                if (subscription.hasDemandOrPendingCompletion()) {
+                    DEMAND.onDataAvailable(subscription);
+                }
+            }
+
         },
 
         /**
@@ -575,7 +588,7 @@ class RedisPublisher<K, V, T> implements Publisher<T> {
                         if (!read(subscription)) {
                             return;
                         }
-                    } while (subscription.hasDemand());
+                    } while (subscription.hasDemandOrPendingCompletion());
                 } catch (Throwable e) {
                     subscription.onError(e);
                 }
